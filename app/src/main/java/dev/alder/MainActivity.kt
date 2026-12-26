@@ -704,6 +704,7 @@ class MainActivity : Screen() {
 
     private var lastNotForMe: Set<String> = emptySet()
     private var lastFeaturedHome = false
+    private var lastWideContinue = true
     private var lastHiddenRows: Set<String> = emptySet()
 
     // Back from a title or the player: Continue Watching may have moved on, so this asks Stremio, not the disk. Only
@@ -719,7 +720,7 @@ class MainActivity : Screen() {
             showPage(Page.HOME)
             return
         }
-        if (hiddenRowsChanged || (page == Page.HOME && featured != lastFeaturedHome)) {
+        if (hiddenRowsChanged || (page == Page.HOME && (featured != lastFeaturedHome || Settings.wideContinue(this) != lastWideContinue))) {
             lastFeaturedHome = featured
             showPage(page)
         } else {
@@ -1575,6 +1576,9 @@ class MainActivity : Screen() {
     /** The episode Continue Watching points at, once the title's details are in. */
     private fun episode(item: Item) = item.videoId?.let { v -> metas[item.id]?.videos?.firstOrNull { it.id == v } }
 
+    /** That episode's own picture, unless Settings keeps pictures of unwatched episodes from giving something away. */
+    private fun episodeStill(item: Item) = if (Settings.blurThumbnails(this)) null else episode(item)?.thumbnail
+
     private fun episodeLabel(item: Item): String? {
         if (item.type == "movie" || item.live) return null
         return episode(item)?.let { episodeNumber(it.season, it.episode) }
@@ -1654,7 +1658,7 @@ class MainActivity : Screen() {
         nextRowHint.visibility = View.GONE
         moreHint.alpha = 0f
         lastHiddenRows = Settings.hiddenRows(this)
-        if (p == Page.HOME) { lastFeaturedHome = Settings.featuredHome(this); cinema = emptyList() } // other pages keep Home's, so the screensaver works there too
+        if (p == Page.HOME) { lastFeaturedHome = Settings.featuredHome(this); lastWideContinue = Settings.wideContinue(this); cinema = emptyList() } // other pages keep Home's, so the screensaver works there too
         focusedSomething = false
         // The last page's title goes with it; an empty page (no library yet, no catalogs) shows none.
         heroItem = null
@@ -1719,7 +1723,7 @@ class MainActivity : Screen() {
                 if (p == Page.HOME) {
                     val items = cw.map(::libraryItem)
                     if (items.isNotEmpty()) {
-                        slot.addView(row(getString(R.string.row_continue), items.take(initialRowCards(false)), later(items), wide = true, continueRow = true).view)
+                        slot.addView(row(getString(R.string.row_continue), items.take(initialRowCards(false)), later(items), wide = lastWideContinue, continueRow = true).view)
                         android.util.Log.d("Alder", "page ${p.label}: Continue in ${android.os.SystemClock.uptimeMillis() - opened} ms")
                         startCinema(items.take(CINEMA_MAX))
                     } else if (inSlot && firstRow() == null) {
@@ -2878,7 +2882,7 @@ class MainActivity : Screen() {
             live = item.live,
             settled = item.settled,
             liftShadow = !page.hasGenreShortcuts,
-            note = if (continueRow) continueNote(item) else null,
+            note = if (continueRow && wide) continueNote(item) else null,
         ).apply {
             dim(true, animate = false)
             payload = item
@@ -2886,7 +2890,9 @@ class MainActivity : Screen() {
             onRequestMeta = { fill(item) }
             item.onFill += {
                 setNewEpisodes(item.newEpisodeCount)
-                refresh(item.poster, item.art, item.settled)
+                val still = if (continueRow && wide) episodeStill(item) else null
+                spareArt = item.art
+                refresh(item.poster, still ?: item.art, item.settled)
             }
             setOnFocusChanged { has ->
                 if (has) {

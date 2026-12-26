@@ -101,6 +101,7 @@ internal class MediaCardView(
 ) : FrameLayout(screen) {
 
     var payload: Any? = null
+    var spareArt: String? = null // for a wide card whose own picture is missing
     var onRequestMeta: (() -> Unit)? = null
 
     private val insetDp = if (wide) 14 else 12
@@ -273,7 +274,7 @@ internal class MediaCardView(
             face.alpha = 1f
         }
         var now = true // from memory: no fade, it's simply there
-        val fallbackArt = artUrl?.takeIf { it != url && !wide }
+        val fallbackArt = (if (wide) spareArt else artUrl)?.takeIf { it != url }
         Images.load(url, image, imageWidth, orElse = fallbackArt, failed = {
             if (retryOnFailure) {
                 android.util.Log.w("Alder", "search poster failed: ${android.net.Uri.parse(url).host ?: "none"}" +

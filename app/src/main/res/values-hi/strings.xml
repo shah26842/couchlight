@@ -320,6 +320,10 @@
     <string name="tab_move_right">दाएँ ले जाएँ</string>
     <string name="featured_home">होम पर खास</string>
     <string name="featured_home_hint">देखना जारी रखें के नीचे टॉप सुझाव और ट्रेंडिंग पंक्तियाँ दिखाएँ।</string>
+    <string name="continue_cards">देखना जारी रखें के कार्ड</string>
+    <string name="continue_cards_hint">बचे हुए समय के साथ चौड़ी तस्वीरें, या बाकी पंक्तियों जैसे पोस्टर।</string>
+    <string name="continue_cards_wide">चौड़ी तस्वीरें</string>
+    <string name="continue_cards_posters">पोस्टर</string>
     <string name="blur_thumbnails">एपिसोड थंबनेल धुंधले करें</string>
     <string name="blur_thumbnails_hint">स्पॉइलर से बचने के लिए बिना देखे एपिसोड की तस्वीरें धुंधली करें।</string>
     <string name="ratings_source">रेटिंग</string>

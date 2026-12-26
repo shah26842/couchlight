@@ -44,7 +44,7 @@ keep when Alder changes the same place. How to take over a new Alder version is 
   - Conflict: keep `foryou` as Discover's first and default type. It takes no filters.
 - **Big posters in the rows,** six across, on Home, Shows and Movies. Search and the title page keep Alder's size.
   - Files: `MainActivity.kt` (`CARD_W`, `placeRows`, `HERO_GAP`). Conflict: keep our size and check that the title block still clears the top bar.
-- **Continue Watching has wide cards** with the progress and the time left on the picture. The name and the caption below the card are gone.
+- **Continue Watching has wide cards** with the progress and the time left on the picture. A series shows its episode's own picture (`episodeStill`), or the show's when there is none or when episode pictures are blurred. The name and the caption below the card are gone. Settings has a switch back to posters (`wideContinue`).
   - Files: `MainActivity.kt` (`continueNote`, the row made with `wide = true`), `MediaCardView.note` in `Cards.kt`.
 - **No genre buttons above the rows** on Shows, Movies and other catalog pages. Genres are in Discover, and the genre rows stay.
   - Files: `MainActivity.kt` (Alder's `showGenreChips`, `markChip` and `settledGenres` are gone). Conflict: leave them out.

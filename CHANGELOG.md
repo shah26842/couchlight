@@ -21,6 +21,8 @@ each entry that does not follow these rules. Then rename that heading to the ver
 ### New
 
 - **Choose a source from the title's page.** A new button next to **Play** lists every source. For a show, it's for the episode that **Play** would start.
+- **Wide pictures or posters in Continue Watching.** Choose the look you like. **Settings › Profile › Continue Watching cards**
+- **See the episode you stopped at.** A series in **Continue Watching** shows a picture of that episode instead of the show.
 
 ### Easier to use
 

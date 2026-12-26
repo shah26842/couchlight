@@ -85,6 +85,8 @@ object Settings {
         runCatching { org.json.JSONArray(prefs(c).getString(profileKey(c, "tabOrder"), "[]")).strings() }.getOrDefault(emptyList())
     fun setTabOrder(c: Context, ids: List<String>) = prefs(c).edit().putString(profileKey(c, "tabOrder"), org.json.JSONArray(ids).toString()).apply()
     fun featuredHome(c: Context) = prefs(c).getBoolean(profileKey(c, "featuredHome"), false)
+    /** Whether Continue Watching has wide pictures, or posters like the other rows. */
+    fun wideContinue(c: Context) = prefs(c).getBoolean(profileKey(c, "wideContinue"), true)
     /** "imdb", "letterboxd" or "both"; Letterboxd needs [mdblistKey] and covers films only. */
     fun ratings(c: Context) = prefs(c).getString("ratings", "imdb").orEmpty().ifEmpty { "imdb" }
     /** Series badge rule for [Library.newEpisodeCount]: "aired", "season" or "off". */
@@ -101,7 +103,7 @@ object Settings {
         listOf(
             "release", "dub", "audioLang", "audioFallback", "subLang", "subPref", "hidden", "blurThumbnails",
             "hiddenRows", "startTab", "showMovies", "showShows", "showLive", "showLibrary",
-            "tabOrder", "featuredHome", "recentSubLangs", "recentAudioLangs",
+            "tabOrder", "featuredHome", "wideContinue", "recentSubLangs", "recentAudioLangs",
         ).forEach { remove("$it@$profileId") }
         prefs.all.keys.filter { (it.startsWith("title:") || it.startsWith("showTab:")) && it.endsWith("@$profileId") }.forEach(::remove)
     }.apply()
@@ -641,6 +643,8 @@ class SettingsActivity : Screen() {
                 withTabs { tabs -> tabsValue.text = tabsSummary(tabs) + "  ›" }
                 choiceRow(Choice("featuredHome", getString(R.string.featured_home), getString(R.string.featured_home_hint),
                     listOf(false to off, true to on), perProfile = true))
+                choiceRow(Choice("wideContinue", getString(R.string.continue_cards), getString(R.string.continue_cards_hint),
+                    listOf(true to getString(R.string.continue_cards_wide), false to getString(R.string.continue_cards_posters)), perProfile = true))
                 choiceRow(Choice("blurThumbnails", getString(R.string.blur_thumbnails), getString(R.string.blur_thumbnails_hint),
                     listOf(false to off, true to on), perProfile = true))
                 choiceRow(Choice("ratings", getString(R.string.ratings_source), getString(R.string.ratings_source_hint),
