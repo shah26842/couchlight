@@ -339,6 +339,9 @@
     <string name="app_language_hint">Les menus, boutons et paramètres s’affichent dans cette langue. Les titres et descriptions viennent de vos extensions.</string>
     <string name="tv_language">Langue du téléviseur</string>
     <string name="tv_language_named">Langue du téléviseur (%1$s)</string>
+    <string name="own_database">Ma propre base de données</string>
+    <string name="own_database_waiting">En attente : %1$d</string>
+    <string name="own_database_hint">Une deuxième copie de ce que vous regardez et marquez, dans votre propre base de données.</string>
     <string name="clear_storage">Effacer le stockage local</string>
     <string name="clear_storage_hint">Supprime les profils, paramètres et données enregistrées de ce téléviseur. Les comptes Stremio ne changent pas.</string>
     <string name="clear_storage_title">Effacer le stockage local ?</string>

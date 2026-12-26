@@ -343,6 +343,9 @@
     <string name="app_language_hint">تظهر القوائم والأزرار والإعدادات بهذه اللغة. تأتي العناوين والأوصاف من الإضافات.</string>
     <string name="tv_language">لغة التلفزيون</string>
     <string name="tv_language_named">لغة التلفزيون (%1$s)</string>
+    <string name="own_database">قاعدة بياناتي الخاصة</string>
+    <string name="own_database_waiting">في الانتظار: %1$d</string>
+    <string name="own_database_hint">نسخة ثانية مما تشاهده وتضع عليه علامة، في قاعدة بياناتك الخاصة.</string>
     <string name="clear_storage">مسح التخزين المحلي</string>
     <string name="clear_storage_hint">يزيل الملفات الشخصية والإعدادات والبيانات المحفوظة من هذا التلفزيون. تبقى حسابات Stremio كما هي.</string>
     <string name="clear_storage_title">هل تريد مسح التخزين المحلي؟</string>

@@ -338,6 +338,9 @@
     <string name="app_language_hint">Menüs, Schaltflächen und Einstellungen erscheinen in dieser Sprache. Titel und Beschreibungen kommen von deinen Add-ons.</string>
     <string name="tv_language">TV-Sprache</string>
     <string name="tv_language_named">TV-Sprache (%1$s)</string>
+    <string name="own_database">Meine eigene Datenbank</string>
+    <string name="own_database_waiting">Ausstehend: %1$d</string>
+    <string name="own_database_hint">Eine zweite Kopie davon, was du ansiehst und markierst, in deiner eigenen Datenbank.</string>
     <string name="clear_storage">Lokalen Speicher löschen</string>
     <string name="clear_storage_hint">Entfernt Profile, Einstellungen und gespeicherte Daten von diesem Fernseher. Stremio-Konten bleiben, wie sie sind.</string>
     <string name="clear_storage_title">Lokalen Speicher löschen?</string>

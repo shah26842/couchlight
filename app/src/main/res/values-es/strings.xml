@@ -339,6 +339,9 @@
     <string name="app_language_hint">Los menús, botones y ajustes se muestran en este idioma. Los títulos y descripciones vienen de tus complementos.</string>
     <string name="tv_language">Idioma del TV</string>
     <string name="tv_language_named">Idioma del TV (%1$s)</string>
+    <string name="own_database">Mi propia base de datos</string>
+    <string name="own_database_waiting">Pendientes: %1$d</string>
+    <string name="own_database_hint">Una segunda copia de lo que ves y marcas, en tu propia base de datos.</string>
     <string name="clear_storage">Borrar almacenamiento local</string>
     <string name="clear_storage_hint">Elimina perfiles, ajustes y datos guardados de este TV. Las cuentas de Stremio no cambian.</string>
     <string name="clear_storage_title">¿Borrar el almacenamiento local?</string>

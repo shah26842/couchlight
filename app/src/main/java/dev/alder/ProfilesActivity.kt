@@ -383,6 +383,7 @@ class ProfilesActivity : Screen() {
             // Best effort; the TV forgets the profile either way. A sign-in another profile still uses stays signed in.
             if (Profiles.all(this).none { it.authKey == p.authKey }) {
                 ProgressSaves.forget(p.authKey)
+                OwnDatabase.forget(p.authKey)
                 background({ Stremio.logout(p.authKey) }) {}
             }
             if (Profiles.all(this).isEmpty()) showName() else showPicker()

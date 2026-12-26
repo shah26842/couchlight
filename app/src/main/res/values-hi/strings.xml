@@ -338,6 +338,9 @@
     <string name="app_language_hint">मेन्यू, बटन और सेटिंग इस भाषा में दिखते हैं। टाइटल और विवरण आपके ऐड-ऑन से आते हैं।</string>
     <string name="tv_language">टीवी की भाषा</string>
     <string name="tv_language_named">टीवी की भाषा (%1$s)</string>
+    <string name="own_database">मेरा अपना डेटाबेस</string>
+    <string name="own_database_waiting">बाकी: %1$d</string>
+    <string name="own_database_hint">आप जो देखते और चिह्नित करते हैं, उसकी दूसरी कॉपी आपके अपने डेटाबेस में।</string>
     <string name="clear_storage">लोकल स्टोरेज साफ़ करें</string>
     <string name="clear_storage_hint">इस टीवी से प्रोफ़ाइलें, सेटिंग और सहेजा गया डेटा हटाता है। Stremio खाते जैसे हैं वैसे रहते हैं।</string>
     <string name="clear_storage_title">लोकल स्टोरेज साफ़ करें?</string>

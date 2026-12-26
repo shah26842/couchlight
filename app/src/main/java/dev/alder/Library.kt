@@ -85,6 +85,10 @@ object Library {
 
     fun notForMeId(type: String, id: String) = "$NOT_FOR_ME$type:$id"
 
+    /** The type and id of the title that this "Not for me" item is about, or null for any other item. */
+    fun notForMeTitle(id: String): Pair<String, String>? = id.takeIf { it.startsWith(NOT_FOR_ME) }
+        ?.removePrefix(NOT_FOR_ME)?.let { it.substringBefore(':') to it.substringAfter(':') }
+
     fun setNotForMe(mark: JSONObject, on: Boolean) {
         mark.put("type", "other").put("removed", true).put("temp", true)
         mark.state.put("flaggedWatched", if (on) 1 else 0).put("timeOffset", 0)

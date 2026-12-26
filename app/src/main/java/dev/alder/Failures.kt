@@ -87,6 +87,8 @@ internal fun syncWatchProgress(authKey: String): Failure? {
         val failure = failureOf(error)
         val previous = ProgressSaves.syncFailure(authKey, failure)
         FailureLog.record(FailureLog.Operation.PROGRESS, failure)
+        // Stremio is out of reach: our own copy still gets it. A provisional one lacks the title's earlier history.
+        OwnDatabase.save(authKey, ProgressSaves.pending(authKey).values.map { org.json.JSONObject(it) }.filterNot { it.optBoolean("alderProvisional") })
         return failure.takeIf { previous == null }
     }
     return null

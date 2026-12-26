@@ -636,12 +636,21 @@ class SettingsActivity : Screen() {
                 }
             }
             Group.LANGUAGE -> appLanguageRow()
-            Group.STORAGE -> actionRow(getString(R.string.clear_storage), "", getString(R.string.clear_storage_hint)) {
-                choose(getString(R.string.clear_storage_title), listOf(getString(R.string.action_cancel), getString(R.string.action_clear)),
-                    getString(R.string.clear_storage_desc)) { choice ->
-                    if (choice != 1) return@choose
-                    // Clearing removes every profile, so a PIN-locked one asks for its PIN first, as removing it does.
-                    if (Profiles.all(this).none { it.pin != null }) clearStorage() else askPinToClear()
+            Group.STORAGE -> {
+                // Only for an account that has its own database; nobody else ever sees this.
+                authKey?.takeIf(OwnDatabase::isOn)?.let { key ->
+                    val waiting = OwnDatabase.waiting(key)
+                    actionRow(getString(R.string.own_database),
+                        if (waiting == 0) getString(R.string.updates_up_to_date) else getString(R.string.own_database_waiting, waiting),
+                        getString(R.string.own_database_hint)) { showGroup(Group.STORAGE) }
+                }
+                actionRow(getString(R.string.clear_storage), "", getString(R.string.clear_storage_hint)) {
+                    choose(getString(R.string.clear_storage_title), listOf(getString(R.string.action_cancel), getString(R.string.action_clear)),
+                        getString(R.string.clear_storage_desc)) { choice ->
+                        if (choice != 1) return@choose
+                        // Clearing removes every profile, so a PIN-locked one asks for its PIN first, as removing it does.
+                        if (Profiles.all(this).none { it.pin != null }) clearStorage() else askPinToClear()
+                    }
                 }
             }
             Group.ABOUT -> {

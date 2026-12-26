@@ -8,6 +8,7 @@ class App : android.app.Application() {
     override fun onCreate() {
         super.onCreate()
         ProgressSaves.init(this)
+        OwnDatabase.init(this)
         Crashes.install(this)
     }
 }

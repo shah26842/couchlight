@@ -16,6 +16,12 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
+## 2.2
+
+### New
+
+- **Your own copy of your library.** What you watch and mark is also saved in your own database, if your account has one. See it in **Settings › Storage**.
+
 ## 2.1
 
 ### New

@@ -343,6 +343,9 @@
     <string name="app_language_hint">Menus, buttons and settings show in this language. Titles and descriptions come from your add-ons.</string>
     <string name="tv_language">TV language</string>
     <string name="tv_language_named">TV language (%1$s)</string>
+    <string name="own_database">My own database</string>
+    <string name="own_database_waiting">Waiting: %1$d</string>
+    <string name="own_database_hint">A second copy of what you watch and mark, in your own database.</string>
     <string name="clear_storage">Clear local storage</string>
     <string name="clear_storage_hint">Removes profiles, settings and saved data from this TV. Stremio accounts stay as they are.</string>
     <string name="clear_storage_title">Clear local storage?</string>

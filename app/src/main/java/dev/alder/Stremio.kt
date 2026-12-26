@@ -68,7 +68,12 @@ object Stremio {
     private fun readLibrary(authKey: String, ids: List<String>): List<JSONObject> {
         val body = libraryBody(authKey, ids)
         val answer = Http.post(API + "datastoreGet", body)
-        return libraryItems(answer).also { if (ids.isEmpty()) Http.keep(API + "datastoreGet", body, answer) }
+        return libraryItems(answer).also {
+            if (ids.isEmpty()) {
+                Http.keep(API + "datastoreGet", body, answer)
+                OwnDatabase.learn(authKey, it)
+            }
+        }
     }
 
     // Items saved here whose save may not have reached Stremio yet: the player saves as it closes, and the page behind
@@ -139,6 +144,7 @@ object Stremio {
             items.forEachIndexed { i, item -> saving.remove(keys[i], item) }
             throw error
         }
+        OwnDatabase.save(authKey, items)
         val now = System.currentTimeMillis()
         items.forEachIndexed { i, item -> if (saving[keys[i]] === item) savedAt[keys[i]] = now }
     }
