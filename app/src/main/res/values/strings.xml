@@ -49,7 +49,7 @@
     <string name="tab_movies">Movies</string>
     <string name="tab_live">Live</string>
     <string name="tab_anime">Anime</string>
-    <string name="tab_my_list">My Couchlight</string>
+    <string name="tab_my_list">My library</string>
     <string name="nav_search">Search</string>
     <string name="updates_ready">Couchlight %1$s is ready</string>
     <string name="updates_ready_desc">Install it now? It takes a minute, and your profiles and settings stay.</string>
@@ -78,13 +78,13 @@
     <string name="list_sort_name">A–Z</string>
     <string name="list_sort_unwatched">Unwatched first</string>
     <string name="list_empty">Titles you save with + appear here</string>
-    <string name="list_empty_movies">No movies in My Couchlight</string>
-    <string name="list_empty_shows">No shows in My Couchlight</string>
-    <string name="list_empty_unwatched">No unwatched titles in My Couchlight</string>
+    <string name="list_empty_movies">No movies in your library</string>
+    <string name="list_empty_shows">No shows in your library</string>
+    <string name="list_empty_unwatched">No unwatched titles in your library</string>
     <string name="list_clear_filters">Clear filters</string>
-    <string name="action_remove_from_list">Remove from My Couchlight</string>
+    <string name="action_remove_from_list">Remove from my library</string>
     <string name="action_mark_watched">Mark as watched</string>
-    <string name="list_update_failed">Couldn\'t update My Couchlight</string>
+    <string name="list_update_failed">Couldn\'t update your library</string>
     <string name="check_connection">Check the connection and try again.</string>
     <string name="action_choose_source">Choose a source</string>
     <string name="action_remove_from_continue">Remove from Continue Watching</string>
@@ -103,7 +103,7 @@
     <string name="action_more_info">More information</string>
     <string name="action_start_over">Start over</string>
     <string name="action_trailer">Trailer</string>
-    <string name="action_add_to_list">Add to My Couchlight</string>
+    <string name="action_add_to_list">Add to my library</string>
     <string name="season_specials">Specials</string>
     <string name="season_number">Season %1$d</string>
     <string name="episode_number">Episode %1$d</string>

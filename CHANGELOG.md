@@ -16,6 +16,14 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
+## 2.21
+
+### Easier to use
+
+- **The clock is back at the top right.** On Home and info pages, a little of the picture's own colour sits softly around it, so you can read it on any picture. The player shows it in the same place, with the end time below.
+- **More genres on info pages.** You see up to three, after the length, in the same order as on the other pages.
+- **My library.** That's the new name of **My Couchlight** in the menu, and of its buttons.
+
 ## 2.20
 
 ### Easier to use

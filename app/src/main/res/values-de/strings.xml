@@ -48,7 +48,7 @@
     <string name="tab_movies">Filme</string>
     <string name="tab_live">Live</string>
     <string name="tab_anime">Anime</string>
-    <string name="tab_my_list">My Couchlight</string>
+    <string name="tab_my_list">Meine Bibliothek</string>
     <string name="nav_search">Suche</string>
     <string name="updates_ready">Couchlight %1$s ist bereit</string>
     <string name="updates_ready_desc">Jetzt installieren? Es dauert eine Minute, und deine Profile und Einstellungen bleiben erhalten.</string>
@@ -76,13 +76,13 @@
     <string name="list_sort_name">A–Z</string>
     <string name="list_sort_unwatched">Ungesehene zuerst</string>
     <string name="list_empty">Titel, die du mit + speicherst, erscheinen hier</string>
-    <string name="list_empty_movies">Keine Filme in My Couchlight</string>
-    <string name="list_empty_shows">Keine Serien in My Couchlight</string>
-    <string name="list_empty_unwatched">Keine ungesehenen Titel in My Couchlight</string>
+    <string name="list_empty_movies">Keine Filme in deiner Bibliothek</string>
+    <string name="list_empty_shows">Keine Serien in deiner Bibliothek</string>
+    <string name="list_empty_unwatched">Keine ungesehenen Titel in deiner Bibliothek</string>
     <string name="list_clear_filters">Filter zurücksetzen</string>
-    <string name="action_remove_from_list">Aus My Couchlight entfernen</string>
+    <string name="action_remove_from_list">Aus meiner Bibliothek entfernen</string>
     <string name="action_mark_watched">Als gesehen markieren</string>
-    <string name="list_update_failed">My Couchlight konnte nicht aktualisiert werden</string>
+    <string name="list_update_failed">Deine Bibliothek konnte nicht aktualisiert werden</string>
     <string name="check_connection">Prüfe die Verbindung und versuche es erneut.</string>
     <string name="action_choose_source">Quelle auswählen</string>
     <string name="action_remove_from_continue">Aus Weiterschauen entfernen</string>
@@ -101,7 +101,7 @@
     <string name="action_more_info">Mehr Infos</string>
     <string name="action_start_over">Von vorn</string>
     <string name="action_trailer">Trailer</string>
-    <string name="action_add_to_list">Zu My Couchlight hinzufügen</string>
+    <string name="action_add_to_list">Zu meiner Bibliothek hinzufügen</string>
     <string name="season_specials">Specials</string>
     <string name="season_number">Staffel %1$d</string>
     <string name="episode_number">Folge %1$d</string>

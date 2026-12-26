@@ -246,7 +246,7 @@ class DetailsActivity : Screen() {
         super.onCreate(savedInstanceState)
         key = authKey ?: return finish()
         val artWidth = resources.displayMetrics.widthPixels
-        val scene = SceneArt.look(artWidth, resources.displayMetrics.heightPixels)
+        val scene = SceneArt.look(artWidth, resources.displayMetrics.heightPixels, clockBox())
         heroArt = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP; alpha = 0f }
         hero = FrameLayout(this).apply { clipChildren = false }
         root = FrameLayout(this).apply {
@@ -258,10 +258,9 @@ class DetailsActivity : Screen() {
                 textSize = BODY
                 setTextColor(TEXT)
                 typeface = text("", BODY).typeface
-                onArt()
                 translationZ = 1f // above the episodes, the story and the other layers, which leave this corner free
-            }, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply {
-                topMargin = dp(32); leftMargin = dp(PAD)
+            }, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply {
+                topMargin = dp(CLOCK_TOP); rightMargin = dp(PAD)
             })
             val (loading, loadingText) = loadingOverlay()
             loadingView = loading
@@ -652,17 +651,13 @@ class DetailsActivity : Screen() {
         val seasonCount = if (hasEpisodes(type, m.videos)) {
             m.videos.map { it.season }.filter { it > 0 }.distinct().size.takeIf { it > 0 }?.let(::seasons)
         } else null
-        val genreText = if (detailed) {
-            m.genres.take(3).joinToString(" / ").ifEmpty { null }
-        } else {
-            m.genres.firstOrNull()
-        }
+        val genres = m.genres.take(3).joinToString(", ").ifEmpty { null }
         val lengthParts = if (detailed) {
             listOfNotNull(seasonCount, m.runtime)
         } else {
             listOfNotNull(seasonCount ?: m.runtime)
         }
-        val facts = (listOfNotNull(m.year, genreText) + lengthParts).joinToString(DOT)
+        val facts = (listOfNotNull(m.year) + lengthParts + listOfNotNull(genres)).joinToString(DOT)
         return LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
             certificate?.let { cert ->
@@ -788,14 +783,14 @@ class DetailsActivity : Screen() {
                 intArrayOf(0xD90E0C0A.toInt(), 0x800E0C0A.toInt(), 0x000E0C0A))
         }, FrameLayout.LayoutParams(-1, dp(136), Gravity.TOP))
         val smallLogo = ImageView(this).apply { adjustViewBounds = true; maxWidth = dp(150); maxHeight = dp(42) }
-        guide.addView(smallLogo, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply {
-            rightMargin = x; topMargin = dp(27)
+        guide.addView(smallLogo, FrameLayout.LayoutParams(-2, -2).apply {
+            leftMargin = x; topMargin = dp(27)
         })
         val fallback = text(meta?.name ?: name, SERIF_TITLE, serif = true).onArt().apply {
-            maxLines = 1; ellipsize = TextUtils.TruncateAt.END; visibility = View.GONE; gravity = Gravity.END
+            maxLines = 1; ellipsize = TextUtils.TruncateAt.END; visibility = View.GONE
         }
-        guide.addView(fallback, FrameLayout.LayoutParams(dp(250), -2, Gravity.TOP or Gravity.END).apply {
-            rightMargin = x; topMargin = dp(28)
+        guide.addView(fallback, FrameLayout.LayoutParams(dp(250), -2).apply {
+            leftMargin = x; topMargin = dp(28)
         })
         Images.load(meta?.logo ?: Images.logoFor(metaId), smallLogo, dp(300), urgent = true, failed = {
             smallLogo.visibility = View.GONE; fallback.visibility = View.VISIBLE

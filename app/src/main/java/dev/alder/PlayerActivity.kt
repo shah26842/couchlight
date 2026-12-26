@@ -2237,12 +2237,12 @@ class PlayerActivity : Screen() {
                 format12Hour = "h:mm a"; format24Hour = "HH:mm"
                 textSize = BODY; setTextColor(TEXT); typeface = text("", BODY).typeface
                 onArt()
-            }, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply {
-                topMargin = dp(32); leftMargin = dp(PAD)
+            }, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply {
+                topMargin = dp(CLOCK_TOP); rightMargin = dp(PAD)
             })
             endTime = text("", SMALL, color = TEXT_2).onArt()
-            addView(endTime, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply {
-                topMargin = dp(54); leftMargin = dp(PAD)
+            addView(endTime, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply {
+                topMargin = dp(54); rightMargin = dp(PAD)
             })
             addView(pauseInfo, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.START).apply {
                 leftMargin = dp(PAD); bottomMargin = dp(168)

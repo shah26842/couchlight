@@ -194,6 +194,15 @@ abstract class Screen : Activity() {
     // Read once for the whole app, not per screen: Inter alone is 870 KB, read twice, on the main thread.
     private val fonts get() = loadedFonts ?: Fonts(applicationContext.assets).also { loadedFonts = it }
 
+    /** Where the clock is, at its widest, for the colour painted into the picture behind it. */
+    protected fun clockBox(): android.graphics.RectF {
+        val clock = text(if (android.text.format.DateFormat.is24HourFormat(this)) "00:00" else "10:00 PM", BODY)
+        clock.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+        val right = resources.displayMetrics.widthPixels - dp(PAD)
+        return android.graphics.RectF((right - clock.measuredWidth).toFloat(), dp(CLOCK_TOP).toFloat(),
+            right.toFloat(), (dp(CLOCK_TOP) + clock.measuredHeight).toFloat())
+    }
+
     /** Shared House Lights typography. */
     internal fun text(value: String, sp: Float, bold: Boolean = false, color: Int = TEXT, serif: Boolean = false) =
         TextView(this).apply {
@@ -1351,6 +1360,7 @@ abstract class Screen : Activity() {
 
     companion object {
         private var loadedFonts: Fonts? = null // main thread only
+        const val CLOCK_TOP = 32 // dp: the clock, at the top right of every page
         const val PAD = 48
         const val TILE_RADIUS = 8
         const val GLASS_INSET = 28 // dp a glass panel sits in from the screen's edges

@@ -48,7 +48,7 @@
     <string name="tab_movies">الأفلام</string>
     <string name="tab_live">البث المباشر</string>
     <string name="tab_anime">الأنمي</string>
-    <string name="tab_my_list">My Couchlight</string>
+    <string name="tab_my_list">مكتبتي</string>
     <string name="nav_search">بحث</string>
     <string name="updates_ready">Couchlight %1$s جاهز للتثبيت</string>
     <string name="updates_ready_desc">هل تريد تثبيته الآن؟ يستغرق ذلك دقيقة وتبقى ملفاتك الشخصية وإعداداتك محفوظة.</string>
@@ -81,13 +81,13 @@
     <string name="list_sort_name">أبجديًا</string>
     <string name="list_sort_unwatched">غير المشاهَد أولًا</string>
     <string name="list_empty">تظهر هنا العناوين التي تحفظها بزر +</string>
-    <string name="list_empty_movies">لا توجد أفلام في My Couchlight</string>
-    <string name="list_empty_shows">لا توجد مسلسلات في My Couchlight</string>
-    <string name="list_empty_unwatched">لا توجد عناوين غير مشاهَدة في My Couchlight</string>
+    <string name="list_empty_movies">لا توجد أفلام في مكتبتك</string>
+    <string name="list_empty_shows">لا توجد مسلسلات في مكتبتك</string>
+    <string name="list_empty_unwatched">لا توجد عناوين غير مشاهَدة في مكتبتك</string>
     <string name="list_clear_filters">مسح الفلاتر</string>
-    <string name="action_remove_from_list">إزالة من My Couchlight</string>
+    <string name="action_remove_from_list">إزالة من مكتبتي</string>
     <string name="action_mark_watched">وضع علامة تمت المشاهدة</string>
-    <string name="list_update_failed">تعذّر تحديث My Couchlight</string>
+    <string name="list_update_failed">تعذّر تحديث مكتبتك</string>
     <string name="check_connection">تحقّق من الاتصال وحاول مرة أخرى.</string>
     <string name="action_choose_source">اختر مصدرًا</string>
     <string name="action_remove_from_continue">إزالة من متابعة المشاهدة</string>
@@ -106,7 +106,7 @@
     <string name="action_more_info">مزيد من المعلومات</string>
     <string name="action_start_over">إعادة من البداية</string>
     <string name="action_trailer">إعلان تشويقي</string>
-    <string name="action_add_to_list">إضافة إلى My Couchlight</string>
+    <string name="action_add_to_list">إضافة إلى مكتبتي</string>
     <string name="season_specials">حلقات خاصة</string>
     <string name="season_number">الموسم %1$d</string>
     <string name="episode_number">الحلقة %1$d</string>

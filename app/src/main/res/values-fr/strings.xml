@@ -48,7 +48,7 @@
     <string name="tab_movies">Films</string>
     <string name="tab_live">Direct</string>
     <string name="tab_anime">Animés</string>
-    <string name="tab_my_list">My Couchlight</string>
+    <string name="tab_my_list">Ma bibliothèque</string>
     <string name="nav_search">Rechercher</string>
     <string name="updates_ready">Couchlight %1$s est prêt</string>
     <string name="updates_ready_desc">L’installer maintenant ? Cela prend une minute, et vos profils et paramètres sont conservés.</string>
@@ -77,13 +77,13 @@
     <string name="list_sort_name">A–Z</string>
     <string name="list_sort_unwatched">Non vus d’abord</string>
     <string name="list_empty">Les titres que vous enregistrez avec + apparaissent ici</string>
-    <string name="list_empty_movies">Aucun film dans My Couchlight</string>
-    <string name="list_empty_shows">Aucune série dans My Couchlight</string>
-    <string name="list_empty_unwatched">Aucun titre non vu dans My Couchlight</string>
+    <string name="list_empty_movies">Aucun film dans votre bibliothèque</string>
+    <string name="list_empty_shows">Aucune série dans votre bibliothèque</string>
+    <string name="list_empty_unwatched">Aucun titre non vu dans votre bibliothèque</string>
     <string name="list_clear_filters">Effacer les filtres</string>
-    <string name="action_remove_from_list">Retirer de My Couchlight</string>
+    <string name="action_remove_from_list">Retirer de ma bibliothèque</string>
     <string name="action_mark_watched">Marquer comme vu</string>
-    <string name="list_update_failed">Impossible de mettre à jour My Couchlight</string>
+    <string name="list_update_failed">Impossible de mettre à jour votre bibliothèque</string>
     <string name="check_connection">Vérifiez la connexion et réessayez.</string>
     <string name="action_choose_source">Choisir une source</string>
     <string name="action_remove_from_continue">Retirer de Reprendre</string>
@@ -102,7 +102,7 @@
     <string name="action_more_info">Plus d’infos</string>
     <string name="action_start_over">Reprendre au début</string>
     <string name="action_trailer">Bande-annonce</string>
-    <string name="action_add_to_list">Ajouter à My Couchlight</string>
+    <string name="action_add_to_list">Ajouter à ma bibliothèque</string>
     <string name="season_specials">Épisodes spéciaux</string>
     <string name="season_number">Saison %1$d</string>
     <string name="episode_number">Épisode %1$d</string>

@@ -348,7 +348,7 @@ class MainActivity : Screen() {
     }
 
     /** Behind the rows of posters, which would hide half of a full-screen picture: the art smaller, in the top right corner. */
-    private val cornered by lazy { SceneArt.corner(artW, resources.displayMetrics.heightPixels) }
+    private val cornered by lazy { SceneArt.corner(artW, resources.displayMetrics.heightPixels, clockBox()) }
 
     private val artLook get() = if (page.isGrid) shaded else cornered
 
@@ -1292,14 +1292,14 @@ class MainActivity : Screen() {
         else if (item.settled) clearArt()
     }
 
-    /** My Alder's and Discover's facts line: year or run, genre, seasons, ratings (and on My Alder, the date added). */
+    /** My Alder's and Discover's facts line: year or run, seasons, genre, ratings (and on My Alder, the date added). */
     private fun renderGridMetadata(item: Item, requestLetterboxd: Boolean) {
         val meta = metas[item.id]
         // Before its details arrive, a Discover title shows what the catalog sent (year, genres, IMDb).
         val year = meta?.year ?: item.facts.firstOrNull { it.firstOrNull()?.isDigit() == true }
         val genre = meta?.genres?.firstOrNull()
             ?: item.facts.firstOrNull { it.firstOrNull()?.isDigit() == false && !it.startsWith("IMDb") }?.substringBefore(",")
-        heroFacts.text = listOfNotNull(year, genre, seasonCount(item, meta)).joinToString(DOT)
+        heroFacts.text = listOfNotNull(year, seasonCount(item, meta), genre).joinToString(DOT)
         renderHeroRatings(item, meta?.rating ?: item.facts.firstOrNull { it.startsWith("IMDb") }?.removePrefix("IMDb "), requestLetterboxd)
         episodeDate(item.addedAt)?.let { date ->
             val gap = if (heroFacts.text.isNotEmpty() || heroRatings.childCount > 0) DOT else ""

@@ -1,6 +1,7 @@
 package dev.alder
 
 import android.graphics.Bitmap
+import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Matrix
@@ -33,10 +34,25 @@ internal object SceneArt {
     private val STOPS = FloatArray(STEPS + 1) { it / STEPS.toFloat() }
     private val EASED = IntArray(STEPS + 1) { val t = STOPS[it]; (255 * t * t * t * (t * (6 * t - 15) + 10)).roundToInt() shl 24 }
 
-    fun look(w: Int, h: Int) = Images.Look("scene") { src ->
+    private const val SPOT_BLUR = 0.7f // of the clock's height
+    private const val SPOT_ALPHA = 0xC0
+
+    /** A little of the page's [color], very soft, just around the [clock], so its digits also read on a bright picture. */
+    private fun clockSpot(canvas: Canvas, clock: RectF, color: Int) {
+        val spot = RectF(clock).apply { inset(-clock.height() * 0.35f, -clock.height() * 0.1f) }
+        val round = spot.height() / 2
+        canvas.drawRoundRect(spot, round, round, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = color
+            alpha = SPOT_ALPHA
+            maskFilter = BlurMaskFilter(clock.height() * SPOT_BLUR, BlurMaskFilter.Blur.NORMAL)
+        })
+    }
+
+    fun look(w: Int, h: Int, clock: RectF) = Images.Look("scene") { src ->
         val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)
-        canvas.drawColor(samplePixels(src, 32, 18)?.let(::sceneColor) ?: Screen.BASE)
+        val color = samplePixels(src, 32, 18)?.let(::sceneColor) ?: Screen.BASE
+        canvas.drawColor(color)
 
         val all = RectF(0f, 0f, w.toFloat(), h.toFloat())
         val scale = maxOf(w / src.width.toFloat(), h / src.height.toFloat())
@@ -60,6 +76,7 @@ internal object SceneArt {
             canvas.drawRect(all, paint)
         }
         canvas.restoreToCount(layer)
+        clockSpot(canvas, clock, color)
         src.recycle()
         out.toGpu()
     }
@@ -89,10 +106,11 @@ internal object SceneArt {
     }
 
     /** The art in the top right corner, in its own shape, above the posters; the words and the cards sit on its dark colour. */
-    fun corner(w: Int, h: Int) = Images.Look("corner") { src ->
+    fun corner(w: Int, h: Int, clock: RectF) = Images.Look("corner") { src ->
         val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)
-        canvas.drawColor(samplePixels(src, 32, 18)?.let(::sceneColor) ?: Screen.BASE)
+        val color = samplePixels(src, 32, 18)?.let(::sceneColor) ?: Screen.BASE
+        canvas.drawColor(color)
 
         val box = RectF(w * (1 - CORNER_W), 0f, w.toFloat(), w * CORNER_W * 9 / 16)
         val layer = canvas.saveLayer(box, null)
@@ -116,6 +134,7 @@ internal object SceneArt {
         paint.xfermode = null
         paint.shader = LinearGradient(0f, 0f, 0f, h * BAR_SHADE_H, BAR_SHADE, 0, Shader.TileMode.CLAMP)
         canvas.drawRect(0f, 0f, w.toFloat(), h * BAR_SHADE_H, paint)
+        clockSpot(canvas, clock, color)
         src.recycle()
         out.toGpu()
     }
