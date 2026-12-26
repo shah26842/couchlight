@@ -241,6 +241,7 @@ class DetailsActivity : Screen() {
         super.onCreate(savedInstanceState)
         key = authKey ?: return finish()
         val artWidth = resources.displayMetrics.widthPixels
+        val corner = CornerArt.look(artWidth, resources.displayMetrics.heightPixels)
         heroArt = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP; alpha = 0f }
         hero = FrameLayout(this).apply { clipChildren = false }
         root = FrameLayout(this).apply {
@@ -260,10 +261,10 @@ class DetailsActivity : Screen() {
             loadingStatus = loadingText
             addView(loadingView, FrameLayout.LayoutParams(-1, -1))
         }
-        setWindowed(root, heroArt)
+        setWindowed(root, heroArt, shaded = false)
 
         // The art arrives: a touch close, settling back as the page opens (a transform only, no redraw of the art).
-        (initialArt ?: poster)?.let { Images.load(it, heroArt, artWidth, urgent = true) {
+        (initialArt ?: poster)?.let { Images.load(it, heroArt, artWidth, urgent = true, look = corner) {
             heroArt.alpha = 1f; heroArt.scaleX = ARRIVE; heroArt.scaleY = ARRIVE
             heroArt.enter(ART_MS).scaleX(1f).scaleY(1f).start()
             refrost()
@@ -272,7 +273,7 @@ class DetailsActivity : Screen() {
         fun show(m: Meta) {
             meta = m
             val art = m.background ?: initialArt ?: poster
-            if (heroArt.tag != art) Images.load(art, heroArt, artWidth, urgent = true) {
+            if (heroArt.tag != art) Images.load(art, heroArt, artWidth, urgent = true, look = corner) {
                 heroArt.enter().alpha(1f).start()
                 refrost()
             }
@@ -903,7 +904,6 @@ class DetailsActivity : Screen() {
         guide.enter().alpha(1f).translationY(0f).start()
         // The film steps back behind the guide, so the chips and panel read over a bright backdrop.
         heroArt.animate().alpha(GUIDE_ART).setDuration(ENTER_MS).withEndAction { refrost() }.start()
-        leftShade(false) // the episode list sits on glass: the art can run to the left edge as it does on the right
         val currentId = playTarget(meta)?.first
         (episodeRows.firstOrNull { it.tag == currentId } ?: episodeRows.firstOrNull())?.requestFocus()
     }
@@ -911,7 +911,6 @@ class DetailsActivity : Screen() {
     private fun hideGuide() {
         guideOpen = false
         heroArt.enter().alpha(1f).withEndAction { refrost() }.start()
-        leftShade(true)
         guide.exit().alpha(0f).translationY(dp(24).toFloat()).withEndAction {
             guide.visibility = View.GONE
             revealHero(HeroControlFocus.PLAY)

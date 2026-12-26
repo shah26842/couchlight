@@ -29,6 +29,7 @@ each entry that does not follow these rules. Then rename that heading to the ver
 - **Continue Watching plays right away.** Press OK to go on where you were. Hold OK for **Info**.
 - **Subtitles exactly as you like them.** Set their size and height in percent, like in Stremio. This now also works for Blu-ray's picture subtitles. **Settings › Subtitles**, or while watching.
 - **My Couchlight opens faster.** A big library no longer has to be drawn in one go. Discover's list does the same.
+- **Info pages are easier to read.** The picture is smaller and sits in the top right corner. The text gets a dark background in a colour taken from the picture.
 - **Quick settings opens the TV's own panel.** You'll find it under **Apps**.
 - **Know whether your likes are saved.** **Sync now** under **My own database** always fetches your likes and tells you when Stremio doesn't answer.
 

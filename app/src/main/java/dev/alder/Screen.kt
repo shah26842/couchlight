@@ -237,12 +237,8 @@ abstract class Screen : Activity() {
     private var windowArt: ImageView? = null
     private var shadeSource: Bitmap? = null
 
-    /** The left shade is for text over bare art; a screen that puts its text on glass can lift it off the art. */
-    protected fun leftShade(on: Boolean) {
-        windowShade?.enter()?.alpha(if (on) 1f else 0f)?.start()
-    }
-
     private fun updateWindowShade() {
+        if (windowShade == null) return
         val art = (windowArt?.drawable as? BitmapDrawable)?.bitmap ?: return
         if (art === shadeSource) return
         shadeSource = art
@@ -257,33 +253,39 @@ abstract class Screen : Activity() {
         }
     }
 
-    /** Sharp film art fills the screen; shade stays behind text and the bottom row. */
-    protected fun setWindowed(content: View, backdrop: View = View(this).apply { background = mood() }) {
+    /** Sharp film art fills the screen; shade stays behind text and the bottom row, unless [shaded] is off because the
+     *  backdrop already leaves room for them. */
+    protected fun setWindowed(content: View, backdrop: View = View(this).apply { background = mood() }, shaded: Boolean = true) {
         windowArt = backdrop as? ImageView
+        windowShade = null
         shadeSource = null
         window.setBackgroundDrawable(null) // the scene paints the whole screen
         setContentView(FrameLayout(this).apply {
             addView(backdrop, FrameLayout.LayoutParams(-1, -1))
-            windowShade = View(context).apply {
-                background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(0xEB0E0C0A.toInt(), 0x000E0C0A, 0x000E0C0A))
-            }.also { addView(it, FrameLayout.LayoutParams(-1, -1)) }
-            addView(View(context).apply {
-                background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, intArrayOf(0xF70E0C0A.toInt(), 0x000E0C0A, 0x000E0C0A))
-            }, FrameLayout.LayoutParams(-1, -1))
-            addView(View(context).apply {
-                background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                    intArrayOf(0x8C0E0C0A.toInt(), 0x000E0C0A, 0x000E0C0A, 0x000E0C0A, 0x000E0C0A, 0x000E0C0A, 0x000E0C0A))
-            }, FrameLayout.LayoutParams(-1, -1))
-            for (edge in listOf(GradientDrawable.Orientation.LEFT_RIGHT, GradientDrawable.Orientation.RIGHT_LEFT,
-                GradientDrawable.Orientation.TOP_BOTTOM, GradientDrawable.Orientation.BOTTOM_TOP)) {
-                addView(View(context).apply {
-                    background = GradientDrawable(edge,
-                        intArrayOf(0x73000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000))
-                }, FrameLayout.LayoutParams(-1, -1))
-            }
+            if (shaded) addShades() else setBackgroundColor(BASE)
             addView(content, FrameLayout.LayoutParams(-1, -1))
         })
         updateWindowShade()
+    }
+
+    private fun FrameLayout.addShades() {
+        windowShade = View(context).apply {
+            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(0xEB0E0C0A.toInt(), 0x000E0C0A, 0x000E0C0A))
+        }.also { addView(it, FrameLayout.LayoutParams(-1, -1)) }
+        addView(View(context).apply {
+            background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, intArrayOf(0xF70E0C0A.toInt(), 0x000E0C0A, 0x000E0C0A))
+        }, FrameLayout.LayoutParams(-1, -1))
+        addView(View(context).apply {
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(0x8C0E0C0A.toInt(), 0x000E0C0A, 0x000E0C0A, 0x000E0C0A, 0x000E0C0A, 0x000E0C0A, 0x000E0C0A))
+        }, FrameLayout.LayoutParams(-1, -1))
+        for (edge in listOf(GradientDrawable.Orientation.LEFT_RIGHT, GradientDrawable.Orientation.RIGHT_LEFT,
+            GradientDrawable.Orientation.TOP_BOTTOM, GradientDrawable.Orientation.BOTTOM_TOP)) {
+            addView(View(context).apply {
+                background = GradientDrawable(edge,
+                    intArrayOf(0x73000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000))
+            }, FrameLayout.LayoutParams(-1, -1))
+        }
     }
 
     /** A quiet tinted row on the pane (episodes, sources): no edge, no glass of its own. */
