@@ -1,5 +1,6 @@
 package dev.alder
 
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.app.ActivityManager
 import android.content.ComponentName
@@ -10,12 +11,10 @@ import android.content.pm.ResolveInfo
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.Shader
 import android.graphics.drawable.AdaptiveIconDrawable
-import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
@@ -23,10 +22,12 @@ import android.os.Build
 import android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS
 import android.provider.Settings.ACTION_SETTINGS
 import android.text.TextUtils
-import android.util.DisplayMetrics
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
+import android.view.ViewConfiguration
+import android.view.animation.DecelerateInterpolator
+import android.view.animation.LinearInterpolator
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
@@ -47,6 +48,11 @@ internal class AppsRow(private val screen: Screen) : LinearLayout(screen) {
     private val rail = object : HorizontalScrollView(screen) {
         // [show] moves the row; Android's own scroll stops as soon as the circle in use is just in view.
         override fun computeScrollDeltaToGetChildRectOnScreen(rect: Rect) = 0
+
+        override fun onScrollChanged(l: Int, t: Int, oldl: Int, oldt: Int) {
+            super.onScrollChanged(l, t, oldl, oldt)
+            fadeUnderMenu()
+        }
     }.apply {
         isHorizontalScrollBarEnabled = false
         isFocusable = false
@@ -54,14 +60,20 @@ internal class AppsRow(private val screen: Screen) : LinearLayout(screen) {
     }
     private var shown: List<App> = emptyList()
     private var last: View? = null // where the remote last was in the row
+    private val step = screen.dp(TILE_W) + screen.dp(GAP)
+    private var glide: ValueAnimator? = null
+    private var held = false // Left or Right is held down
 
     init {
         orientation = VERTICAL
         addView(screen.text(R.string.apps, Screen.BODY, bold = true).onArt(),
             LayoutParams(-2, -2).apply { marginStart = screen.dp(SideMenu.EDGE) })
-        strip.setPadding(screen.dp(ROOM), screen.dp(SPACE - (RING_D - CIRCLE) / 2), screen.dp(Screen.PAD), screen.dp(SPACE))
-        // Circles that scroll away stop short of the menu.
-        addView(rail, LayoutParams(-1, -2).apply { marginStart = screen.dp(SideMenu.EDGE - ROOM) - (screen.dp(TILE_W) - screen.dp(RING_D)) / 2 })
+        val start = screen.dp(SideMenu.EDGE) - (screen.dp(TILE_W) - screen.dp(RING_D)) / 2 // the first ring starts below the row's name
+        val width = screen.resources.displayMetrics.widthPixels
+        // The row ends on a whole circle, so the last ones stand where the others did.
+        val end = width - start - (width - start) / step * step
+        strip.setPadding(start, screen.dp(SPACE - (RING_D - CIRCLE) / 2), end, screen.dp(SPACE))
+        addView(rail, LayoutParams(-1, -2))
         draw(emptyList())
     }
 
@@ -77,13 +89,14 @@ internal class AppsRow(private val screen: Screen) : LinearLayout(screen) {
     /** Left and Right along the row; false at its left end, where the menu is next. */
     fun onKey(event: KeyEvent): Boolean {
         val at = strip.indexOfChild(strip.focusedChild ?: return false)
-        val step = when (event.keyCode) {
+        val by = when (event.keyCode) {
             KeyEvent.KEYCODE_DPAD_LEFT -> -1
             KeyEvent.KEYCODE_DPAD_RIGHT -> 1
             else -> return false
         }
-        if (event.action != KeyEvent.ACTION_DOWN || at + step < 0) return false
-        strip.getChildAt(at + step)?.requestFocus()
+        if (event.action != KeyEvent.ACTION_DOWN || at + by < 0) return false
+        held = event.repeatCount > 0
+        strip.getChildAt(at + by)?.requestFocus()
         return true
     }
 
@@ -134,7 +147,7 @@ internal class AppsRow(private val screen: Screen) : LinearLayout(screen) {
             setPadding(room, room, room, room)
             setImageDrawable(screen.getDrawable(icon)?.mutate()?.apply { setTint(Screen.TEXT) })
         }
-        add(words, screen.getString(words), picture, { backdrop(icon) }, open)
+        add(words, screen.getString(words), picture, { backdrop(intArrayOf(FACE)) }, open)
     }
 
     /** A circle with its name below; a thin ring and a brighter name follow the remote. */
@@ -167,13 +180,26 @@ internal class AppsRow(private val screen: Screen) : LinearLayout(screen) {
         return tile
     }
 
-    /** Scrolls so that half of the next circle stays in view on either side. */
+    /** As in the rows below: the circle in use stays at the left and the row moves under it, until its end is in view. */
     private fun show(tile: View) {
         if (!tile.isLaidOut || strip.isLayoutRequested) return onceLaidOut { if (tile.isFocused) show(tile) }
-        val more = screen.dp(TILE_W) / 2
-        val from = tile.right + more - rail.width
-        val to = tile.left - more
-        rail.smoothScrollTo(rail.scrollX.coerceIn(minOf(from, to), maxOf(from, to)).coerceIn(0, (strip.width - rail.width).coerceAtLeast(0)), 0)
+        val to = railTargetScroll(strip.indexOfChild(tile), step, strip.width, rail.width)
+        glide?.cancel()
+        glide = ValueAnimator.ofInt(rail.scrollX, to).setDuration(rowGlideDuration(held, false, ViewConfiguration.getKeyRepeatDelay().toLong())).apply {
+            interpolator = if (held) LinearInterpolator() else DecelerateInterpolator()
+            addUpdateListener { rail.scrollTo(it.animatedValue as Int, 0); fadeUnderMenu() }
+            start()
+        }
+    }
+
+    /** A circle that moves in under the menu stays as a hint of itself, without its name, so the menu's icons read well. */
+    private fun fadeUnderMenu() {
+        for (i in 0 until strip.childCount) {
+            val tile = strip.getChildAt(i) as LinearLayout
+            val under = ((strip.paddingLeft - (tile.left - rail.scrollX)) / step.toFloat()).coerceIn(0f, 1f)
+            tile.getChildAt(0).alpha = 1 - under * (1 - UNDER_MENU)
+            tile.getChildAt(1).alpha = 1 - under
+        }
     }
 
     private fun onceLaidOut(then: () -> Unit) = strip.addOnLayoutChangeListener(object : OnLayoutChangeListener {
@@ -226,40 +252,18 @@ internal class AppsRow(private val screen: Screen) : LinearLayout(screen) {
         postDelayed({ if (mine == asked) screen.background(paint) { r -> if (mine == asked) r.getOrNull()?.let(onBackdrop) } }, REST_MS)
     }
 
-    /** The app's icon in place of a film's picture: its own background fills the corner, its sign stands large in it. */
+    /** Only the colour of the app's icon, where a film has its picture: the icon itself would be there twice. */
     private fun backdrop(app: App): Bitmap {
-        val pm = screen.packageManager
-        // The largest version the app has: the usual one is made for a small tile.
-        val icon = runCatching {
-            val info = pm.getActivityInfo(app.screen, 0)
-            val id = if (app.stockHome) info.applicationInfo.icon else info.iconResource
-            pm.getResourcesForApplication(info.applicationInfo).getDrawableForDensity(id, DisplayMetrics.DENSITY_XXXHIGH, null)
-        }.getOrNull() ?: icon(app)
-        return if (Build.VERSION.SDK_INT >= 26 && icon is AdaptiveIconDrawable) paint(icon.background, icon.foreground, LAYER)
-        else paint(null, icon, SIGN)
+        val small = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
+        icon(app).apply { setBounds(0, 0, 64, 64) }.draw(Canvas(small))
+        return backdrop(checkNotNull(samplePixels(small, 32, 32)))
     }
 
-    private fun backdrop(icon: Int): Bitmap =
-        paint(ColorDrawable(FACE), checkNotNull(screen.getDrawable(icon)).mutate().apply { setTint(Screen.TEXT); alpha = 0x40 }, SIGN)
-
-    private fun paint(back: Drawable?, sign: Drawable?, signDp: Int): Bitmap {
+    private fun backdrop(pixels: IntArray): Bitmap {
+        val glow = Bitmap.createBitmap(32, 18, Bitmap.Config.ARGB_8888)
+        glow.eraseColor(sceneColor(pixels, GLOW_SATURATION, GLOW_LIGHTNESS))
         val metrics = screen.resources.displayMetrics
-        val w = (metrics.widthPixels * SceneArt.CORNER_W).toInt()
-        val h = w * 9 / 16
-        val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(out)
-        val x = (w * SIGN_X).toInt()
-        val y = (h * SIGN_Y).toInt()
-        fun Drawable.at(x: Int, y: Int, size: Int) { setBounds(x - size / 2, y - size / 2, x + size / 2, y + size / 2); draw(canvas) }
-        if (back != null) {
-            back.at(w / 2, h / 2, w)
-            // A white background would light up half the room.
-            val light = samplePixels(out, 16, 9)?.map { 0.3 * Color.red(it) + 0.59 * Color.green(it) + 0.11 * Color.blue(it) }?.average()?.div(255)?.toFloat() ?: 0f
-            canvas.drawColor(((0.15f + 0.45f * light) * 255).toInt() shl 24)
-        } else sign?.at(w / 2, h / 2, h) // an older icon has none: its colour, below, is taken from the icon itself
-        if (back == null) canvas.drawColor(lighter(samplePixels(out, 32, 18)?.let(::sceneColor) ?: Screen.BASE))
-        sign?.at(x, y, screen.dp(signDp))
-        return SceneArt.corner(metrics.widthPixels, metrics.heightPixels).paint(out)
+        return SceneArt.corner(metrics.widthPixels, metrics.heightPixels).paint(glow)
     }
 
     private fun start(app: App) {
@@ -312,8 +316,9 @@ internal class AppsRow(private val screen: Screen) : LinearLayout(screen) {
         prefs.edit().putString("front", shown.joinToString("\n") { it.id }).apply()
         strip.removeView(other)
         strip.addView(other, at)
-        val step = by * screen.dp(TILE_W + GAP).toFloat()
-        for ((view, from) in listOf(tile to -step, other to step)) {
+        val way = by * step.toFloat()
+        held = false
+        for ((view, from) in listOf(tile to -way, other to way)) {
             view.translationX = from
             view.animate().translationX(0f).setDuration(MOVE_MS).start()
         }
@@ -322,24 +327,19 @@ internal class AppsRow(private val screen: Screen) : LinearLayout(screen) {
 
     private fun order() = prefs.getString("front", null)?.split("\n").orEmpty()
 
-    private fun lighter(color: Int) = Color.rgb(Color.red(color) * 2, Color.green(color) * 2, Color.blue(color) * 2)
-
     private companion object {
         const val STORE = "com.android.vending"
         const val CIRCLE = 72 // dp
         const val RING_D = CIRCLE + 8 // the ring's, around a little air
         const val TILE_W = 98 // eight across, as wide as the names need
         const val GAP = 10
-        const val SPACE = MainActivity.ROW_TOP_ROOM // above the circles and below their names, as between a row's name and its cards
-        const val ROOM = 10 // for a circle's growth
+        const val SPACE = MainActivity.ROW_TOP_ROOM + 12 // above the circles and below their names: more air than in a row of cards
         const val GROW = 1.08f
         const val FACE = 0xFF2C211B.toInt()
         const val MOVE_MS = 200L
         const val REST_MS = 120L
-        // The sign behind the row: where its middle is in the picture's corner, and how large.
-        const val SIGN_X = 0.62f
-        const val SIGN_Y = 0.29f
-        const val SIGN = 140 // dp
-        const val LAYER = 290 // a modern icon's layer has much air around the sign
+        const val UNDER_MENU = 0.3f
+        const val GLOW_SATURATION = 0.7f // strong enough to know the app by, dark enough for a dark room
+        const val GLOW_LIGHTNESS = 0.3f
     }
 }

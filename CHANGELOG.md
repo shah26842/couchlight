@@ -16,6 +16,14 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
+## 2.32
+
+### Easier to use
+
+- **A calmer background behind your apps.** You only see the app's colour, without a second icon.
+- **Your apps scroll like the other rows.** The app you're on stays at the left and the row moves.
+- **More room around your apps.**
+
 ## 2.31
 
 ### Easier to use

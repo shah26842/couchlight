@@ -77,7 +77,7 @@ internal object SceneArt {
     // Behind the rows of Home, Shows and Movies. One straight, slightly slanted fade, in shares of the screen, keeps the
     // picture at the top and gives the words lower down more of the colour. A shape around the words showed as a bulge.
     // The bottom fades over a share of the picture's own height.
-    const val CORNER_W = 0.72f // of the screen
+    private const val CORNER_W = 0.72f // of the screen
     private const val CORNER_FADE_FROM = 0.25f // where it starts at the top of the screen
     private const val CORNER_FADE_W = 0.36f
     private const val CORNER_SLANT = 0.42f // how far it moves right on the way down
@@ -135,8 +135,9 @@ internal object SceneArt {
 /**
  * The dark colour that goes with a picture: the hue its colourful parts share most, always at the same low lightness,
  * so white text reads on it whatever the picture. A picture with little colour gives a nearly grey one.
+ * [most] is the saturation that a colourful picture gets.
  */
-internal fun sceneColor(pixels: IntArray): Int {
+internal fun sceneColor(pixels: IntArray, most: Float = 0.45f, lightness: Float = 0.12f): Int {
     val weights = FloatArray(HUES)
     val sums = Array(HUES) { FloatArray(3) }
     var colourfulness = 0f
@@ -151,8 +152,8 @@ internal fun sceneColor(pixels: IntArray): Int {
     fun around(hue: Int) = listOf((hue + HUES - 1) % HUES, hue, (hue + 1) % HUES)
     val best = (0 until HUES).maxByOrNull { hue -> around(hue).sumOf { weights[it].toDouble() } } ?: 0
     val hue = hueOf(FloatArray(3) { i -> around(best).map { sums[it][i] }.sum() })
-    val saturation = 0.45f * minOf(1f, colourfulness / maxOf(1, pixels.size) / 0.08f)
-    return hsl(hue, saturation, 0.12f)
+    val saturation = most * minOf(1f, colourfulness / maxOf(1, pixels.size) / 0.08f)
+    return hsl(hue, saturation, lightness)
 }
 
 private const val HUES = 12

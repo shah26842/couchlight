@@ -3366,7 +3366,7 @@ class MainActivity : Screen() {
         // dp between the focused title's block and the row heading below it. Under 24: with these tall posters a logo, the
         // facts and two lines of story then just clear the clock's line.
         const val HERO_GAP = 22
-        const val APPS_UP = 40 // dp the apps start above the first row, so more of that row stays in view
+        const val APPS_UP = 60 // dp the apps start above the first row, so more of that row stays in view
         const val APPS_RISE = 40 // dp the apps travel as they come in
         const val RISE = 200 // dp the rows travel when they come up from the cinema
         // Cards a row starts with (a screenful and a bit), then how many come at a time as the remote nears its end.
