@@ -90,6 +90,7 @@ internal fun episodeDate(value: String?, locale: Locale = Locale.getDefault()): 
 
 internal enum class HeroControlFocus {
     PLAY,
+    SOURCES,
     TRAILER,
     START_OVER,
     LIST,
@@ -149,7 +150,7 @@ internal fun resolveHeroFocusTarget(
     } else {
         HeroFocusState(HeroControlFocus.PLAY)
     }
-    HeroControlFocus.PLAY, HeroControlFocus.LIST, HeroControlFocus.WATCHED, HeroControlFocus.NOT_FOR_ME,
+    HeroControlFocus.PLAY, HeroControlFocus.SOURCES, HeroControlFocus.LIST, HeroControlFocus.WATCHED, HeroControlFocus.NOT_FOR_ME,
     HeroControlFocus.INFO -> saved
 }
 
@@ -207,6 +208,7 @@ class DetailsActivity : Screen() {
     private var notForMeButton: TextView? = null
     private lateinit var playButton: TextView
     private lateinit var infoButton: TextView
+    private var sourcesButton: TextView? = null // absent when Play itself opens the source list
     private var trailerButton: TextView? = null
     private var startOverButton: TextView? = null
     private lateinit var infoOverlay: FrameLayout
@@ -367,6 +369,8 @@ class DetailsActivity : Screen() {
         return when {
             ::playButton.isInitialized && (focused === playButton || isInside(focused, playButton)) ->
                 HeroFocusState(HeroControlFocus.PLAY)
+            sourcesButton?.let { focused === it || isInside(focused, it) } == true ->
+                HeroFocusState(HeroControlFocus.SOURCES)
             trailerButton?.let { focused === it || isInside(focused, it) } == true ->
                 HeroFocusState(HeroControlFocus.TRAILER)
             startOverButton?.let { focused === it || isInside(focused, it) } == true ->
@@ -385,6 +389,7 @@ class DetailsActivity : Screen() {
 
     private fun heroFocusView(target: HeroFocusState): View? = when (target.control) {
         HeroControlFocus.PLAY -> if (::playButton.isInitialized) playButton else null
+        HeroControlFocus.SOURCES -> sourcesButton ?: if (::playButton.isInitialized) playButton else null
         HeroControlFocus.TRAILER -> trailerButton ?: if (::playButton.isInitialized) playButton else null
         HeroControlFocus.START_OVER -> startOverButton ?: if (::playButton.isInitialized) playButton else null
         HeroControlFocus.LIST -> if (::listButton.isInitialized) listButton else null
@@ -432,6 +437,7 @@ class DetailsActivity : Screen() {
         val savedFocus = preferredFocus ?: captureHeroFocus() ?: HeroFocusState(HeroControlFocus.PLAY)
         castChips.clear()
         castStripSlot = null
+        sourcesButton = null
         trailerButton = null
         startOverButton = null
         hero.removeAllViews()
@@ -584,10 +590,14 @@ class DetailsActivity : Screen() {
             // Held OK: every source, to choose one by hand.
             setOnLongClickListener { openSources(target?.first ?: metaId, startOver = false, pick = true); true }
         }
+        val sources = if (Settings.alwaysList(this)) null else iconButton("", getString(R.string.action_choose_source), iconRes = R.drawable.ic_layers) {
+            openSources(target?.first ?: metaId, startOver = false, pick = true)
+        }
         val trailer = if (hasTrailer) iconButton("", getString(R.string.action_trailer), iconRes = R.drawable.ic_trailer) { playTrailer(m) } else null
         val startOver = if (resumeAt > 0) iconButton("↺", getString(R.string.action_start_over)) {
             openSources(target?.first ?: metaId, startOver = true)
         } else null
+        sourcesButton = sources
         trailerButton = trailer
         startOverButton = startOver
         infoButton = iconButton("ⓘ", getString(R.string.action_more_info)) { showInfo(focusCast = false) }
@@ -598,6 +608,7 @@ class DetailsActivity : Screen() {
             clipChildren = false
             clipToPadding = false
             addView(playButton, wrap().apply { marginEnd = dp(14) })
+            sources?.let { addView(it, LinearLayout.LayoutParams(dp(ICON_BUTTON_H), dp(ICON_BUTTON_H)).apply { marginEnd = dp(8) }) }
             trailer?.let { addView(it, LinearLayout.LayoutParams(dp(ICON_BUTTON_H), dp(ICON_BUTTON_H)).apply { marginEnd = dp(8) }) }
             startOver?.let { addView(it, LinearLayout.LayoutParams(dp(ICON_BUTTON_H), dp(ICON_BUTTON_H)).apply { marginEnd = dp(8) }) }
             listOfNotNull(listButton, watchedButton, notForMeButton).forEach {

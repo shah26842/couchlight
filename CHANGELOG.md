@@ -16,6 +16,12 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
+## Unreleased
+
+### New
+
+- **Choose a source from the title's page.** A new button next to **Play** lists every source. For a show, it's for the episode that **Play** would start.
+
 ## 2.11
 
 ### New

@@ -47,6 +47,10 @@ class DetailsFocusTest {
             resolveHeroFocusTarget(HeroFocusState(HeroControlFocus.LIST), hasTrailer = false, hasStartOver = false, castCount = 0),
         )
         assertEquals(
+            HeroFocusState(HeroControlFocus.SOURCES),
+            resolveHeroFocusTarget(HeroFocusState(HeroControlFocus.SOURCES), hasTrailer = false, hasStartOver = false, castCount = 0),
+        )
+        assertEquals(
             HeroFocusState(HeroControlFocus.INFO),
             resolveHeroFocusTarget(HeroFocusState(HeroControlFocus.INFO), hasTrailer = false, hasStartOver = false, castCount = 0),
         )

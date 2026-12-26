@@ -75,6 +75,9 @@ keep when Alder changes the same place. How to take over a new Alder version is 
 
 ### Sources
 
+- **A button for choosing a source**, next to Play on films and shows. Alder only has it behind holding OK on Play. It's hidden when Play is set to
+  show the sources itself.
+  - Files: `DetailsActivity.addWatch` (`sourcesButton`), `HeroControlFocus.SOURCES`.
 - **Largest file first**, in the list and for Play. Play uses the first add-on that answers and doesn't wait for the rest. Settings › Sort sources
   brings back Alder's best match.
   - Files: `StreamsResolver.kt` (`bySize`, `rankBySize`), `StreamsActivity.kt` (`largestFirst`).
