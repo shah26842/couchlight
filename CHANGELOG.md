@@ -16,6 +16,12 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
+## 2.9
+
+### Easier to use
+
+- **A calmer start.** While a video loads, you see its title gently breathing instead of the buttons. If it takes longer, a line below says what's happening.
+
 ## 2.8
 
 ### New

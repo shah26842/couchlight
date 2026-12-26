@@ -424,6 +424,7 @@ class PlayerActivity : Screen() {
     private var lateResume: Long? = null
     private lateinit var status: android.widget.TextView
     private lateinit var loading: FrameLayout
+    private lateinit var titleCard: TitleCard
     private lateinit var stallPanel: FrameLayout
     private lateinit var screen: FrameLayout
     private lateinit var pausedShade: View
@@ -573,6 +574,8 @@ class PlayerActivity : Screen() {
         stopAfter = intent.getBooleanExtra("stopAfter", false) // another source of this video; the next episode gets a fresh intent
         controls = buildControls()
         loading = buildLoading()
+        titleCard = TitleCard(this, intent.getStringExtra("name").orEmpty())
+        titleCard.load(intent.getStringExtra("logo") ?: Images.logoFor(metaId))
         stallPanel = FrameLayout(this).apply { visibility = View.GONE }
         skip = text("", BODY, bold = true).onArt().apply {
             setPadding(dp(22), dp(12), dp(22), dp(12))
@@ -595,6 +598,7 @@ class PlayerActivity : Screen() {
             addView(backdropShade, FrameLayout.LayoutParams(-1, -1))
             addView(pausedShade, FrameLayout.LayoutParams(-1, -1))
             addView(controls, FrameLayout.LayoutParams(-1, -1))
+            addView(titleCard, FrameLayout.LayoutParams(-1, -1))
             addView(options, FrameLayout.LayoutParams(-1, -1))
             addView(loading, FrameLayout.LayoutParams(-1, -1))
             addView(stallPanel, FrameLayout.LayoutParams(-1, -1))
@@ -604,6 +608,7 @@ class PlayerActivity : Screen() {
             addView(skipNote, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, dp(PAD), dp(PAD + 40)) })
         }
         setContentView(screen)
+        showLoading(getString(if (sources.isEmpty() && !isTrailer) R.string.finding_sources else R.string.player_loading))
         background({
             Stremio.addons(key).let { it.savedMeta(type, metaId) ?: it.meta(type, metaId) }
         }) { r ->
@@ -613,6 +618,7 @@ class PlayerActivity : Screen() {
             val episode = if (isTrailer) null else m.videos.firstOrNull { it.id == videoId }
             pauseTitle.text = episode?.title?.takeIf { it.isNotBlank() } ?: m.name
             subtitle.text = if (isTrailer) getString(R.string.action_trailer) else episode?.let { "S${it.season} E${it.episode}" } ?: m.year.orEmpty()
+            if (!started) titleCard.load(m.logo ?: Images.logoFor(m.id))
             Images.load(m.logo ?: Images.logoFor(m.id), playerLogo, dp(300), urgent = true, failed = {
                 playerLogo.visibility = View.GONE; topName.visibility = View.VISIBLE
             }) {
@@ -696,7 +702,7 @@ class PlayerActivity : Screen() {
                     if (!isLiveType(type) && !(episodic && !plausibleEpisode(player.duration)))
                         LastSource.save(getSharedPreferences("sources", MODE_PRIVATE), videoId, sources[at], player.duration)
                 }
-                main.postDelayed({ if (player.playWhenReady) hideControls() }, 2000)
+                if (!player.playWhenReady) showControls()
             }
 
             override fun onPlaybackStateChanged(state: Int) {
@@ -914,7 +920,7 @@ class PlayerActivity : Screen() {
                 sources = best
                 best.firstOrNull()?.stream?.takeIf { subtitleExtras(it.filename, it.size).isNotEmpty() }?.let(::askSubs)
                 refreshBadges()
-                pauseFacts.text = getString(R.string.player_starting_stream)
+                showLoading(getString(R.string.player_starting_stream))
                 begin(pendingResume ?: known ?: 0L)
             }
             fun find(all: Boolean) { resolvingStreams = StreamsResolver.resolve(
@@ -954,10 +960,7 @@ class PlayerActivity : Screen() {
             lookUp = ::find
             if (last != null) findSources = { find(all = false) }
             else if (sources.isEmpty()) {
-                pauseFacts.text = getString(R.string.finding_sources)
-                pauseFacts.visibility = View.VISIBLE
-                bar.isIndeterminate = true
-                showControls(null)
+                showLoading(getString(R.string.finding_sources))
                 find(all = false)
             }
         }
@@ -1046,7 +1049,8 @@ class PlayerActivity : Screen() {
         addView(center, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
     }
 
-    private fun showLoading(message: String) {
+    /** Before the first picture this is the title card; [still]: nothing is loading, so the message shows at once. */
+    private fun showLoading(message: String, still: Boolean = false) {
         if (started) {
             status.text = if (message == getString(R.string.player_loading) && player.bufferedPercentage in 1..99)
                 getString(R.string.player_loading_percent, player.bufferedPercentage) else message
@@ -1054,16 +1058,17 @@ class PlayerActivity : Screen() {
             main.removeCallbacks(loadingTask)
             if (player.playbackState == Player.STATE_BUFFERING) main.postDelayed(loadingTask, 500)
         } else {
-            pauseFacts.text = message
-            pauseFacts.visibility = View.VISIBLE
+            loading.visibility = View.GONE
             bar.isIndeterminate = true
-            showControls(null)
+            if (shown) hideControls(force = true)
+            titleCard.show(message, still)
         }
     }
 
     private fun hideLoading() {
         main.removeCallbacks(loadingTask)
         loading.visibility = View.GONE
+        titleCard.hide()
         status.text = ""
         bar.isIndeterminate = false
     }
@@ -1264,7 +1269,7 @@ class PlayerActivity : Screen() {
         val out = ExternalPlayer.intent(s.url, intent.getStringExtra("name").orEmpty(), s.headers, position, chosenSub?.url, pick)
         return try {
             startActivityForResult(out, ExternalPlayer.REQUEST)
-            showLoading(getString(R.string.player_other_app))
+            showLoading(getString(R.string.player_other_app), still = true)
             hideControls(force = true) // Alder's play and seek hints mean nothing while the other app plays
             true
         } catch (e: android.content.ActivityNotFoundException) {
@@ -1389,7 +1394,7 @@ class PlayerActivity : Screen() {
             started = false
             showSourceError(reason)
             player.stop()
-            showLoading(failureMessage(R.string.player_source_failed_choose, reason, advice = false))
+            showLoading(failureMessage(R.string.player_source_failed_choose, reason, advice = false), still = true)
             return
         }
         startActivity(Intent(this, StreamsActivity::class.java).putExtras(intent).putExtra("pick", true)
@@ -2616,6 +2621,7 @@ class PlayerActivity : Screen() {
 
     /** Brings the controls up with [focus] focused (null: leaves focus where it is) and restarts the time to hide. */
     private fun showControls(focus: View? = playPause) {
+        if (!started) return // the title card has the screen until there's a picture to control
         main.removeCallbacks(hideTask)
         if (!shown) {
             shown = true
