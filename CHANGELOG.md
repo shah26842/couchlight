@@ -13,7 +13,10 @@ Write each entry the way you would advertise it to a viewer on the sofa:
   Use `<!-- Player: VLC whats-new/icon.webp -->` to show an example app for external playback.
   Put a bold settings path at the end of the entry to show it on its own line. Remove old pictures after a release.
 
-Put changes that are not released under `## Unreleased
+Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
+each entry that does not follow these rules. Then rename that heading to the version number.
+
+## 2.15
 
 ### Easier to use
 
