@@ -21,6 +21,7 @@ each entry that does not follow these rules. Then rename that heading to the ver
 ### Easier to use
 
 - **Play starts the largest file.** It stays within your **Largest file** limit and picks one in your language. Prefer the old choice? Set **Settings › Streams › Sort sources** to **Best match**.
+- **Resume starts right away.** Couchlight remembers the source you used for each film and episode, and plays it without searching again.
 - **See each source's bitrate.** The source list shows the average in Mb/s under the size.
 - **Straight to Settings.** Select your profile letter to open **Settings** right away. Switch profile is in **Settings › Profile**.
 - **Even bigger files.** The size limit now also goes to 55 and 60 GB. **Settings › Streams › Largest file**

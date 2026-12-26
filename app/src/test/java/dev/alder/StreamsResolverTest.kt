@@ -68,6 +68,27 @@ class StreamsResolverTest {
     }
 
     @Test
+    fun lastSourceIsKeptPerVideoAndForgotten() {
+        val prefs = TestPrefs()
+        val film = stream("Movie 2160p", url = "https://example.com/film", filename = "film.mkv", size = 50_000_000_000L)
+        LastSource.save(prefs, "tt1", PlaybackSource(film, "en"), 7_200_000L, now = 1)
+        val saved = LastSource.of(prefs, "tt1")!!
+        assertEquals("https://example.com/film", saved.source.stream.url)
+        assertEquals(50_000_000_000L, saved.source.stream.size)
+        assertEquals("en", saved.source.language)
+        assertEquals(7_200_000L, saved.durationMs)
+        assertEquals(null, LastSource.of(prefs, "tt2"))
+        for (i in 2..201) LastSource.save(prefs, "tt$i", PlaybackSource(film), 0L, now = i.toLong())
+        assertEquals(null, LastSource.of(prefs, "tt1")) // the oldest of more than 200 goes
+        assertEquals("film.mkv", LastSource.of(prefs, "tt201")!!.source.stream.filename)
+        LastSource.forget(prefs, "tt201")
+        assertEquals(null, LastSource.of(prefs, "tt201"))
+        assertTrue(LastSource.otherVideo(7_200_000L, 30_000L))
+        assertFalse(LastSource.otherVideo(7_200_000L, 7_201_000L))
+        assertFalse(LastSource.otherVideo(0L, 30_000L))
+    }
+
+    @Test
     fun readyStreamsStopsAtNullWhenGapsDisallowed() {
         val s1 = stream("s1")
         val s2 = stream("s2")

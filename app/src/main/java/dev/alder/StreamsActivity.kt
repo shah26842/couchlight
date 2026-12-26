@@ -285,7 +285,7 @@ class StreamsActivity : Screen() {
             }
 
             // Keep add-on order when earlier ones answer promptly; after 800 ms, a playable later answer can start. By size,
-            // every add-on gets 5 seconds, as any of them can have the largest file.
+            // every add-on gets a second, as any of them can have the largest file.
             val bySize = StreamsResolver.bySize(this, intent.getIntExtra("maxHeight", 0))
             fun tryStart(allowGaps: Boolean = false) {
                 if (started || pick || listed || stopped || isFinishing || isDestroyed) return

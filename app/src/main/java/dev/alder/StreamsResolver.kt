@@ -1,5 +1,7 @@
 package dev.alder
 
+import android.content.SharedPreferences
+import org.json.JSONObject
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
@@ -13,6 +15,36 @@ interface Cancellable {
 }
 
 internal data class PlaybackSource(val stream: Stream, val language: String? = null)
+
+/**
+ * The source each video last played, so Resume starts it at once instead of asking every add-on again. Links can expire:
+ * one that fails is forgotten, and the add-ons are asked as usual.
+ */
+internal object LastSource {
+    private const val KEEP = 200
+    class Saved(val source: PlaybackSource, val durationMs: Long)
+
+    fun save(prefs: SharedPreferences, videoId: String, source: PlaybackSource, durationMs: Long, now: Long = System.currentTimeMillis()) {
+        val json = JSONObject().put("stream", source.stream.toJson()).put("language", source.language)
+            .put("durationMs", durationMs.coerceAtLeast(0L)).put("at", now)
+        val old = prefs.all.filterKeys { it.startsWith("stream:") && it != "stream:$videoId" }
+            .map { (key, value) -> key to (runCatching { JSONObject(value as String).optLong("at") }.getOrDefault(0L)) }
+            .sortedByDescending { it.second }.drop(KEEP - 1)
+        prefs.edit().apply { old.forEach { remove(it.first) } }.putString("stream:$videoId", json.toString()).apply()
+    }
+
+    fun of(prefs: SharedPreferences, videoId: String): Saved? = prefs.getString("stream:$videoId", null)?.let {
+        runCatching {
+            val json = JSONObject(it)
+            Saved(PlaybackSource(Stream.read(json.getJSONObject("stream")), json.text("language")), json.optLong("durationMs"))
+        }.getOrNull()
+    }
+
+    fun forget(prefs: SharedPreferences, videoId: String) = prefs.edit().remove("stream:$videoId").apply()
+
+    /** A debrid service answers a link it no longer has with a short "not available" clip: a very different length. */
+    fun otherVideo(savedMs: Long, nowMs: Long) = savedMs > 0 && nowMs > 0 && kotlin.math.abs(savedMs - nowMs) > savedMs / 10
+}
 
 object StreamsResolver {
     const val TRY = 3
@@ -36,7 +68,7 @@ object StreamsResolver {
     fun bySize(context: Context, maxHeight: Int = 0) = maxHeight == 0 && Settings.sourcesBySize(context)
 
     /** How long Play waits for slower add-ons once one has a source: the largest file may be in a later answer. */
-    fun waitMs(bySize: Boolean) = if (bySize) 5_000L else 800L
+    fun waitMs(bySize: Boolean) = if (bySize) 1_000L else 800L
 
     /**
      * The largest file first. Before size come only: the file this video last played, and what would play badly here

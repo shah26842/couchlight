@@ -377,6 +377,9 @@ class PlayerActivity : Screen() {
     private val currentSource get() = sources.getOrNull(at)
     private var resolvingStreams: Cancellable? = null
     private var failureWhileFindingSources: Failure? = null
+    // Playing the source this video used last time: asks the add-ons after all, once, if that one fails.
+    private var findSources: (() -> Unit)? = null
+    private var rememberedMs = 0L
     private lateinit var backdropArt: ImageView
     private lateinit var backdropShade: FrameLayout
     @Volatile private var at = 0 // the source playing
@@ -474,6 +477,9 @@ class PlayerActivity : Screen() {
             sources = JSONArray(sourcesJson).objects().map { PlaybackSource(Stream.read(it)) }
         }
         if (sources.isEmpty() && isTrailer) return finish()
+        val last = if (sources.isEmpty() && intent.getIntExtra("maxHeight", 0) == 0)
+            LastSource.of(getSharedPreferences("sources", MODE_PRIVATE), videoId)?.takeIf { StreamsResolver.wanted(this, it.source.stream) } else null
+        if (last != null) { sources = listOf(last.source); rememberedMs = last.durationMs }
         decodeAudio = Settings.decodeAudio(this)
         speed = if (isTrailer || isLiveType(type)) 1f else Settings.titleChoice(this, metaId)?.speed?.takeIf { it in SPEEDS } ?: 1f // kept per title, like audio and subtitles
         dialogueProcessor.enabled = Settings.clearDialogue(this)
@@ -642,6 +648,7 @@ class PlayerActivity : Screen() {
                 lastSourceFailure?.let { FailureLog.record(FailureLog.Operation.PLAYBACK, it, recovered = true) }
                 lastSourceFailure = null
                 if (started) return
+                if (findSources != null && LastSource.otherVideo(rememberedMs, player.duration)) return next(Failure.MISSING)
                 started = true
                 applyLateResume()
                 watched = true
@@ -656,6 +663,8 @@ class PlayerActivity : Screen() {
                     val s = sources[at].stream
                     getSharedPreferences("sources", MODE_PRIVATE).edit()
                         .putString("file:$videoId", s.filename).putString("binge:$metaId", s.bingeGroup).apply()
+                    if (!isLiveType(type) && !(episodic && !plausibleEpisode(player.duration)))
+                        LastSource.save(getSharedPreferences("sources", MODE_PRIVATE), videoId, sources[at], player.duration)
                 }
                 main.postDelayed({ if (player.playWhenReady) hideControls() }, 2000)
             }
@@ -853,11 +862,11 @@ class PlayerActivity : Screen() {
             stopWaiting.run()
         } }
         askSubs(sources.firstOrNull()?.stream)
-        if (sources.isEmpty()) {
+        if (sources.isEmpty() || last != null) {
             fun acceptSources(best: List<PlaybackSource>) {
                 if (isFinishing || isDestroyed) return
                 if (sources.isNotEmpty()) {
-                    sources = sources + best.filterNot(sources::contains)
+                    sources = sources + best.filterNot { found -> sources.any { it == found || (it.stream.url.isNotEmpty() && it.stream.url == found.stream.url) } }
                     failureWhileFindingSources?.let { reason ->
                         failureWhileFindingSources = null
                         next(reason)
@@ -870,11 +879,7 @@ class PlayerActivity : Screen() {
                 pauseFacts.text = getString(R.string.player_starting_stream)
                 begin(pendingResume ?: known ?: 0L)
             }
-            pauseFacts.text = getString(R.string.finding_sources)
-            pauseFacts.visibility = View.VISIBLE
-            bar.isIndeterminate = true
-            showControls(null)
-            resolvingStreams = StreamsResolver.resolve(
+            fun find() { resolvingStreams = StreamsResolver.resolve(
                 context = this,
                 type = type,
                 videoId = videoId,
@@ -891,6 +896,7 @@ class PlayerActivity : Screen() {
                     if (isFinishing || isDestroyed) return@resolve
                     val showSources = Intent(this, StreamsActivity::class.java).putExtras(intent).apply {
                         if (Settings.dub(this@PlayerActivity) == "mine") putExtra("pick", true)
+                        if (failureWhileFindingSources != null) putExtra("startOver", false).putExtra("resumeAt", startAt)
                     }
                     if (paused || stopped) {
                         pendingForegroundAction = {
@@ -902,7 +908,15 @@ class PlayerActivity : Screen() {
                     startActivity(showSources)
                     finish()
                 }
-            )
+            ) }
+            if (last != null) findSources = ::find
+            else {
+                pauseFacts.text = getString(R.string.finding_sources)
+                pauseFacts.visibility = View.VISIBLE
+                bar.isIndeterminate = true
+                showControls(null)
+                find()
+            }
         }
         // The stream starts at once from what's known here (the intent, or the library saved on the TV) instead of
         // waiting a round trip to Stremio for the resume point; Stremio's answer corrects it if it moved elsewhere.
@@ -1270,6 +1284,11 @@ class PlayerActivity : Screen() {
             return
         }
         main.removeCallbacks(startTimeout)
+        findSources?.let { find ->
+            findSources = null
+            LastSource.forget(getSharedPreferences("sources", MODE_PRIVATE), videoId)
+            find()
+        }
         if (at + 1 == sources.size && resolvingStreams != null) {
             if (failureWhileFindingSources != null) return
             failureWhileFindingSources = reason
@@ -2583,6 +2602,7 @@ class PlayerActivity : Screen() {
         resolvingStreams?.cancel()
         resolvingStreams = null
         failureWhileFindingSources = null
+        findSources = null
         sources = JSONArray(picked).objects().map { PlaybackSource(Stream.read(it)) }
         at = 0
         resetSourceState()
