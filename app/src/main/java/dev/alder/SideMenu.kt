@@ -18,7 +18,8 @@ import android.widget.TextView
 /**
  * The menu on the left of the main pages and Search: slim icons, whose names come out beside them while the remote is
  * on them, over a shade that lets them read on any page. The profile (Settings) is at the top, Search and the pages are
- * in the middle, and the TV's other apps at the bottom. The clock, top right, comes and goes with it.
+ * in the middle, and the TV's other apps at the bottom. The clock is beside the profile, where a
+ * page's picture has always faded to dark; the open menu's names take its place.
  */
 @SuppressLint("ViewConstructor")
 internal class SideMenu(private val screen: Screen, letter: String, private val onSettings: () -> Unit, private val onApps: () -> Unit) : FrameLayout(screen) {
@@ -61,6 +62,15 @@ internal class SideMenu(private val screen: Screen, letter: String, private val 
 
     private val apps = item(screen.getString(R.string.apps), R.drawable.ic_apps).apply { setOnClickListener { onApps() } }
 
+    private val clock = TextClock(screen).apply {
+        format12Hour = "h:mm a"
+        format24Hour = "HH:mm"
+        typeface = plain
+        textSize = CLOCK
+        gravity = Gravity.CENTER_VERTICAL
+        setTextColor(Screen.TEXT)
+    }
+
     init {
         addView(shade, LayoutParams(-1, -1))
         addView(profile, LayoutParams(screen.dp(WIDTH), screen.dp(ITEM_H)).apply { leftMargin = screen.dp(X); topMargin = screen.dp(19) })
@@ -72,13 +82,7 @@ internal class SideMenu(private val screen: Screen, letter: String, private val 
             addView(pages, LayoutParams(-1, -2))
         }, LayoutParams(screen.dp(WIDTH), -1).apply { leftMargin = screen.dp(X); topMargin = screen.dp(64); bottomMargin = screen.dp(64) })
         addView(apps, LayoutParams(screen.dp(WIDTH), screen.dp(ITEM_H), Gravity.BOTTOM).apply { leftMargin = screen.dp(X); bottomMargin = screen.dp(22) })
-        addView(TextClock(screen).apply {
-            format12Hour = "h:mm a"
-            format24Hour = "HH:mm"
-            typeface = screen.text("", Screen.SMALL).typeface
-            textSize = Screen.SMALL
-            setTextColor(Screen.TEXT_2)
-        }, LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply { topMargin = screen.dp(30); rightMargin = screen.dp(Screen.PAD) })
+        addView(clock, LayoutParams(-2, screen.dp(ITEM_H)).apply { leftMargin = screen.dp(CLOCK_X); topMargin = screen.dp(19) })
         style()
     }
 
@@ -107,6 +111,7 @@ internal class SideMenu(private val screen: Screen, letter: String, private val 
         if (nowOpen != open) {
             open = nowOpen
             shade.animate().alpha(if (open) 1f else 0f).setDuration(Screen.FOCUS_MS).start()
+            clock.animate().alpha(if (open) 0f else 1f).setDuration(Screen.FOCUS_MS).start()
         }
         (items() + apps).forEach { item ->
             val color = if (item.isFocused) Screen.BASE else if (item === here) Screen.TUNGSTEN else Screen.TEXT_2
@@ -156,6 +161,8 @@ internal class SideMenu(private val screen: Screen, letter: String, private val 
         private const val WIDTH = 164
         private const val ITEM_H = 36
         private const val ICON = 19
+        private const val CLOCK_X = 72 // in line with the titles on the pages
+        private const val CLOCK = 16f // sp
         private const val AVATAR = 0xFF2C211B.toInt()
 
         /** The icon of a tab, by its id in [tabsFor]. */

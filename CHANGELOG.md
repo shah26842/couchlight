@@ -22,6 +22,7 @@ each entry that does not follow these rules. Then rename that heading to the ver
 
 - **The time, always in the same place.** On **Home**, **Shows** and **Movies**, the length or the time left comes right after the year or the episode.
 - **Subtitles the same size in every film.** Your size now counts for the whole screen, whatever the film's shape, and Blu-ray's picture subtitles are matched to it.
+- **A clock you can read.** It moved from the top right, over the picture, to the dark corner beside your profile.
 
 ## 2.15
 
