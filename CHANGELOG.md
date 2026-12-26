@@ -16,6 +16,12 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
+## 2.34
+
+### Fixes
+
+- **Back opens the menu from your apps too.** It went to **Continue Watching**. Right takes you back to the app you were on.
+
 ## 2.33
 
 ### Fixes

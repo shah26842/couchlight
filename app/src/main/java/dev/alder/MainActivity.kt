@@ -874,9 +874,13 @@ class MainActivity : Screen() {
             return true
         }
         if (mode == Mode.BROWSE && appsRow.hasFocus()) {
-            val back = event.keyCode == KeyEvent.KEYCODE_BACK
-            if (back || event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
-                if (event.action == (if (back) KeyEvent.ACTION_UP else KeyEvent.ACTION_DOWN)) leaveApps()
+            if (event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
+                if (event.action == KeyEvent.ACTION_DOWN) leaveApps()
+                return true
+            }
+            // As from the rows: to the menu, and Right brings the remote back to the same app.
+            if (event.keyCode == KeyEvent.KEYCODE_BACK) {
+                if (event.action == KeyEvent.ACTION_UP) { menuFrom = currentFocus; navItems[page]?.requestFocus() }
                 return true
             }
             if (event.keyCode == KeyEvent.KEYCODE_DPAD_UP) {
@@ -950,7 +954,7 @@ class MainActivity : Screen() {
         appsArtBack.setImageDrawable(null)
     }
 
-    /** Down or Back from the apps: to the title the remote came from. */
+    /** Down from the apps: to the title the remote came from. */
     private fun leaveApps() {
         if (last?.takeIf { it.isAttachedToWindow }?.requestFocus() != true) firstRow()?.focusFirst()
     }
