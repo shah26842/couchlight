@@ -16,6 +16,13 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
+## Unreleased
+
+### Easier to use
+
+- **The time, always in the same place.** On **Home**, **Shows** and **Movies**, the length or the time left comes right after the year or the episode.
+- **Subtitles the same size in every film.** Your size now counts for the whole screen, whatever the film's shape, and Blu-ray's picture subtitles are matched to it.
+
 ## 2.15
 
 ### Easier to use

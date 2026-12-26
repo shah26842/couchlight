@@ -609,6 +609,7 @@ class PlayerActivity : Screen() {
         player.addListener(object : Player.Listener {
             override fun onCues(cueGroup: CueGroup) {
                 cues = cueGroup.cues
+                pictureText.see(cues)
                 placeSubtitles()
             }
         })
@@ -737,6 +738,8 @@ class PlayerActivity : Screen() {
             override fun onTracksChanged(tracks: Tracks) {
                 trackStatus.text = trackStatus(tracks)
                 refreshBadges(tracks)
+                val track = tracks.groups.firstOrNull { it.type == C.TRACK_TYPE_TEXT && it.isSelected }?.mediaTrackGroup
+                if (track != subtitleTrack) { subtitleTrack = track; pictureText.clear() } // another track, another text size
                 if (selectAddonSub) tracks.groups.firstOrNull(::isAddonSub)?.let { g ->
                     selectAddonSub = false
                     player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
@@ -2380,6 +2383,8 @@ class PlayerActivity : Screen() {
     }
 
     private var cues = emptyList<Cue>()
+    private val pictureText = SubtitleLayout.PictureText()
+    private var subtitleTrack: androidx.media3.common.TrackGroup? = null
 
     /** The current subtitles at the viewer's size and position, or at the top while the controls and title show. */
     private fun placeSubtitles() {
@@ -2389,7 +2394,7 @@ class PlayerActivity : Screen() {
         val subs = view.subtitleView ?: return
         subs.setFractionalTextSize(SubtitleLayout.textFraction(size))
         subs.setBottomPaddingFraction(room)
-        subs.setCues(SubtitleLayout.place(cues, size, room, top))
+        subs.setCues(SubtitleLayout.place(cues, size, room, top, filmFrame(), pictureText.line))
     }
 
     /** Brings the controls up with [focus] focused (null: leaves focus where it is) and restarts the time to hide. */
@@ -3414,20 +3419,24 @@ class PlayerActivity : Screen() {
     }
 
     /**
-     * Fit, Zoom or Stretch. Media3 keeps the subtitles inside the video's frame, which Zoom makes larger than the screen,
-     * so under Zoom they move onto the screen itself and stay readable; Fit and Stretch put them back.
+     * Fit, Zoom or Stretch. Media3 keeps the subtitles inside the video's frame, so their size and place would change with
+     * the film's shape. Here they are on the screen itself.
      */
     private fun applyPictureFit() {
-        val fit = Settings.pictureFit(this)
-        view.resizeMode = resizeModeFor(fit)
+        view.resizeMode = resizeModeFor(Settings.pictureFit(this))
         val subs = view.subtitleView ?: return
         val frame = view.findViewById<ViewGroup>(androidx.media3.ui.R.id.exo_content_frame) ?: return
-        val home: ViewGroup = if (fit == "zoom") view else frame
-        if (subs.parent === home) return
+        if (subs.parent === view) return
         (subs.parent as? ViewGroup)?.removeView(subs)
-        val at = if (home === view) view.indexOfChild(frame) + 1
-            else frame.indexOfChild(frame.findViewById(androidx.media3.ui.R.id.exo_buffering)).takeIf { it >= 0 } ?: frame.childCount
-        home.addView(subs, at, FrameLayout.LayoutParams(-1, -1))
+        view.addView(subs, view.indexOfChild(frame) + 1, FrameLayout.LayoutParams(-1, -1))
+    }
+
+    /** Where the film is on the screen, in parts of it. Under Zoom it reaches past the edges: the whole screen, then. */
+    private fun filmFrame(): SubtitleLayout.Box {
+        val film = view.findViewById<View>(androidx.media3.ui.R.id.exo_content_frame)
+        if (film == null || film.width == 0 || view.width == 0 || film.width > view.width || film.height > view.height) return SubtitleLayout.SCREEN
+        return SubtitleLayout.Box(film.left / view.width.toFloat(), film.top / view.height.toFloat(),
+            film.width / view.width.toFloat(), film.height / view.height.toFloat())
     }
 
     private fun sleep() = sleepLabel(stopAfter, sleepAt, System.currentTimeMillis(), getString(R.string.sleep_after_episode),

@@ -605,7 +605,7 @@ class DetailsActivity : Screen() {
         val remaining = timeLeft(duration, resumeAt)
         if (resumeAt > 0) {
             val stopped = getString(R.string.stopped_at, android.text.format.DateUtils.formatElapsedTime(resumeAt / 1000))
-            val where = listOfNotNull(episode?.let { "S${it.season} E${it.episode}" }, episode?.title?.takeIf { it.isNotBlank() }, remaining, stopped)
+            val where = listOfNotNull(episode?.let { "S${it.season} E${it.episode}" }, remaining, episode?.title?.takeIf { it.isNotBlank() }, stopped)
             stack.addView(text(where.joinToString(DOT), SMALL, bold = true).onArt().apply {
                 maxLines = 2; ellipsize = TextUtils.TruncateAt.END
             }.marginTop(16))

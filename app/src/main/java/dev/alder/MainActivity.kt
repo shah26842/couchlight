@@ -1369,13 +1369,13 @@ class MainActivity : Screen() {
         val genre = meta?.genres?.firstOrNull() ?: item.facts.firstOrNull { it.firstOrNull()?.isDigit() == false && !it.startsWith("IMDb") }?.substringBefore(",")
         // A show in progress describes its next episode, so the line names that episode rather than the show.
         val code = episodeLabel(item)
-        // Continue Watching's cards have only a progress bar, so the time left stands here instead of the full length.
-        // It goes before the episode's name: a long name is cut at the end of the line.
-        val left = continueNote(item).ifEmpty { null }
-        val length = meta?.runtime.takeIf { item.timeLeft == null }
+        // The time always comes second, after the episode or the year, so the eye finds it in the same place on every title:
+        // the time left for one in progress (its card has only a progress bar), else the full length.
+        val next = if (item.nextEpisodePending) getString(R.string.player_next_episode) else null
+        val time = item.timeLeft ?: meta?.runtime // a show's runtime is its usual episode's
         val factsList = mutableListOf<String>()
-        if (code != null) factsList += listOfNotNull(code, left, episode(item)?.title?.takeIf { it.isNotEmpty() }, length)
-        else factsList += listOfNotNull(year, genre, seasonCount(item, meta), left, length) // a show's runtime is its usual episode's
+        if (code != null) factsList += listOfNotNull(code, time, next.takeIf { item.timeLeft == null }, episode(item)?.title?.takeIf { it.isNotEmpty() })
+        else factsList += listOfNotNull(year, time, genre, seasonCount(item, meta))
         heroFacts.text = factsList.joinToString(DOT)
         val rating = meta?.rating ?: item.facts.firstOrNull { it.startsWith("IMDb") }?.removePrefix("IMDb ")
         renderHeroRatings(item, rating)
@@ -1435,10 +1435,6 @@ class MainActivity : Screen() {
         cardCaption.post(::placeCaption)
     }
 
-    /** What a title in progress says about itself: the time left, or that the next episode is up. */
-    private fun continueNote(item: Item): String = item.timeLeft
-        ?: if (item.nextEpisodePending) getString(R.string.player_next_episode) else ""
-
     private fun placeCaption() {
         val card = currentFocus as? MediaCardView ?: return
         val parent = cardCaption.parent as FrameLayout
@@ -1466,11 +1462,12 @@ class MainActivity : Screen() {
         nextRowHint.visibility = if (sameLine && captionEnd + dp(SECTION_GAP) > nextRowHint.left) View.INVISIBLE else View.VISIBLE
     }
 
-    /** One quiet line for a title in progress: the episode and its name (or, for a film, its facts), then the time left. */
+    /** One quiet line for a title in progress: the episode or the year, the time left, then the name or the film's facts. */
     private fun where(item: Item): String {
         val code = episodeLabel(item)
-        val about = if (code != null) listOfNotNull(code, episode(item)?.title?.takeIf { it.isNotEmpty() }) else item.facts
-        return (about + listOfNotNull(item.timeLeft)).joinToString(DOT)
+        val year = item.facts.firstOrNull { it.firstOrNull()?.isDigit() == true }
+        val rest = if (code != null) listOfNotNull(episode(item)?.title?.takeIf { it.isNotEmpty() }) else item.facts - listOfNotNull(year).toSet()
+        return (listOfNotNull(code ?: year, item.timeLeft) + rest).joinToString(DOT)
     }
 
     /** "Series · 2022 · Crime": the kind, the year and the first genre, nothing that needs reading twice. */
