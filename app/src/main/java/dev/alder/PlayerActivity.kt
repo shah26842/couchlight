@@ -1740,15 +1740,20 @@ class PlayerActivity : Screen() {
         upNextPanel.visibility = View.GONE
     }
 
-    /** This season's episodes in the shared glass list, the one playing ticked and focused; picking another plays it. */
+    /** This season's episodes in the shared glass list with their pictures, the one playing ticked and focused; picking
+     *  another plays it. */
     private fun openEpisodes() {
         val episodes = seasonEpisodes(meta?.videos ?: return, videoId)
         val playing = episodes.indexOfFirst { it.id == videoId }
         if (playing < 0) return
         val season = episodes[playing].season
+        val seen = if (Settings.blurThumbnails(this)) Library.watched(item, meta?.videos.orEmpty()) + videoId else null
         choose(if (season == 0) getString(R.string.season_specials) else getString(R.string.season_number, season),
             episodes.map { listOf("E${it.episode}", it.title).filter(String::isNotBlank).joinToString(DOT) },
-            checked = playing, widthDp = 420) { i ->
+            checked = playing, widthDp = 520, picture = { i, still ->
+                Images.load(episodes[i].thumbnail, still, dp(Screen.STILL_W), orElse = meta?.background,
+                    look = if (seen != null && episodes[i].id !in seen) Images.blurred else null)
+            }) { i ->
             if (i == playing) showControls(episodesButton) else playEpisode(episodes[i])
         }
     }

@@ -96,8 +96,8 @@ keep when Alder changes the same place. How to take over a new Alder version is 
   - Conflict: ours replaces Alder's Small to Extra large. Settings are saved as `subPercent` and `subOffset`, not Alder's `subSize`.
 - **Subtitle timing and color in one place.** Alder also has them under the subtitle list; here they are only under Sync & Style.
   - Files: `PlayerActivity.openOptions`. Conflict: leave out the "Quick timing" card again.
-- **An Episodes button** beside Next episode lists the season's episodes that have aired. Picking one plays it.
-  - Files: `PlayerActivity.kt` (`seasonEpisodes`, `openEpisodes`, `playEpisode`), `ic_episodes.xml`.
+- **An Episodes button** beside Next episode lists the season's episodes that have aired, with their pictures. Picking one plays it.
+  - Files: `PlayerActivity.kt` (`seasonEpisodes`, `openEpisodes`, `playEpisode`), `Screen.choose` (`picture`), `ic_episodes.xml`.
 - **Pauses when the TV goes off** and stays paused until someone presses Play.
   - Files: `TvOff.kt`, `PlayerActivity.tvWentOff`, `PlaybackCheckpoint.stayPaused`.
 

@@ -16,6 +16,12 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
+## Unreleased
+
+### New
+
+- **Pictures in the episode list.** The player's **Episodes** list now shows a picture of each episode. If you blur pictures of episodes you haven't seen, they're blurred here too.
+
 ## 2.10
 
 ### New

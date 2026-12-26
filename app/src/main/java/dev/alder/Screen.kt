@@ -952,14 +952,21 @@ abstract class Screen : Activity() {
      */
     protected fun choose(title: String, items: List<String>, message: String? = null, checked: Int = -1,
                          focus: Int = maxOf(checked, 0), widthDp: Int = if (items.size > 8) 300 else 340,
-                         pick: (Int) -> Unit) {
+                         picture: ((Int, ImageView) -> Unit)? = null, pick: (Int) -> Unit) {
         val dialog = android.app.Dialog(this).apply { requestWindowFeature(android.view.Window.FEATURE_NO_TITLE) }
         val list = column(Gravity.START).apply { setPadding(dp(12), dp(14), dp(12), dp(14)) }
         val words = column(Gravity.START, text(title, BODY, bold = true)).apply { setPadding(dp(16), 0, dp(16), dp(10)) }
         message?.let { words.addView(text(it, SMALL, color = TEXT_2).marginTop(6)) }
         list.addView(words, LinearLayout.LayoutParams(-1, -2))
+        // With [picture], each row starts with a 16:9 still. Only those near the remote load: a season can be very long.
+        val stills = arrayOfNulls<ImageView>(items.size)
+        fun loadStills(around: Int) {
+            for (i in maxOf(0, around - STILLS_AHEAD)..minOf(items.lastIndex, around + STILLS_AHEAD)) {
+                stills[i]?.let { stills[i] = null; picture?.invoke(i, it) }
+            }
+        }
         val rows = items.mapIndexed { i, label ->
-            text(label, BODY).apply {
+            val name = text(label, BODY).apply {
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(16), dp(10), dp(16), dp(10))
                 if (i == checked) {
@@ -968,7 +975,24 @@ abstract class Screen : Activity() {
                         setTint(TUNGSTEN); setBounds(0, 0, dp(16), dp(16))
                     }, null)
                 }
-                rowFocus()
+            }
+            val row: View = if (picture == null) name else LinearLayout(this).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(8), dp(6), 0, dp(6))
+                val still = ImageView(context).apply {
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    background = rounded(GLASS, CARD_RADIUS)
+                    outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
+                    clipToOutline = true
+                }
+                stills[i] = still
+                addView(still, LinearLayout.LayoutParams(dp(STILL_W), dp(STILL_W * 9 / 16)))
+                name.maxLines = 2
+                name.ellipsize = android.text.TextUtils.TruncateAt.END
+                addView(name, LinearLayout.LayoutParams(0, -2, 1f))
+            }
+            row.apply {
+                rowFocus(also = { has -> if (has) loadStills(i) })
                 setOnClickListener { dialog.dismiss(); pick(i) }
                 list.addView(this, LinearLayout.LayoutParams(-1, -2))
             }
@@ -1345,6 +1369,8 @@ abstract class Screen : Activity() {
         const val CARD_GAP = 14
         const val CARD_GAP_RAIL = 16
         const val CARD_RADIUS = 6
+        const val STILL_W = 128 // dp: an episode's picture in a list
+        const val STILLS_AHEAD = 6 // rows on each side of the remote whose pictures load
         const val POSTER_W = 88
         const val POSTER_H = 132
         const val HEADING_GAP = 24
