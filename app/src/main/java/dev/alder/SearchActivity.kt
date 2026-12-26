@@ -7,7 +7,6 @@ import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.speech.RecognizerIntent
-import android.speech.SpeechRecognizer
 import android.text.Editable
 import android.text.TextUtils
 import android.text.TextWatcher
@@ -270,6 +269,17 @@ class SearchActivity : Screen() {
         window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
         firstKey?.post { firstKey?.requestFocus() }
         search(false)
+        // Talking is quicker than typing with a remote: listen right away. Back, or saying nothing, leaves the keyboard.
+        if (savedInstanceState == null) listen()
+    }
+
+    private val voice = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+        .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+
+    private fun canListen() = voice.resolveActivity(packageManager) != null
+
+    private fun listen() {
+        if (canListen()) runCatching { startActivityForResult(voice, VOICE_REQUEST) }
     }
 
     private lateinit var cursor: View
@@ -423,7 +433,7 @@ class SearchActivity : Screen() {
         rows += listOf(mode, hyphen, backspace)
 
         val last = keyRow()
-        val speechAvailable = SpeechRecognizer.isRecognitionAvailable(this)
+        val speechAvailable = canListen()
         val space = key(getString(R.string.search_space).uppercase(), last, if (speechAvailable) 8 else 10, !speechAvailable) { append(" ") }
         if (speechAvailable) {
             val mic = ImageView(this).apply {
@@ -438,13 +448,7 @@ class SearchActivity : Screen() {
                     updateKeyStyle(v, has)
                     imageTintList = ColorStateList.valueOf(if (has) TEXT else TEXT_2)
                 }
-                setOnClickListener {
-                    runCatching {
-                        startActivityForResult(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                        }, VOICE_REQUEST)
-                    }
-                }
+                setOnClickListener { listen() }
             }
             rightEdgeKeys += mic
             last.addView(mic, LinearLayout.LayoutParams(dp(49), -1).apply { marginStart = dp(3) })

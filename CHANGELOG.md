@@ -16,6 +16,12 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
+## 2.8
+
+### Easier to use
+
+- **Search listens right away.** Open **Search** and say what you want to watch. Press Back to type instead.
+
 ## 2.7
 
 ### Easier to use
