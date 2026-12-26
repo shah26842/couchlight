@@ -2221,7 +2221,7 @@ class PlayerActivity : Screen() {
             if (!isTrailer) addView(buttonCell(startOverButton).apply { if (isLiveType(type)) visibility = View.INVISIBLE })
             addView(buttonCell(playPause, true))
             if (!isTrailer) addView(nextCell)
-            if (!isTrailer) addView(side(Gravity.END, episodesCell, buttonCell(audioButton), buttonCell(streamButton)))
+            if (!isTrailer) addView(side(Gravity.END, buttonCell(audioButton), episodesCell, buttonCell(streamButton)))
         }
         for (button in listOf(streamButton, audioButton, startOverButton, playPause, nextButton, episodesButton, likeButton, notForMeButton))
             button.nextFocusUpId = bar.id
