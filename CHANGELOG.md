@@ -16,6 +16,13 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
+## 2.33
+
+### Fixes
+
+- **No more apps behind the menu.** Only a strip of the previous app shows beside it, as in the other rows.
+- **Close app is gone from the menu.** Android doesn't let one app close another. **App info** still opens the page with **Force stop**.
+
 ## 2.32
 
 ### Easier to use

@@ -606,9 +606,6 @@
     <string name="apps">ऐप्स</string>
     <string name="apps_move_left">बाएँ ले जाएँ</string>
     <string name="apps_move_right">दाएँ ले जाएँ</string>
-    <string name="apps_close">ऐप बंद करें</string>
-    <string name="apps_closed">%s बंद है। अगर वह अब भी कुछ चला रहा है या कनेक्टेड है, तो चालू रहेगा।</string>
-    <string name="apps_close_info">%s बंद करने के लिए “ज़बरदस्ती रोकें” चुनें।</string>
     <string name="apps_info">ऐप की जानकारी</string>
     <string name="apps_add">ऐप्स जोड़ें</string>
     <string name="apps_settings">टीवी सेटिंग</string>

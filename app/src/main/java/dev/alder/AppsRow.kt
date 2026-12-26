@@ -2,7 +2,6 @@ package dev.alder
 
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
-import android.app.ActivityManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -51,7 +50,7 @@ internal class AppsRow(private val screen: Screen) : LinearLayout(screen) {
 
         override fun onScrollChanged(l: Int, t: Int, oldl: Int, oldt: Int) {
             super.onScrollChanged(l, t, oldl, oldt)
-            fadeUnderMenu()
+            tuckIn()
         }
     }.apply {
         isHorizontalScrollBarEnabled = false
@@ -68,12 +67,14 @@ internal class AppsRow(private val screen: Screen) : LinearLayout(screen) {
         orientation = VERTICAL
         addView(screen.text(R.string.apps, Screen.BODY, bold = true).onArt(),
             LayoutParams(-2, -2).apply { marginStart = screen.dp(SideMenu.EDGE) })
-        val start = screen.dp(SideMenu.EDGE) - (screen.dp(TILE_W) - screen.dp(RING_D)) / 2 // the first ring starts below the row's name
-        val width = screen.resources.displayMetrics.widthPixels
+        // Cut off at the line where the rows of titles are, so nothing shows behind the menu.
+        val cut = screen.dp(STRIP_END - Screen.PEEK)
+        val start = screen.dp(SideMenu.EDGE) - (screen.dp(TILE_W) - screen.dp(RING_D)) / 2 - cut // the first ring starts below the row's name
+        val width = screen.resources.displayMetrics.widthPixels - cut
         // The row ends on a whole circle, so the last ones stand where the others did.
         val end = width - start - (width - start) / step * step
         strip.setPadding(start, screen.dp(SPACE - (RING_D - CIRCLE) / 2), end, screen.dp(SPACE))
-        addView(rail, LayoutParams(-1, -2))
+        addView(rail, LayoutParams(-1, -2).apply { marginStart = cut })
         draw(emptyList())
     }
 
@@ -187,17 +188,18 @@ internal class AppsRow(private val screen: Screen) : LinearLayout(screen) {
         glide?.cancel()
         glide = ValueAnimator.ofInt(rail.scrollX, to).setDuration(rowGlideDuration(held, false, ViewConfiguration.getKeyRepeatDelay().toLong())).apply {
             interpolator = if (held) LinearInterpolator() else DecelerateInterpolator()
-            addUpdateListener { rail.scrollTo(it.animatedValue as Int, 0); fadeUnderMenu() }
+            addUpdateListener { rail.scrollTo(it.animatedValue as Int, 0); tuckIn() }
             start()
         }
     }
 
-    /** A circle that moves in under the menu stays as a hint of itself, without its name, so the menu's icons read well. */
-    private fun fadeUnderMenu() {
+    /** The previous circle comes closer as it leaves, so its edge stays in view beside the menu, without its name. */
+    private fun tuckIn() {
+        val near = screen.dp(STRIP_END) - (screen.dp(SideMenu.EDGE) + screen.dp(RING_D + CIRCLE) / 2 - step) // from where its edge would be
         for (i in 0 until strip.childCount) {
             val tile = strip.getChildAt(i) as LinearLayout
             val under = ((strip.paddingLeft - (tile.left - rail.scrollX)) / step.toFloat()).coerceIn(0f, 1f)
-            tile.getChildAt(0).alpha = 1 - under * (1 - UNDER_MENU)
+            tile.getChildAt(0).translationX = under * near
             tile.getChildAt(1).alpha = 1 - under
         }
     }
@@ -282,28 +284,11 @@ internal class AppsRow(private val screen: Screen) : LinearLayout(screen) {
     private fun menu(app: App, tile: View, focus: Int = R.string.apps_move_left) {
         val at = shown.indexOf(app)
         val choices = listOfNotNull(R.string.apps_move_left.takeIf { at > 0 }, R.string.apps_move_right.takeIf { at in 0 until shown.lastIndex },
-            R.string.apps_close.takeIf { !app.stockHome }, R.string.apps_info)
+            R.string.apps_info)
         screen.choose(app.name, choices.map(screen::getString), focus = choices.indexOf(focus).coerceAtLeast(0)) { i ->
-            if (choices[i] == R.string.apps_info) return@choose info(app)
-            if (choices[i] == R.string.apps_close) return@choose close(app)
+            if (choices[i] == R.string.apps_info) return@choose open(Intent(ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${app.id}")))
             move(app, tile, if (choices[i] == R.string.apps_move_left) -1 else 1)
             postDelayed({ if (tile.isFocused && !screen.isFinishing) menu(app, tile, choices[i]) }, MOVE_MS + 120)
-        }
-    }
-
-    private fun info(app: App) = open(Intent(ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${app.id}")))
-
-    /**
-     * Since Android 14 only the TV's settings can close another app: this then opens that page and names the button.
-     * Before, Android closes what the app does in the background, but not a service that it shows as running (a VPN).
-     */
-    private fun close(app: App) {
-        if (Build.VERSION.SDK_INT >= 34) {
-            info(app)
-            screen.toast(screen.getString(R.string.apps_close_info, app.name))
-        } else {
-            val asked = runCatching { screen.getSystemService(ActivityManager::class.java).killBackgroundProcesses(app.id) }.isSuccess
-            screen.toast(if (asked) screen.getString(R.string.apps_closed, app.name) else screen.getString(R.string.apps_failed))
         }
     }
 
@@ -338,7 +323,7 @@ internal class AppsRow(private val screen: Screen) : LinearLayout(screen) {
         const val FACE = 0xFF2C211B.toInt()
         const val MOVE_MS = 200L
         const val REST_MS = 120L
-        const val UNDER_MENU = 0.3f
+        const val STRIP_END = SideMenu.EDGE - Screen.CARD_GAP // where the previous circle ends, as the previous title does
         const val GLOW_SATURATION = 0.7f // strong enough to know the app by, dark enough for a dark room
         const val GLOW_LIGHTNESS = 0.3f
     }

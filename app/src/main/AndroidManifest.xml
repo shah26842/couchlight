@@ -7,8 +7,6 @@
 
     <!-- The TV's own quick settings, from the apps row and by holding Home -->
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
-    <!-- "Close app" in the apps row; Android 14 and later only let the TV's settings do that -->
-    <uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES" android:maxSdkVersion="33" />
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Updates itself from our own page (Updates.kt) -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />

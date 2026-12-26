@@ -610,9 +610,6 @@
     <string name="apps">Aplicaciones</string>
     <string name="apps_move_left">Mover a la izquierda</string>
     <string name="apps_move_right">Mover a la derecha</string>
-    <string name="apps_close">Cerrar aplicación</string>
-    <string name="apps_closed">%s está cerrada. Si sigue reproduciendo o conectada, continúa activa.</string>
-    <string name="apps_close_info">Elige «Forzar detención» para cerrar %s.</string>
     <string name="apps_info">Información de la app</string>
     <string name="apps_add">Añadir aplicaciones</string>
     <string name="apps_settings">Ajustes de la TV</string>

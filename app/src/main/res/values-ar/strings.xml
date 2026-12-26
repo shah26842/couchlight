@@ -622,9 +622,6 @@
     <string name="apps">التطبيقات</string>
     <string name="apps_move_left">نقل لليسار</string>
     <string name="apps_move_right">نقل لليمين</string>
-    <string name="apps_close">إغلاق التطبيق</string>
-    <string name="apps_closed">تم إغلاق %s. إذا كان لا يزال يشغّل شيئًا أو متصلًا، فسيبقى يعمل.</string>
-    <string name="apps_close_info">اختر «فرض الإيقاف» لإغلاق %s.</string>
     <string name="apps_info">معلومات التطبيق</string>
     <string name="apps_add">إضافة تطبيقات</string>
     <string name="apps_settings">إعدادات التلفاز</string>

@@ -610,9 +610,6 @@
     <string name="apps">App</string>
     <string name="apps_move_left">Sposta a sinistra</string>
     <string name="apps_move_right">Sposta a destra</string>
-    <string name="apps_close">Chiudi app</string>
-    <string name="apps_closed">%s è chiusa. Se sta ancora riproducendo o è connessa, resta attiva.</string>
-    <string name="apps_close_info">Scegli “Forza interruzione” per chiudere %s.</string>
     <string name="apps_info">Info app</string>
     <string name="apps_add">Aggiungi app</string>
     <string name="apps_settings">Impostazioni TV</string>

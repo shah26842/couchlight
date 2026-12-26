@@ -606,9 +606,6 @@
     <string name="apps">Apps</string>
     <string name="apps_move_left">Nach links</string>
     <string name="apps_move_right">Nach rechts</string>
-    <string name="apps_close">App schließen</string>
-    <string name="apps_closed">%s ist geschlossen. Spielt sie noch etwas ab oder ist verbunden, läuft sie weiter.</string>
-    <string name="apps_close_info">Wähle „Beenden erzwingen“, um %s zu schließen.</string>
     <string name="apps_info">App-Info</string>
     <string name="apps_add">Apps hinzufügen</string>
     <string name="apps_settings">TV-Einstellungen</string>

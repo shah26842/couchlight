@@ -608,9 +608,6 @@
     <string name="apps">Apps</string>
     <string name="apps_move_left">Move left</string>
     <string name="apps_move_right">Move right</string>
-    <string name="apps_close">Close app</string>
-    <string name="apps_closed">%s is closed. If it is still playing or connected, it stays on.</string>
-    <string name="apps_close_info">Choose “Force stop” to close %s.</string>
     <string name="apps_info">App info</string>
     <string name="apps_add">Add apps</string>
     <string name="apps_settings">TV settings</string>

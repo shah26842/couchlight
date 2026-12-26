@@ -82,7 +82,7 @@ After that, Couchlight updates itself: **Settings › About › Updates**.
 
 - Search listens as soon as it opens.
 - With your own key, Gemini finds titles from a description.
-- Up from Home's first row shows the apps you installed on the TV, in circles, then the TV's own home screen, the Play Store, quick settings and the TV's settings. Apps that came with the TV aren't listed. Hold OK on one to move it left or right, close it or see its info. Behind the row is the colour of the app in use.
+- Up from Home's first row shows the apps you installed on the TV, in circles, then the TV's own home screen, the Play Store, quick settings and the TV's settings. Apps that came with the TV aren't listed. Hold OK on one to move it left or right or see its info. Behind the row is the colour of the app in use.
 - Couchlight can take over the TV's Home button. This is off until you turn it on.
 
 ### Your own database
