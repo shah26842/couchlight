@@ -2060,8 +2060,12 @@ class PlayerActivity : Screen() {
 
     private fun buildControls(): FrameLayout {
         val name = intent.getStringExtra("name").orEmpty()
-        playerLogo = ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_START; visibility = View.GONE }
+        playerLogo = ImageView(this).apply {
+            adjustViewBounds = true; maxWidth = dp(150); maxHeight = dp(50) // as wide as the logo, so it ends at the margin
+            visibility = View.GONE
+        }
         topName = text(name, SERIF_TITLE, serif = true).onArt().apply {
+            gravity = Gravity.END
             maxLines = 1; ellipsize = TextUtils.TruncateAt.END
         }
         val logoUrl = intent.getStringExtra("logo") ?: Images.logoFor(metaId)
@@ -2255,17 +2259,18 @@ class PlayerActivity : Screen() {
                 background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
                     intArrayOf(0xBF0E0C0A.toInt(), 0x590E0C0A, 0x000E0C0A))
             }, FrameLayout.LayoutParams(-1, dp(220), Gravity.BOTTOM))
-            addView(playerLogo, FrameLayout.LayoutParams(dp(150), dp(50)).apply {
-                leftMargin = dp(PAD); topMargin = dp(26)
+            addView(playerLogo, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply {
+                rightMargin = dp(PAD); topMargin = dp(26)
             })
-            addView(topName, FrameLayout.LayoutParams(dp(250), -2).apply {
-                leftMargin = dp(PAD); topMargin = dp(31)
+            addView(topName, FrameLayout.LayoutParams(dp(250), -2, Gravity.TOP or Gravity.END).apply {
+                rightMargin = dp(PAD); topMargin = dp(31)
             })
             addView(TextClock(this@PlayerActivity).apply {
                 format12Hour = "h:mm a"; format24Hour = "HH:mm"
-                textSize = SMALL; setTextColor(TEXT_2); typeface = text("", SMALL).typeface
-            }, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply {
-                topMargin = dp(34); rightMargin = dp(PAD)
+                textSize = BODY; setTextColor(TEXT); typeface = text("", BODY).typeface
+                onArt()
+            }, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply {
+                topMargin = dp(32); leftMargin = dp(PAD)
             })
             addView(pauseInfo, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.START).apply {
                 leftMargin = dp(PAD); bottomMargin = dp(168)

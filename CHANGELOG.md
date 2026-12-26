@@ -16,6 +16,12 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
+## 2.17
+
+### Easier to use
+
+- **The clock always on the left.** It's under your profile in the menu, and at the top left in the player and on info pages. The title's logo is at the top right there.
+
 ## 2.16
 
 ### Easier to use

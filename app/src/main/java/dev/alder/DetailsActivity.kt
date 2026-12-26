@@ -255,11 +255,13 @@ class DetailsActivity : Screen() {
             addView(TextClock(this@DetailsActivity).apply {
                 format12Hour = "h:mm a"
                 format24Hour = "HH:mm"
-                textSize = SMALL
-                setTextColor(TEXT_2)
-                typeface = text("", SMALL).typeface
-            }, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply {
-                topMargin = dp(36); rightMargin = dp(PAD)
+                textSize = BODY
+                setTextColor(TEXT)
+                typeface = text("", BODY).typeface
+                onArt()
+                translationZ = 1f // above the episodes, the story and the other layers, which leave this corner free
+            }, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply {
+                topMargin = dp(32); leftMargin = dp(PAD)
             })
             val (loading, loadingText) = loadingOverlay()
             loadingView = loading
@@ -785,15 +787,15 @@ class DetailsActivity : Screen() {
             background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                 intArrayOf(0xD90E0C0A.toInt(), 0x800E0C0A.toInt(), 0x000E0C0A))
         }, FrameLayout.LayoutParams(-1, dp(136), Gravity.TOP))
-        val smallLogo = ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_START }
-        guide.addView(smallLogo, FrameLayout.LayoutParams(dp(150), dp(42)).apply {
-            leftMargin = x; topMargin = dp(27)
+        val smallLogo = ImageView(this).apply { adjustViewBounds = true; maxWidth = dp(150); maxHeight = dp(42) }
+        guide.addView(smallLogo, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply {
+            rightMargin = x; topMargin = dp(27)
         })
         val fallback = text(meta?.name ?: name, SERIF_TITLE, serif = true).onArt().apply {
-            maxLines = 1; ellipsize = TextUtils.TruncateAt.END; visibility = View.GONE
+            maxLines = 1; ellipsize = TextUtils.TruncateAt.END; visibility = View.GONE; gravity = Gravity.END
         }
-        guide.addView(fallback, FrameLayout.LayoutParams(dp(250), -2).apply {
-            leftMargin = x; topMargin = dp(28)
+        guide.addView(fallback, FrameLayout.LayoutParams(dp(250), -2, Gravity.TOP or Gravity.END).apply {
+            rightMargin = x; topMargin = dp(28)
         })
         Images.load(meta?.logo ?: Images.logoFor(metaId), smallLogo, dp(300), urgent = true, failed = {
             smallLogo.visibility = View.GONE; fallback.visibility = View.VISIBLE
