@@ -64,19 +64,20 @@ class CardSystemTest {
     }
 
     @Test
-    fun isCardVisibleInRailCullsLeftMarginSliversAndKeepsFocusedCard() {
-        val pad = 48
+    fun isCardVisibleInRailKeepsTheEndOfThePreviousCard() {
         val width = 900
-        // Card whose right edge slid into or past the left margin is hidden unless focused.
-        assertFalse(isCardVisibleInRail(isFocused = false, cardLeftPx = 0, cardRightPx = 88, scrollXPx = 50, scrollerWidthPx = width, paddingStartPx = pad, cullLeft = true))
-        assertTrue(isCardVisibleInRail(isFocused = true, cardLeftPx = 0, cardRightPx = 88, scrollXPx = 50, scrollerWidthPx = width, paddingStartPx = pad, cullLeft = true))
+        // The end of the previous card stays in view; a card that slid all the way out is hidden unless focused.
+        assertFalse(isCardVisibleInRail(isFocused = false, cardLeftPx = 0, cardRightPx = 88, scrollXPx = 88, scrollerWidthPx = width, cullLeft = true))
+        assertTrue(isCardVisibleInRail(isFocused = true, cardLeftPx = 0, cardRightPx = 88, scrollXPx = 88, scrollerWidthPx = width, cullLeft = true))
+
+        assertTrue(isCardVisibleInRail(isFocused = false, cardLeftPx = 0, cardRightPx = 88, scrollXPx = 75, scrollerWidthPx = width, cullLeft = true))
 
         // Card inside the viewport is visible; card past the right edge is hidden.
-        assertTrue(isCardVisibleInRail(isFocused = false, cardLeftPx = 152, cardRightPx = 240, scrollXPx = 104, scrollerWidthPx = width, paddingStartPx = pad, cullLeft = true))
-        assertFalse(isCardVisibleInRail(isFocused = false, cardLeftPx = 1010, cardRightPx = 1098, scrollXPx = 104, scrollerWidthPx = width, paddingStartPx = pad, cullLeft = true))
+        assertTrue(isCardVisibleInRail(isFocused = false, cardLeftPx = 152, cardRightPx = 240, scrollXPx = 104, scrollerWidthPx = width, cullLeft = true))
+        assertFalse(isCardVisibleInRail(isFocused = false, cardLeftPx = 1010, cardRightPx = 1098, scrollXPx = 104, scrollerWidthPx = width, cullLeft = true))
 
         // When cullLeft is false (Details overlay), cards remain visible regardless of scroll position.
-        assertTrue(isCardVisibleInRail(isFocused = false, cardLeftPx = 0, cardRightPx = 88, scrollXPx = 50, scrollerWidthPx = width, paddingStartPx = pad, cullLeft = false))
+        assertTrue(isCardVisibleInRail(isFocused = false, cardLeftPx = 0, cardRightPx = 88, scrollXPx = 50, scrollerWidthPx = width, cullLeft = false))
     }
 
     @Test

@@ -40,6 +40,7 @@ After that, Couchlight updates itself: **Settings › About › Updates**.
 - The length, the seasons and the usual episode length are under the title, not under the posters.
 - No genre buttons above the rows. Genres are in Discover.
 - Rows refresh by themselves every 15 minutes.
+- Rows show a strip of the previous title at the left and of the next one at the right.
 - The Home button goes to the first title in Continue Watching, and Back never leaves the app.
 - The profile button opens Settings.
 - Large lists open quickly, because only the rows near the remote are built.

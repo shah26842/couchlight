@@ -226,7 +226,7 @@ class SearchActivity : Screen() {
         root.addView(hero, FrameLayout.LayoutParams(dp((width - RESULTS_X - PAD).toInt()), -2).apply {
             leftMargin = dp(RESULTS_X); topMargin = dp(84)
         })
-        results = column(Gravity.START).apply { setPadding(0, 0, 0, dp(32)) }
+        results = column(Gravity.START).apply { setPadding(dp(RAIL_ROOM), 0, 0, dp(32)); clipToPadding = false }
         resultsScroll = object : ScrollView(this) {
             override fun computeScrollDeltaToGetChildRectOnScreen(rect: Rect) = 0
         }.apply {
@@ -236,8 +236,8 @@ class SearchActivity : Screen() {
             addView(results)
         }
         // Runs to the screen's right edge, as Home's rows do: stopping 48 dp short sliced the last poster in half.
-        root.addView(resultsScroll, FrameLayout.LayoutParams(dp((width - RESULTS_X).toInt()), dp((height - 232).toInt())).apply {
-            leftMargin = dp(RESULTS_X); topMargin = dp(232)
+        root.addView(resultsScroll, FrameLayout.LayoutParams(dp((width - RESULTS_X + RAIL_ROOM).toInt()), dp((height - 232).toInt())).apply {
+            leftMargin = dp(RESULTS_X - RAIL_ROOM); topMargin = dp(232)
         })
         root.addView(header(), FrameLayout.LayoutParams(-1, -1)) // last: its shade covers the page while it's open
         window.setBackgroundDrawable(null)
@@ -838,25 +838,24 @@ class SearchActivity : Screen() {
             val rail = HorizontalCardRail(
                 screen = this,
                 cardGapPx = dp(CARD_GAP_RAIL),
-                paddingStartPx = dp(8),
+                paddingStartPx = dp(RAIL_ROOM + 8),
                 paddingTopPx = dp(10),
                 paddingEndPx = dp(PAD),
                 paddingBottomPx = dp(8),
-                rightFadePx = dp(30),
                 stopAtStart = false,
                 cullLeft = true,
             ).apply {
                 onScroll = {
                     cards.getOrNull(this.selected)?.takeIf { it.hasFocus() }?.let { card ->
-                        caption.translationX = (card.left - scroller.scrollX).toFloat()
-                            .coerceIn(0f, (scroller.width - dp(PAD) - caption.width).coerceAtLeast(0).toFloat())
+                        caption.translationX = (card.left - scroller.scrollX - dp(RAIL_ROOM)).toFloat()
+                            .coerceIn(0f, (scroller.width - dp(RAIL_ROOM + PAD) - caption.width).coerceAtLeast(0).toFloat())
                     }
                 }
             }
             list.forEachIndexed { index, meta ->
                 rail.appendCard(card(meta, caption, rail, index, index == 0, posters))
             }
-            group.addView(rail.scroller, LinearLayout.LayoutParams(-1, dp(POSTER_H + 18)))
+            group.addView(rail.scroller, LinearLayout.LayoutParams(-1, dp(POSTER_H + 18)).apply { leftMargin = -dp(RAIL_ROOM) })
             group.addView(caption, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(6) })
             results.addView(group, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(24) })
         }
@@ -962,6 +961,7 @@ class SearchActivity : Screen() {
 
     private companion object {
         const val RESULTS_X = SideMenu.EDGE + 312 // dp: right of the keyboard
+        const val RAIL_ROOM = CARD_GAP_RAIL + PEEK - 8 // dp left of the results, for the end of the previous poster
         const val RECENT = 4
         const val PER_TYPE = 12
         const val TYPING_PAUSE = 500L

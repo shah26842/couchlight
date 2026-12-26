@@ -1318,7 +1318,7 @@ class DetailsActivity : Screen() {
 
     /** Shared poster-row overlay for "More like this" and cast filmography. */
     private fun buildPosterRowOverlay(heading: String, titles: List<Meta>, onFirstCard: (View?) -> Unit): FrameLayout {
-        val overlay = FrameLayout(this).apply { visibility = View.GONE }
+        val overlay = FrameLayout(this).apply { visibility = View.GONE; clipChildren = false }
         overlay.addView(View(this).apply {
             background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
                 intArrayOf(0xF70E0C0A.toInt(), 0xA60E0C0A.toInt(), 0x000E0C0A))
@@ -1356,10 +1356,11 @@ class DetailsActivity : Screen() {
 
     private fun addPosterRail(content: LinearLayout, titles: List<Meta>, captionPill: TextView): View? {
         val room = dp(8)
+        val before = dp(CARD_GAP + PEEK) // for the end of the previous poster
         val rail = HorizontalCardRail(
             screen = this,
             cardGapPx = dp(CARD_GAP),
-            paddingStartPx = room,
+            paddingStartPx = before,
             paddingTopPx = room,
             paddingEndPx = room,
             paddingBottomPx = room,
@@ -1388,8 +1389,10 @@ class DetailsActivity : Screen() {
             if (firstCard == null) firstCard = card
             rail.appendCard(card)
         }
+        rail.scroller.outlineProvider = android.view.ViewOutlineProvider.BOUNDS
+        rail.scroller.clipToOutline = true
         content.addView(rail.scroller, LinearLayout.LayoutParams(-1, dp(POSTER_H) + 2 * room).apply {
-            leftMargin = -room
+            leftMargin = -before
             rightMargin = -room
             topMargin = -room
             bottomMargin = -room

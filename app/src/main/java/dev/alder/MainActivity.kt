@@ -2770,18 +2770,19 @@ class MainActivity : Screen() {
         var active = false
         var loaded = false
 
-        // A row starts just left of its first card: cards that slide away end there instead of behind the menu's icons.
-        private val railStart = if (grid) 0 else dp(EDGE - CARD_ROOM)
+        // A row starts just left of its first card: there the end of the previous card stays in view, short of the menu's
+        // icons, so a row that has moved shows that there is more before it.
+        private val railStart = if (grid) 0 else dp(EDGE - gap - PEEK)
+        // What is left beside a screenful of whole cards, so the row's last ones also line up with its start.
+        private val railEnd = artW - dp(EDGE) + dp(gap) - (artW - dp(EDGE + RAIL_END) + dp(gap)) / cardStep * cardStep
         val rail = HorizontalCardRail(
             screen = this@MainActivity,
             cardGapPx = dp(gap),
             paddingStartPx = dp(EDGE) - railStart,
             paddingTopPx = dp(if (grid) LIST_TOP_ROOM else ROW_TOP_ROOM),
-            paddingEndPx = if (grid) artW - dp(EDGE) - cardWidth * LIST_COLUMNS - dp(gap) * (LIST_COLUMNS - 1) else dp(PAD),
+            paddingEndPx = if (grid) artW - dp(EDGE) - cardWidth * LIST_COLUMNS - dp(gap) * (LIST_COLUMNS - 1) else railEnd,
             paddingBottomPx = dp(if (grid) GRID_ROW_BOTTOM else ROW_BOTTOM_ROOM),
             wideMotion = wide,
-            rightFadePx = if (polishedRail) dp(30) else 0,
-            leftFadePx = if (polishedRail) dp(CARD_ROOM) else 0,
         ).apply {
             onScroll = {
                 if (scroller.hasFocus()) placeCaption()
@@ -3201,13 +3202,14 @@ class MainActivity : Screen() {
         const val HEADER_H = 76 // dp: the clock's line, above every page
         const val WHATS_NEW_WAIT = 1_500L // ms after Home opens: its first row draws before the pop-up covers it
         const val EDGE = SideMenu.EDGE
-        const val CARD_ROOM = 14 // dp left of a row's first card, for its growth
-        // 2:3 posters, six across (72 + 6 × 132 + 5 × 16 = 944 of 960 dp).
-        const val CARD_W = 132
+        const val CARD_ROOM = 14 // dp left of the first chip, for its growth
+        // 2:3 posters, six across (72 + 6 × 130 + 5 × 14 = 922 of 960 dp), then the first 24 dp of the next one.
+        const val CARD_W = 130
         const val CARD_H = CARD_W * 3 / 2
-        // Continue Watching: 16:9, four across (4 × 200 + 3 × 16 = 848 dp, the row between the margins).
+        // Continue Watching: 16:9, four across (72 + 4 × 200 + 3 × 14 = 914 dp), then the first 32 dp of the next one.
         const val WIDE_W = 200
         const val WIDE_H = WIDE_W * 9 / 16
+        const val RAIL_END = 20 // dp that stay free right of a row's last card, at least
         const val LIST_GAP = 12
         const val LIST_COLUMNS = 6
         const val GRID_AHEAD = 5 // rows of a grid that exist from the one in use on

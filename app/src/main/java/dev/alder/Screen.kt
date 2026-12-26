@@ -1392,7 +1392,8 @@ abstract class Screen : Activity() {
         // Spacing, everywhere rows of pictures appear: between cards, from a row's heading to its cards (plus room for
         // the focused card to grow), and above a heading, so each heading belongs to the row under it.
         const val CARD_GAP = 14
-        const val CARD_GAP_RAIL = 16
+        const val CARD_GAP_RAIL = 14
+        const val PEEK = 13 // dp of the previous card that stay in view, left of the one in use
         const val CARD_RADIUS = 6
         const val STILL_W = 128 // dp: an episode's picture in a list
         const val STILLS_AHEAD = 6 // rows on each side of the remote whose pictures load
