@@ -16,7 +16,7 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
-## Unreleased
+## 2.14
 
 ### Easier to use
 
@@ -152,7 +152,7 @@ each entry that does not follow these rules. Then rename that heading to the ver
 - **Mark films as watched.** Press the eye on a film's page, or hold OK on its poster.
 - **Fresh rows without a restart.** Rows check for new titles when you come back, and every 15 minutes while the app is open.
 
-## Unreleased
+## 2.14
 
 ### Easier to use
 
