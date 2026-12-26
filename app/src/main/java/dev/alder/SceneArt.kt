@@ -14,11 +14,11 @@ import kotlin.math.roundToInt
 
 /**
  * A title page's backdrop: the art over the whole screen, melting into a dark colour taken from the art itself towards
- * the bottom and around the words. They sit on that colour instead of on the picture, so no art can get in their way.
+ * the bottom and around the words. They sit on that colour, with only a hint of the picture in it, so no art can get in their way.
  * Painted once per picture, so the GPU draws one layer instead of the art and its shades.
  */
 internal object SceneArt {
-    const val PAGE_LIGHTNESS = 0.18f // a little lighter than behind the rows
+    const val SHINE_THROUGH = 0.22f // how much of the art still shows where the colour is at its fullest
     private const val BOTTOM_FADE = 0.62f // of the screen's height
     private const val CLOCK_SHADE = 0x73000000
 
@@ -36,14 +36,17 @@ internal object SceneArt {
     fun look(w: Int, h: Int) = Images.Look("scene") { src ->
         val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)
-        canvas.drawColor(samplePixels(src, 32, 18)?.let { sceneColor(it, PAGE_LIGHTNESS) } ?: Screen.BASE)
+        canvas.drawColor(samplePixels(src, 32, 18)?.let(::sceneColor) ?: Screen.BASE)
 
         val all = RectF(0f, 0f, w.toFloat(), h.toFloat())
-        val layer = canvas.saveLayer(all, null)
         val scale = maxOf(w / src.width.toFloat(), h / src.height.toFloat())
         val dw = src.width * scale / 2
         val dh = src.height * scale / 2
-        canvas.drawBitmap(src, null, RectF(w / 2f - dw, h / 2f - dh, w / 2f + dw, h / 2f + dh), Paint(Paint.FILTER_BITMAP_FLAG))
+        val place = RectF(w / 2f - dw, h / 2f - dh, w / 2f + dw, h / 2f + dh)
+        val picture = Paint(Paint.FILTER_BITMAP_FLAG)
+        canvas.drawBitmap(src, null, place, picture.apply { alpha = (255 * SHINE_THROUGH).roundToInt() })
+        val layer = canvas.saveLayer(all, null)
+        canvas.drawBitmap(src, null, place, picture.apply { alpha = 255 })
         val paint = Paint(Paint.DITHER_FLAG)
         paint.shader = LinearGradient(0f, 0f, 0f, h * 0.14f, CLOCK_SHADE, 0, Shader.TileMode.CLAMP)
         canvas.drawRect(all, paint)
@@ -122,7 +125,7 @@ internal object SceneArt {
  * The dark colour that goes with a picture: the hue its colourful parts share most, always at the same low lightness,
  * so white text reads on it whatever the picture. A picture with little colour gives a nearly grey one.
  */
-internal fun sceneColor(pixels: IntArray, lightness: Float = 0.12f): Int {
+internal fun sceneColor(pixels: IntArray): Int {
     val weights = FloatArray(HUES)
     val sums = Array(HUES) { FloatArray(3) }
     var colourfulness = 0f
@@ -138,7 +141,7 @@ internal fun sceneColor(pixels: IntArray, lightness: Float = 0.12f): Int {
     val best = (0 until HUES).maxByOrNull { hue -> around(hue).sumOf { weights[it].toDouble() } } ?: 0
     val hue = hueOf(FloatArray(3) { i -> around(best).map { sums[it][i] }.sum() })
     val saturation = 0.45f * minOf(1f, colourfulness / maxOf(1, pixels.size) / 0.08f)
-    return hsl(hue, saturation, lightness)
+    return hsl(hue, saturation, 0.12f)
 }
 
 private const val HUES = 12

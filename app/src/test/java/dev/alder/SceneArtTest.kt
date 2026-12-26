@@ -17,7 +17,10 @@ class SceneArtTest {
         for (r in 0..255 step 51) for (g in 0..255 step 51) for (b in 0..255 step 51) {
             val picture = intArrayOf((0xFF shl 24) or (r shl 16) or (g shl 8) or b)
             assertTrue("$r $g $b", contrastWithWhite(sceneColor(picture)) > 12)
-            assertTrue("$r $g $b", contrastWithWhite(sceneColor(picture, SceneArt.PAGE_LIGHTNESS)) > 9)
+            // On a title's page the art shines through that colour.
+            val (page, art) = rgb(sceneColor(picture)) to rgb(picture[0])
+            val mixed = page.zip(art) { p, a -> (p + (a - p) * SceneArt.SHINE_THROUGH).toInt() }
+            assertTrue("$r $g $b", contrastWithWhite((mixed[0] shl 16) or (mixed[1] shl 8) or mixed[2]) > 7)
         }
     }
 
