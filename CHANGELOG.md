@@ -26,6 +26,8 @@ each entry that does not follow these rules. Then rename that heading to the ver
 - **See each source's bitrate.** The source list shows the average in Mb/s under the size.
 - **Straight to Settings.** Select your profile letter to open **Settings** right away. Switch profile is in **Settings › Profile**.
 - **Even bigger files.** The size limit now also goes to 55 and 60 GB. **Settings › Streams › Largest file**
+- **My Couchlight opens faster.** A big library no longer has to be drawn in one go. Discover's list does the same.
+- **Quick settings opens the TV's own panel.** You'll find it under **Apps**.
 - **Know whether your likes are saved.** **Sync now** under **My own database** always fetches your likes and tells you when Stremio doesn't answer.
 
 ## 2.6

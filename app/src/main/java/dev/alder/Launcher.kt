@@ -49,28 +49,15 @@ internal object Launcher {
         .map { ComponentName(it.packageName, it.targetActivity ?: it.name) }
 
     /**
-     * The TV's quick settings panel, or null. Android has no public way to it, so this looks for one that the TV's own
-     * home app leaves open to others, then for the one in Android's own TV settings.
+     * Opens the TV's own quick settings; false when Android refused. Google TV's panel only opens for Android itself, so
+     * this asks Android for the notification panel, as the remote's gear button does: on a TV that is quick settings.
+     * It can't tell whether a panel really came up.
      */
-    @Suppress("DEPRECATION")
-    fun quickSettings(c: Context): Intent? {
-        val pm = c.packageManager
-        val panel = stockHomes(c).map { it.packageName }.distinct().firstNotNullOfOrNull { name ->
-            runCatching { pm.getPackageInfo(name, PackageManager.GET_ACTIVITIES).activities }.getOrNull().orEmpty()
-                .firstOrNull { it.exported && it.enabled && it.permission == null && isPanelName(it.name) }
-                ?.let { Intent().setClassName(name, it.name) }
-        }
-        return panel ?: Intent("com.android.tv.QUICK_SETTINGS").takeIf { it.resolveActivity(pm) != null }
-    }
-
-    internal fun isPanelName(activity: String) =
-        Regex("dashboard|quick_?settings|side_?panel", RegexOption.IGNORE_CASE).containsMatchIn(activity.substringAfterLast('.'))
-
-    /** Opens the TV's quick settings; false when this TV has none that another app may open. */
-    fun openQuickSettings(c: Context): Boolean {
-        val opened = quickSettings(c)?.let { runCatching { c.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess } ?: false
-        return opened || HomeService.running?.performGlobalAction(AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS) == true
-    }
+    @android.annotation.SuppressLint("WrongConstant", "PrivateApi")
+    fun openQuickSettings(c: Context): Boolean = runCatching {
+        val bar = checkNotNull(c.getSystemService("statusbar"))
+        bar.javaClass.getMethod("expandNotificationsPanel").invoke(bar)
+    }.isSuccess || HomeService.running?.performGlobalAction(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS) == true
 }
 
 /** What Android starts for Home once Couchlight is a home app. Shows nothing itself. */

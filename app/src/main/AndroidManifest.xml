@@ -5,6 +5,8 @@
     <!-- Alder only loads the torrent engine on API 24 and later. -->
     <uses-sdk tools:overrideLibrary="com.nuvio.engine" />
 
+    <!-- The TV's own quick settings, from Apps and by holding Home -->
+    <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Updates itself from our own page (Updates.kt) -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
@@ -39,7 +41,6 @@
         <intent><action android:name="android.settings.SOUND_SETTINGS" /></intent>
         <intent><action android:name="android.settings.DISPLAY_SETTINGS" /></intent>
         <intent><action android:name="android.settings.SETTINGS" /></intent>
-        <intent><action android:name="com.android.tv.QUICK_SETTINGS" /></intent>
     </queries>
 
     <application

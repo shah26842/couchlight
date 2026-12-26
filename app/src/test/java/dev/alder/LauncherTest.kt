@@ -20,10 +20,4 @@ class LauncherTest {
         assertEquals(listOf("d", "b", "a", "c"), frontFirst(listOf("a", "b", "c", "d"), listOf("d", "gone", "b")) { it })
         assertEquals(listOf("a", "b"), frontFirst(listOf("a", "b"), emptyList()) { it })
     }
-
-    @Test fun quickSettingsPanelsAreKnownByTheirOwnNameNotTheirPackage() {
-        assertTrue(Launcher.isPanelName("com.example.tv.dashboard.DashboardActivity"))
-        assertTrue(Launcher.isPanelName("com.android.tv.quicksettings.QuickSettings"))
-        assertFalse(Launcher.isPanelName("com.example.tv.dashboard.HomeActivity"))
-    }
 }

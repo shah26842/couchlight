@@ -273,6 +273,11 @@ class MainActivity : Screen() {
     private lateinit var warningHost: FrameLayout
     private var mode = Mode.BROWSE
     private var library: List<JSONObject> = emptyList()
+        set(value) {
+            field = value
+            libraryIds = value.mapTo(HashSet(value.size * 2)) { it.optString("_id") }
+        }
+    private var libraryIds: Set<String> = emptySet()
     // ponytail: row answers this session, including their catalogs; unbounded, but a few hundred titles per page.
     private val answers = java.util.concurrent.ConcurrentHashMap<String, List<Pair<List<Meta>, Boolean>>>()
     private var genre: String? = null
@@ -2383,6 +2388,11 @@ class MainActivity : Screen() {
         content.addView(column)
         val known = mutableSetOf<String>()
         val waiting = mutableListOf<Item>() // a short last row, held for the next page
+        val ready = ArrayDeque<List<Item>>() // rows not built yet: only those the remote can reach soon are
+        fun build() {
+            val wanted = rows.indexOfFirst { it.view.hasFocus() }.coerceAtLeast(0) + GRID_AHEAD
+            while (rows.size < wanted && ready.isNotEmpty()) column.addView(row("", ready.removeFirst(), grid = true).view)
+        }
         var next = 1
         var loading = false
         var done = false
@@ -2405,7 +2415,8 @@ class MainActivity : Screen() {
                     waiting.clear()
                     if (!done && chunks.lastOrNull()?.let { it.size < LIST_COLUMNS } == true) waiting += chunks.removeAt(chunks.lastIndex)
                     val first = rows.isEmpty()
-                    chunks.forEach { column.addView(row("", it, grid = true).view) }
+                    ready += chunks
+                    build()
                     if (rows.isEmpty()) {
                         if (done) note(R.string.discover_empty) else more() // a page of titles without IMDb ids
                         return@fold
@@ -2426,6 +2437,7 @@ class MainActivity : Screen() {
         // Row.focus calls this: two rows from the end, the next page comes.
         loadMoreSections = {
             val at = rows.indexOfFirst { it.view.hasFocus() }
+            if (at >= 0 && current()) build()
             if (at >= 0 && at >= rows.size - 2) more()
         }
         more()
@@ -2541,7 +2553,10 @@ class MainActivity : Screen() {
     private fun showLibrary(slot: FrameLayout, focusTag: Any? = null, removedIndex: Int? = null) {
         fillListDetails()
         val dates = Library.listDates(this, profile.id)
-        fun sortDate(title: JSONObject): String = dates.getString(title.optString("_id"), null) ?: title.optString("_ctime")
+        val sortDates = HashMap<String, String>()
+        fun sortDate(title: JSONObject): String = title.optString("_id").let { id ->
+            sortDates.getOrPut(id) { dates.getString(id, null) ?: title.optString("_ctime") }
+        }
         val all = listTitles()
             .filter { listFilter == ListFilter.ALL || (it.optString("type") == "movie") == (listFilter == ListFilter.MOVIES) }
             .filter { t -> listGenre == null || metas[t.optString("_id")]?.genres?.contains(listGenre) == true }
@@ -2554,9 +2569,9 @@ class MainActivity : Screen() {
             ListSort.NAME -> all.sortedBy { it.optString("name").lowercase() }
             ListSort.UNWATCHED -> all.sortedWith(compareBy<JSONObject> { libraryFinished(it) }.thenByDescending(::sortDate))
         }
-        val items = ordered.map { libraryItem(it, dates.getString(it.optString("_id"), null)) }
         val build = ++listBuild
-        if (items.isEmpty()) {
+        loadMoreSections = null
+        if (ordered.isEmpty()) {
             cancelBrowseHero()
             heroItem = null
             browseInfo.alpha = 0f
@@ -2599,18 +2614,30 @@ class MainActivity : Screen() {
         }
         val column = column(Gravity.START).apply { setPadding(0, 0, 0, dp(SAFE_BOTTOM)) }
         slot.addView(column)
-        val restore = items.indexOfFirst { "card:${it.id}" == focusTag }.takeIf { it >= 0 }
-            ?: removedIndex?.coerceIn(items.indices) ?: 0.takeIf { focusTag != null }
-        if (restore == null) showHero(items.first())
+        val restore = ordered.indexOfFirst { "card:${it.optString("_id")}" == focusTag }.takeIf { it >= 0 }
+            ?: removedIndex?.coerceIn(ordered.indices) ?: 0.takeIf { focusTag != null }
         val previousFocus = currentFocus
-        items.chunked(LIST_COLUMNS).forEachIndexed { index, cards ->
-            if (page != Page.LIBRARY || slot !== librarySlot || build != listBuild) return
-            val row = row("", cards, grid = true)
-            column.addView(row.view)
-            if (restore != null && index == restore / LIST_COLUMNS &&
-                (currentFocus == null || currentFocus === previousFocus)) {
-                row.cards[restore % LIST_COLUMNS].requestFocus()
+        // Hundreds of titles took seconds to build at once, on the thread that also draws: only the rows the remote can
+        // reach soon exist, and each step down adds the next.
+        val waiting = ArrayDeque(ordered.chunked(LIST_COLUMNS))
+        var built = 0
+        fun build(rowsWanted: Int) {
+            while (built < rowsWanted && waiting.isNotEmpty()) {
+                if (page != Page.LIBRARY || slot !== librarySlot || build != listBuild) return
+                val row = row("", waiting.removeFirst().map { libraryItem(it, dates.getString(it.optString("_id"), null)) }, grid = true)
+                column.addView(row.view)
+                if (restore == null && built == 0) showHero(row.items.first())
+                if (restore != null && built == restore / LIST_COLUMNS &&
+                    (currentFocus == null || currentFocus === previousFocus)) {
+                    row.cards[restore % LIST_COLUMNS].requestFocus()
+                }
+                built++
             }
+        }
+        build((restore ?: 0) / LIST_COLUMNS + GRID_AHEAD)
+        loadMoreSections = {
+            val at = rows.indexOfFirst { it.view.hasFocus() }
+            if (at >= 0) build(at + GRID_AHEAD)
         }
         main.post(::updateImages)
     }
@@ -3110,7 +3137,7 @@ class MainActivity : Screen() {
         return Item(
             id, type, item.text("name")?.takeIf { it.isNotBlank() } ?: getString(R.string.addons_unavailable), item.text("poster"),
             null, Images.logoFor(id), "", emptyList(), videoId, progress,
-            resume = offset > 0 || library.any { it.optString("_id") == id },
+            resume = offset > 0 || id in libraryIds,
             timeLeft = timeLeft(duration, offset), resumeAt = offset, nextEpisodePending = pending,
             finished = libraryFinished(item),
             newEpisodeCount = newEpisodeCount(id, metas[id], item),
@@ -3263,6 +3290,7 @@ class MainActivity : Screen() {
         const val WIDE_H = WIDE_W * 9 / 16
         const val LIST_GAP = 12
         const val LIST_COLUMNS = 6
+        const val GRID_AHEAD = 5 // rows of a grid that exist from the one in use on
         const val LIST_TOP_ROOM = 8 // dp above a grid row for the focused poster's growth
         const val GRID_HERO_TOP = HEADER_H + 46
         const val GRID_TOP = GRID_HERO_TOP + 68

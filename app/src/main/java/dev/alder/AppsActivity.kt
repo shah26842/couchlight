@@ -62,7 +62,11 @@ class AppsActivity : Screen() {
             setOnClickListener { open() }
         }, wrap().apply { if (quick.childCount > 0) marginStart = dp(8) })
 
-        add(R.string.quick_settings, R.drawable.ic_settings) { if (!Launcher.openQuickSettings(this)) toast(R.string.quick_settings_none) }
+        add(R.string.quick_settings, R.drawable.ic_settings) {
+            // The panel covers this page when it opens; still in front after a moment means that it didn't.
+            if (!Launcher.openQuickSettings(this)) toast(R.string.quick_settings_none)
+            else quick.postDelayed({ if (!isDestroyed && hasWindowFocus()) toast(R.string.quick_settings_none) }, 2_500)
+        }
         for ((words, icon, action) in listOf(
             Triple(R.string.quick_wifi, R.drawable.ic_wifi, ACTION_WIFI_SETTINGS),
             Triple(R.string.quick_bluetooth, R.drawable.ic_bluetooth, ACTION_BLUETOOTH_SETTINGS),
