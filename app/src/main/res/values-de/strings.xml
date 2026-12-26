@@ -588,4 +588,24 @@
     <string name="not_for_me_undone">„Nichts für mich“ entfernt</string>
     <string name="marked_watched">Als gesehen markiert</string>
     <string name="marked_unwatched">Als ungesehen markiert</string>
+    <string name="apps">Apps</string>
+    <string name="apps_move_front">Nach vorne</string>
+    <string name="apps_info">App-Info</string>
+    <string name="apps_failed">Das ließ sich nicht öffnen.</string>
+    <string name="quick_settings">Schnelleinstellungen</string>
+    <string name="quick_settings_none">Dieser Fernseher lässt andere Apps seine Schnelleinstellungen nicht öffnen.</string>
+    <string name="quick_wifi">WLAN</string>
+    <string name="quick_bluetooth">Bluetooth</string>
+    <string name="quick_sound">Ton</string>
+    <string name="quick_display">Anzeige</string>
+    <string name="quick_all">Alle Einstellungen</string>
+    <string name="group_home">Home-Taste</string>
+    <string name="hint_home">Couchlight als Startbildschirm dieses Fernsehers verwenden.</string>
+    <string name="home_button">Home öffnet Couchlight</string>
+    <string name="home_button_hint">Die Home-Taste öffnet Couchlight. Gedrückt halten für Schnelleinstellungen. Der eigene Startbildschirm des Fernsehers bleibt unter Apps.</string>
+    <string name="home_button_waiting">Noch nicht erlaubt</string>
+    <string name="home_button_allow">Einschalten</string>
+    <string name="home_button_stop">Ausgeschaltet lassen</string>
+    <string name="home_button_about">Couchlight braucht Androids Bedienungshilfen-Berechtigung, um auf die Home-Taste zu reagieren und zu sehen, wann der Startbildschirm des Fernsehers öffnet. Bildschirminhalte kann es nicht lesen. Schalte Couchlight auf der nächsten Seite ein.</string>
+    <string name="home_button_no_page">Öffne die Bedienungshilfen in den TV-Einstellungen und schalte Couchlight dort ein.</string>
 </resources>

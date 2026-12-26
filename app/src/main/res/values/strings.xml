@@ -590,4 +590,24 @@
     <string name="not_for_me_undone">“Not for me” removed</string>
     <string name="marked_watched">Marked as watched</string>
     <string name="marked_unwatched">Marked as unwatched</string>
+    <string name="apps">Apps</string>
+    <string name="apps_move_front">Move to front</string>
+    <string name="apps_info">App info</string>
+    <string name="apps_failed">Couldn\'t open this.</string>
+    <string name="quick_settings">Quick settings</string>
+    <string name="quick_settings_none">This TV doesn\'t let other apps open its quick settings.</string>
+    <string name="quick_wifi">Wi-Fi</string>
+    <string name="quick_bluetooth">Bluetooth</string>
+    <string name="quick_sound">Sound</string>
+    <string name="quick_display">Display</string>
+    <string name="quick_all">All settings</string>
+    <string name="group_home">Home button</string>
+    <string name="hint_home">Use Couchlight as this TV\'s home screen.</string>
+    <string name="home_button">Home opens Couchlight</string>
+    <string name="home_button_hint">The Home button opens Couchlight. Hold it for quick settings. The TV\'s own home screen stays under Apps.</string>
+    <string name="home_button_waiting">Not allowed yet</string>
+    <string name="home_button_allow">Turn on</string>
+    <string name="home_button_stop">Keep off</string>
+    <string name="home_button_about">Couchlight needs Android\'s Accessibility permission to answer the Home button and to see when the TV\'s own home screen opens. It can\'t read what is on the screen. Turn on Couchlight on the page that opens.</string>
+    <string name="home_button_no_page">Open Accessibility in the TV\'s settings and turn on Couchlight there.</string>
 </resources>

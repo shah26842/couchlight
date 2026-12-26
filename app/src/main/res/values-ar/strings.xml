@@ -604,4 +604,24 @@
     <string name="not_for_me_undone">تمت إزالة «لا يناسبني»</string>
     <string name="marked_watched">تم وضع علامة كمُشاهَد</string>
     <string name="marked_unwatched">تم وضع علامة كغير مُشاهَد</string>
+    <string name="apps">التطبيقات</string>
+    <string name="apps_move_front">نقل إلى المقدمة</string>
+    <string name="apps_info">معلومات التطبيق</string>
+    <string name="apps_failed">تعذّر فتح هذا.</string>
+    <string name="quick_settings">الإعدادات السريعة</string>
+    <string name="quick_settings_none">لا يسمح هذا التلفاز للتطبيقات الأخرى بفتح إعداداته السريعة.</string>
+    <string name="quick_wifi">واي فاي</string>
+    <string name="quick_bluetooth">بلوتوث</string>
+    <string name="quick_sound">الصوت</string>
+    <string name="quick_display">الشاشة</string>
+    <string name="quick_all">كل الإعدادات</string>
+    <string name="group_home">زر الشاشة الرئيسية</string>
+    <string name="hint_home">استخدم Couchlight كشاشة رئيسية لهذا التلفاز.</string>
+    <string name="home_button">زر الرئيسية يفتح Couchlight</string>
+    <string name="home_button_hint">يفتح زر الرئيسية Couchlight. اضغط عليه مطولًا للإعدادات السريعة. تبقى الشاشة الرئيسية للتلفاز ضمن التطبيقات.</string>
+    <string name="home_button_waiting">غير مسموح بعد</string>
+    <string name="home_button_allow">تشغيل</string>
+    <string name="home_button_stop">إبقاء الإيقاف</string>
+    <string name="home_button_about">يحتاج Couchlight إلى إذن إمكانية الوصول في Android للاستجابة لزر الرئيسية ومعرفة وقت فتح الشاشة الرئيسية للتلفاز. لا يمكنه قراءة ما يظهر على الشاشة. شغّل Couchlight في الصفحة التي ستفتح.</string>
+    <string name="home_button_no_page">افتح إمكانية الوصول في إعدادات التلفاز وشغّل Couchlight هناك.</string>
 </resources>

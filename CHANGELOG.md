@@ -16,6 +16,13 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
+## 2.3
+
+### New
+
+- **All your apps in one place.** The new button beside the clock opens **Apps**, with the Play Store and shortcuts to your TV's settings.
+- **Home opens Couchlight.** Make it your TV's home screen, and hold Home for quick settings. Turn it on in **Settings › Home button**.
+
 ## 2.2
 
 ### New

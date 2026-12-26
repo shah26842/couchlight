@@ -592,4 +592,24 @@
     <string name="not_for_me_undone">“Non fa per me” rimosso</string>
     <string name="marked_watched">Segnato come visto</string>
     <string name="marked_unwatched">Segnato come non visto</string>
+    <string name="apps">App</string>
+    <string name="apps_move_front">Sposta all\'inizio</string>
+    <string name="apps_info">Info app</string>
+    <string name="apps_failed">Impossibile aprire.</string>
+    <string name="quick_settings">Impostazioni rapide</string>
+    <string name="quick_settings_none">Questa TV non consente ad altre app di aprire le impostazioni rapide.</string>
+    <string name="quick_wifi">Wi-Fi</string>
+    <string name="quick_bluetooth">Bluetooth</string>
+    <string name="quick_sound">Audio</string>
+    <string name="quick_display">Schermo</string>
+    <string name="quick_all">Tutte le impostazioni</string>
+    <string name="group_home">Tasto Home</string>
+    <string name="hint_home">Usa Couchlight come schermata Home di questa TV.</string>
+    <string name="home_button">Home apre Couchlight</string>
+    <string name="home_button_hint">Il tasto Home apre Couchlight. Tienilo premuto per le impostazioni rapide. La schermata Home della TV resta in App.</string>
+    <string name="home_button_waiting">Non ancora consentito</string>
+    <string name="home_button_allow">Attiva</string>
+    <string name="home_button_stop">Lascia disattivato</string>
+    <string name="home_button_about">Couchlight ha bisogno dell\'autorizzazione Accessibilità di Android per rispondere al tasto Home e vedere quando si apre la schermata Home della TV. Non può leggere ciò che è sullo schermo. Attiva Couchlight nella pagina che si apre.</string>
+    <string name="home_button_no_page">Apri Accessibilità nelle impostazioni della TV e attiva Couchlight.</string>
 </resources>

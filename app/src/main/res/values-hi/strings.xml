@@ -588,4 +588,24 @@
     <string name="not_for_me_undone">“मेरे लिए नहीं” हटाया गया</string>
     <string name="marked_watched">देखा हुआ चिह्नित किया गया</string>
     <string name="marked_unwatched">अनदेखा चिह्नित किया गया</string>
+    <string name="apps">ऐप्स</string>
+    <string name="apps_move_front">सबसे आगे लाएँ</string>
+    <string name="apps_info">ऐप की जानकारी</string>
+    <string name="apps_failed">इसे खोला नहीं जा सका।</string>
+    <string name="quick_settings">क्विक सेटिंग</string>
+    <string name="quick_settings_none">यह टीवी दूसरे ऐप्स को अपनी क्विक सेटिंग खोलने नहीं देता।</string>
+    <string name="quick_wifi">वाई-फ़ाई</string>
+    <string name="quick_bluetooth">ब्लूटूथ</string>
+    <string name="quick_sound">आवाज़</string>
+    <string name="quick_display">डिसप्ले</string>
+    <string name="quick_all">सभी सेटिंग</string>
+    <string name="group_home">होम बटन</string>
+    <string name="hint_home">Couchlight को इस टीवी की होम स्क्रीन बनाएँ।</string>
+    <string name="home_button">होम बटन से Couchlight खुले</string>
+    <string name="home_button_hint">होम बटन से Couchlight खुलता है। क्विक सेटिंग के लिए उसे दबाए रखें। टीवी की अपनी होम स्क्रीन ऐप्स में रहती है।</string>
+    <string name="home_button_waiting">अभी अनुमति नहीं है</string>
+    <string name="home_button_allow">चालू करें</string>
+    <string name="home_button_stop">बंद रखें</string>
+    <string name="home_button_about">होम बटन पर जवाब देने और टीवी की अपनी होम स्क्रीन खुलने का पता लगाने के लिए Couchlight को Android की सुलभता अनुमति चाहिए। यह स्क्रीन पर मौजूद चीज़ें नहीं पढ़ सकता। खुलने वाले पेज पर Couchlight चालू करें।</string>
+    <string name="home_button_no_page">टीवी की सेटिंग में सुलभता खोलें और वहाँ Couchlight चालू करें।</string>
 </resources>

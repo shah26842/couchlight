@@ -440,6 +440,7 @@ class MainActivity : Screen() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         profile = Profiles.active(this) ?: return switchProfile()
+        Launcher.openHomes += this
         main.postDelayed({ if (!isFinishing) whatsNewOnce() }, WHATS_NEW_WAIT)
         // Last launch's first cinema title: start its art and logo now, while the library is still being read.
         getSharedPreferences("home", MODE_PRIVATE).let { prefs ->
@@ -572,6 +573,11 @@ class MainActivity : Screen() {
             }
         showPage(initialPage)
         main.postDelayed(::warmPages, WARM_AFTER)
+    }
+
+    override fun onDestroy() {
+        Launcher.openHomes -= this
+        super.onDestroy()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -927,12 +933,30 @@ class MainActivity : Screen() {
         nav.background = glassOver(nav, NAV_R + 4, shade = 0.22f, keepPrevious = false)
         header.addView(avatarBox, FrameLayout.LayoutParams(dp(30), dp(30), Gravity.START or Gravity.CENTER_VERTICAL))
         header.addView(nav, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
-        header.addView(TextClock(this).apply {
-            format12Hour = "h:mm a"
-            format24Hour = "HH:mm"
-            typeface = text("", SMALL).typeface
-            textSize = SMALL
-            setTextColor(TEXT_2)
+        // Right from the last page: the TV's other apps.
+        val apps = ImageView(this).apply {
+            setImageResource(R.drawable.ic_apps)
+            contentDescription = getString(R.string.apps)
+            setPadding(dp(7), dp(7), dp(7), dp(7))
+            fun style(focused: Boolean) {
+                background = if (focused) glass(NAV_R, true) else null
+                imageTintList = android.content.res.ColorStateList.valueOf(if (focused) TEXT else TEXT_2)
+            }
+            style(false)
+            isFocusable = true
+            setOnFocusChangeListener { _, has -> style(has) }
+            setOnClickListener { startActivity(Intent(this@MainActivity, AppsActivity::class.java)) }
+        }
+        header.addView(LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(apps, LinearLayout.LayoutParams(dp(32), dp(32)).apply { marginEnd = dp(12) })
+            addView(TextClock(this@MainActivity).apply {
+                format12Hour = "h:mm a"
+                format24Hour = "HH:mm"
+                typeface = text("", SMALL).typeface
+                textSize = SMALL
+                setTextColor(TEXT_2)
+            })
         }, FrameLayout.LayoutParams(-2, -2, Gravity.END or Gravity.CENTER_VERTICAL))
         styleNav()
         return header

@@ -273,6 +273,7 @@ class SettingsActivity : Screen() {
         ADDONS(R.string.group_addons, R.drawable.ic_layers),
         PROFILE(R.string.group_profile, R.drawable.ic_person),
         LANGUAGE(R.string.group_language, R.drawable.ic_language),
+        HOME(R.string.group_home, R.drawable.ic_home),
         STORAGE(R.string.group_storage, R.drawable.ic_storage),
         ABOUT(R.string.group_about, R.drawable.ic_info),
     }
@@ -533,6 +534,7 @@ class SettingsActivity : Screen() {
             Group.ADDONS -> R.string.hint_addons
             Group.PROFILE -> R.string.hint_profile
             Group.LANGUAGE -> R.string.hint_language
+            Group.HOME -> R.string.hint_home
             Group.STORAGE -> R.string.hint_storage
             Group.ABOUT -> R.string.hint_about
         })
@@ -636,6 +638,7 @@ class SettingsActivity : Screen() {
                 }
             }
             Group.LANGUAGE -> appLanguageRow()
+            Group.HOME -> homeButtonRow()
             Group.STORAGE -> {
                 // Only for an account that has its own database; nobody else ever sees this.
                 authKey?.takeIf(OwnDatabase::isOn)?.let { key ->
@@ -731,6 +734,33 @@ class SettingsActivity : Screen() {
                 }) { choose(getString(R.string.unhide_failed), listOf(getString(R.string.action_ok)), getString(R.string.check_connection)) {} }
             }
         }
+    }
+
+    /** Couchlight on the Home button. Android asks the viewer to allow it on its own Accessibility page. */
+    private fun homeButtonRow() {
+        lateinit var value: TextView
+        fun state() = getString(when {
+            !Launcher.isOn(this) -> R.string.state_off
+            HomeService.running == null -> R.string.home_button_waiting
+            else -> R.string.state_on
+        })
+        value = actionRow(getString(R.string.home_button), state(), getString(R.string.home_button_hint)) {
+            if (Launcher.isOn(this) && HomeService.running != null) {
+                Launcher.set(this, false)
+                value.text = getString(R.string.state_off) + "  ›"
+                return@actionRow
+            }
+            choose(getString(R.string.home_button), listOf(getString(R.string.home_button_allow), getString(R.string.home_button_stop)),
+                getString(R.string.home_button_about)) { i ->
+                Launcher.set(this, i == 0)
+                value.text = state() + "  ›"
+                if (i == 0 && HomeService.running == null) {
+                    val page = Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                    if (runCatching { startActivity(page) }.isFailure) toast(R.string.home_button_no_page)
+                }
+            }
+        }
+        refresh += { value.text = state() + "  ›" }
     }
 
     /** This profile's tabs after Home, in its order; its add-ons say whether Live and their own tabs (Trakt…) exist. */
