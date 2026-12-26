@@ -31,7 +31,7 @@ After that, Couchlight updates itself: **Settings › About › Updates**.
 
 ### Home and Discover
 
-- A menu of slim icons on the left, instead of a bar at the top. Home is in the middle, with Discover and My library above it, and Movies and Shows below. The clock is at the top right on every page and in the player (with the end time below it). Over a picture, a little of the page's colour follows the shape of its digits.
+- A menu of slim icons on the left, instead of a bar at the top. Its pages are in the middle of the screen: Search, Discover, My library, Home, Movies and Shows. The clock is at the top right on every page and in the player (with the end time below it). Over a picture, a little of the page's colour follows the shape of its digits.
 - No logo beside the player's controls.
 - Bigger posters, six across, on Home, Shows and Movies.
 - Continue Watching shows wide cards with the episode's own picture, and the progress. The time left stands under the title at the top. A setting brings back posters.
@@ -40,6 +40,7 @@ After that, Couchlight updates itself: **Settings › About › Updates**.
 - The length, the seasons and the usual episode length are under the title, not under the posters.
 - No genre buttons above the rows. Genres are in Discover.
 - Rows refresh by themselves every 15 minutes.
+- Removing a title from Continue Watching keeps your place in the row.
 - Rows show a strip of the previous title at the left and of the next one at the right.
 - The Home button goes to the first title in Continue Watching, and Back never leaves the app.
 - The profile button opens Settings.

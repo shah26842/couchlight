@@ -994,7 +994,6 @@ class MainActivity : Screen() {
         navItems.forEach { (p, item) ->
             if (p != Page.HOME) item.visibility = if ((p.tabId in order && Settings.tabShown(this, p.tabId)) || p == page) View.VISIBLE else View.GONE
         }
-        navItems[Page.HOME]?.let(header::center)
     }
 
     private fun showLiveTab(addons: List<Addon>) {
@@ -1618,9 +1617,12 @@ class MainActivity : Screen() {
                 if (what == shown || (shown != null && touched && !force)) return
                 val firstShow = shown == null
                 shown = what
-                // The remote was on one of these titles: it stays on that title wherever it moved (watched: to the front).
+                // The remote was on one of these titles: it stays on that title wherever it moved (watched: to the front),
+                // or on the title that takes its place when it was removed.
                 val inSlot = currentFocus?.let { isInside(it, slot) } == true
                 val was = if (inSlot) currentFocus?.tag else null
+                val before = rows.firstOrNull { it.continueRow && it.view.hasFocus() }?.items.orEmpty().map { it.id }
+                val at = before.indexOf(((currentFocus as? MediaCardView)?.payload as? Item)?.id)
                 library = list
                 if (p == Page.HOME) Profiles.active(this)?.let { me ->
                     val syncGeneration = WatchNext.currentGeneration()
@@ -1628,10 +1630,12 @@ class MainActivity : Screen() {
                 }
                 rows.filter { isInside(it.view, slot) }.forEach { r -> r.cards.forEach { it.unload() }; rows.remove(r) }
                 slot.removeAllViews()
+                val place = placeInRedrawnRow(before, at, cw.map { it.optString("_id") })
                 if (p == Page.HOME) {
                     val items = cw.map(::libraryItem)
+                    // Enough cards for the one in use and a screenful after it.
                     if (items.isNotEmpty()) {
-                        slot.addView(row(getString(R.string.row_continue), items.take(initialRowCards(false)), later(items), wide = lastWideContinue, continueRow = true).view)
+                        slot.addView(row(getString(R.string.row_continue), items.take(initialRowCards(false) + place.coerceAtLeast(0)), later(items), wide = lastWideContinue, continueRow = true).view)
                         android.util.Log.d("Alder", "page ${p.label}: Continue in ${android.os.SystemClock.uptimeMillis() - opened} ms")
                         startCinema(items.take(CINEMA_MAX))
                     } else if (inSlot && firstRow() == null) {
@@ -1645,7 +1649,8 @@ class MainActivity : Screen() {
                 }
                 if (p == Page.HOME && toContinue) focusStart()
                 else if (inSlot && p == Page.HOME) {
-                    val target = was?.let { slot.findViewWithTag<View>(it) } ?: rows.firstOrNull { isInside(it.view, slot) }?.cards?.firstOrNull()
+                    val cards = rows.firstOrNull { isInside(it.view, slot) }?.cards
+                    val target = cards?.getOrNull(place) ?: cards?.firstOrNull()
                     if (target?.requestFocus() != true && firstRow()?.focusFirst() != true) navItems[page]?.requestFocus()
                 }
                 // Continue came in after a quicker row below took the first focus: the remote starts on Continue.

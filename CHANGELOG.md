@@ -16,6 +16,13 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
+## 2.25
+
+### Easier to use
+
+- **Keep your place in Continue Watching.** When you remove a title, the row stays where it is and the next title takes its place. It no longer jumps back to the start.
+- **A centred menu.** The pages in the menu are in the middle again, as far from the profile at the top as from **Apps** at the bottom.
+
 ## 2.24
 
 ### Easier to use

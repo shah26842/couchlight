@@ -64,6 +64,16 @@ class CardSystemTest {
     }
 
     @Test
+    fun aRedrawnRowKeepsItsPlace() {
+        val row = listOf("a", "b", "c", "d")
+        assertEquals(1, placeInRedrawnRow(row, 1, listOf("a", "c", "d"))) // removed: the next one takes its place
+        assertEquals(2, placeInRedrawnRow(row, 3, listOf("a", "b", "c"))) // the last one removed: the one before it
+        assertEquals(0, placeInRedrawnRow(row, 2, listOf("c", "a", "b", "d"))) // watched: moved to the front
+        assertEquals(-1, placeInRedrawnRow(row, 0, listOf("x")))
+        assertEquals(-1, placeInRedrawnRow(emptyList(), -1, row))
+    }
+
+    @Test
     fun isCardVisibleInRailKeepsTheEndOfThePreviousCard() {
         val width = 900
         // The end of the previous card stays in view; a card that slid all the way out is hidden unless focused.

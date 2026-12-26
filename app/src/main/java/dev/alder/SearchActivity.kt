@@ -342,7 +342,6 @@ class SearchActivity : Screen() {
                 }
             })
         }
-        menu.center(menu.pages.getChildAt(ids.indexOf("home")))
         menu.style()
         if (focusedId != null) menu.pages.getChildAt(ids.indexOf(focusedId))?.requestFocus()
     }

@@ -60,6 +60,16 @@ internal fun isLogoImage(
 internal fun railTargetScroll(index: Int, stepPx: Int, stripWidthPx: Int, scrollerWidthPx: Int): Int =
     minOf(index * stepPx, (stripWidthPx - scrollerWidthPx).coerceAtLeast(0))
 
+/**
+ * Where the remote goes when a row is drawn again: to the title it was on, wherever that is now. If that title is gone,
+ * to the one that takes its place, or to the last one before it. -1 when nothing of the old row is left.
+ */
+internal fun placeInRedrawnRow(before: List<String>, at: Int, after: List<String>): Int {
+    if (at < 0) return -1
+    val place = after.withIndex().associate { (i, id) -> id to i }
+    return (before.drop(at) + before.take(at).asReversed()).firstNotNullOfOrNull(place::get) ?: -1
+}
+
 internal fun isCardVisibleInRail(
     isFocused: Boolean,
     cardLeftPx: Int,
@@ -355,6 +365,7 @@ internal class HorizontalCardRail(
     var onHoldEnd: ((selected: Int) -> Unit)? = null
 
     private var anim: ValueAnimator? = null
+    private var landing = false // a card got the remote before the row had a size
 
     val strip = LinearLayout(screen).apply {
         setPadding(paddingStartPx, paddingTopPx, paddingEndPx, paddingBottomPx)
@@ -398,6 +409,12 @@ internal class HorizontalCardRail(
             strip.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> showVisibleCards() }
             addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> showVisibleCards() }
         }
+        addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            if (landing && width > 0) {
+                landing = false
+                scrollTo(railTargetScroll(selected, stepPx, strip.width, width), 0)
+            }
+        }
         setOnScrollChangeListener { _, _, _, _, _ ->
             if (cullLeft) showVisibleCards()
             onScroll?.invoke()
@@ -433,6 +450,11 @@ internal class HorizontalCardRail(
     fun scrollToCard(index: Int): Int {
         selected = index
         anim?.cancel()
+        // A new row opens at its card; it doesn't slide there from the start.
+        if (!scroller.isLaidOut) {
+            landing = true
+            return index * stepPx
+        }
         val startScroll = scroller.scrollX
         val targetScroll = railTargetScroll(index, stepPx, strip.width, scroller.width)
         if (cullLeft) showVisibleCards()
