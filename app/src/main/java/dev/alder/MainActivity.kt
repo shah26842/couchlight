@@ -1292,14 +1292,14 @@ class MainActivity : Screen() {
         else if (item.settled) clearArt()
     }
 
-    /** My Alder's and Discover's facts line: year or run, seasons, genre, ratings (and on My Alder, the date added). */
+    /** My Alder's and Discover's facts line, in Home's order: year or run, time, genre, seasons, ratings (and on My Alder, the date added). */
     private fun renderGridMetadata(item: Item, requestLetterboxd: Boolean) {
         val meta = metas[item.id]
         // Before its details arrive, a Discover title shows what the catalog sent (year, genres, IMDb).
         val year = meta?.year ?: item.facts.firstOrNull { it.firstOrNull()?.isDigit() == true }
         val genre = meta?.genres?.firstOrNull()
             ?: item.facts.firstOrNull { it.firstOrNull()?.isDigit() == false && !it.startsWith("IMDb") }?.substringBefore(",")
-        heroFacts.text = listOfNotNull(year, seasonCount(item, meta), genre).joinToString(DOT)
+        heroFacts.text = listOfNotNull(year, meta?.runtime, genre, seasonCount(item, meta)).joinToString(DOT)
         renderHeroRatings(item, meta?.rating ?: item.facts.firstOrNull { it.startsWith("IMDb") }?.removePrefix("IMDb "), requestLetterboxd)
         episodeDate(item.addedAt)?.let { date ->
             val gap = if (heroFacts.text.isNotEmpty() || heroRatings.childCount > 0) DOT else ""

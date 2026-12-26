@@ -16,6 +16,12 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
+## Unreleased
+
+### Easier to use
+
+- **The same facts in the same order everywhere.** Info pages, **Discover** and **My library** now show the year, the time, the genre and the seasons, like Home. For a show, the time is that of a usual episode.
+
 ## 2.21
 
 ### Easier to use

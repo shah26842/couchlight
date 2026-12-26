@@ -480,7 +480,7 @@ class DetailsActivity : Screen() {
             stack.addView(error.marginTop(16))
             error.post { if (!anyOverlayOpen() && error.isAttachedToWindow) error.getChildAt(1).requestFocus() }
         } else {
-            stack.addView(buildMetadataRow(m, detailed = false), wrap().apply { topMargin = dp(12) })
+            stack.addView(buildMetadataRow(m), wrap().apply { topMargin = dp(12) })
             m.description?.takeIf { it.isNotBlank() }?.let {
                 stack.addView(text(it, BODY, color = TEXT).onArt().apply {
                     maxLines = 3; ellipsize = TextUtils.TruncateAt.END
@@ -647,17 +647,13 @@ class DetailsActivity : Screen() {
         stack.addView(buttonRow, wrap().apply { topMargin = dp(16) })
     }
 
-    private fun buildMetadataRow(m: Meta, detailed: Boolean): LinearLayout {
+    /** The same facts in the same order as on Home: year, time (a show's usual episode), genres and seasons. */
+    private fun buildMetadataRow(m: Meta): LinearLayout {
         val seasonCount = if (hasEpisodes(type, m.videos)) {
             m.videos.map { it.season }.filter { it > 0 }.distinct().size.takeIf { it > 0 }?.let(::seasons)
         } else null
         val genres = m.genres.take(3).joinToString(", ").ifEmpty { null }
-        val lengthParts = if (detailed) {
-            listOfNotNull(seasonCount, m.runtime)
-        } else {
-            listOfNotNull(seasonCount ?: m.runtime)
-        }
-        val facts = (listOfNotNull(m.year) + lengthParts + listOfNotNull(genres)).joinToString(DOT)
+        val facts = listOfNotNull(m.year, m.runtime, genres, seasonCount).joinToString(DOT)
         return LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
             certificate?.let { cert ->
@@ -1127,7 +1123,7 @@ class DetailsActivity : Screen() {
         content.addView(text(m.name, SERIF_TITLE, bold = true, serif = true).onArt().apply {
             maxLines = 2; ellipsize = TextUtils.TruncateAt.END
         })
-        content.addView(buildMetadataRow(m, detailed = true), wrap().apply { topMargin = dp(8) })
+        content.addView(buildMetadataRow(m), wrap().apply { topMargin = dp(8) })
 
         m.description?.takeIf { it.isNotBlank() }?.let { desc ->
             content.addView(caps(R.string.details_the_story, TEXT_2).onArt().marginTop(14))
