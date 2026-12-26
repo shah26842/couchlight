@@ -44,6 +44,17 @@ class StreamsResolverTest {
     }
 
     @Test
+    fun bitrateIsSizeOverLength() {
+        assertEquals(7_500_000L, runtimeMs(runtime("125 min")))
+        assertEquals(2_700_000L, runtimeMs(runtime("45 min")))
+        assertEquals(0L, runtimeMs(null))
+        assertEquals("64 Mb/s", averageBitrate(60_000_000_000L, 7_500_000L))
+        assertEquals("4.4 Mb/s", averageBitrate(1_500_000_000L, 2_700_000L))
+        assertEquals(null, averageBitrate(0L, 2_700_000L))
+        assertEquals(null, averageBitrate(1_500_000_000L, 0L))
+    }
+
+    @Test
     fun readyStreamsStopsAtNullWhenGapsDisallowed() {
         val s1 = stream("s1")
         val s2 = stream("s2")

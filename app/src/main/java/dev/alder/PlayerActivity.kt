@@ -2566,6 +2566,7 @@ class PlayerActivity : Screen() {
             removeExtra("picked"); removeExtra("maxHeight")
             putExtra("pick", true); putExtra("fromPlayer", true)
             currentSource?.let { putExtra("playing", it.stream.toJson().toString()) }
+            if (player.duration > 0) putExtra("durationMs", player.duration)
             if (!player.isCurrentMediaItemLive) putExtra("resumeAt", position())
         }, SOURCES_REQUEST)
     }

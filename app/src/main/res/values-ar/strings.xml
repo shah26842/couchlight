@@ -55,9 +55,7 @@
     <string name="updates_ready_desc">هل تريد تثبيته الآن؟ يستغرق ذلك دقيقة وتبقى ملفاتك الشخصية وإعداداتك محفوظة.</string>
     <string name="action_later">لاحقًا</string>
     <string name="action_install">تثبيت</string>
-    <string name="menu_install_update">تثبيت التحديث (%1$s)</string>
     <string name="menu_switch_profile">تبديل الملف الشخصي</string>
-    <string name="menu_settings">الإعدادات</string>
     <string name="action_play">تشغيل</string>
     <string name="action_resume">متابعة</string>
     <string name="stopped_at">توقّفت عند %1$s</string>

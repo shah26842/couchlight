@@ -408,6 +408,13 @@ class StreamsActivity : Screen() {
         intent.removeExtra("startOver")
     }
 
+    /** A source's average bitrate: exact length from the player, else ("≈") the length its page gives. */
+    private fun bitrate(size: Long): String? {
+        val exact = intent.getLongExtra("durationMs", 0L)
+        val ms = exact.takeIf { it > 0 } ?: runtimeMs(intent.getStringExtra("runtime"))
+        return averageBitrate(size, ms)?.let { if (exact > 0) it else "≈$it" }
+    }
+
     private fun streamRow(s: Stream, addon: String, best: Boolean, current: Boolean): View {
         val quality = text(if (s.height > 0) "${s.height}p" else getString(R.string.streams_auto), BODY, bold = true).onArt()
         val detail = if (asAddonWrites) addonRowText(s, best, current) else LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
@@ -418,8 +425,11 @@ class StreamsActivity : Screen() {
             if (asAddonWrites) minimumHeight = dp(ROW_H)
             addView(quality, LinearLayout.LayoutParams(dp(QUALITY_W), -2))
             addView(detail, LinearLayout.LayoutParams(0, -2, 1f))
-            addView(text(sourceSize(s.size), BODY, bold = true).onArt().apply { gravity = Gravity.END },
-                LinearLayout.LayoutParams(dp(72), -2))
+            addView(column(Gravity.END).apply {
+                // No font padding: two lines have to fit ROW_H.
+                addView(text(sourceSize(s.size), BODY, bold = true).onArt().apply { includeFontPadding = false })
+                bitrate(s.size)?.let { addView(text(it, 11f, color = TEXT_2).onArt().apply { maxLines = 1; includeFontPadding = false }) }
+            }, LinearLayout.LayoutParams(dp(72), -2))
             rowFocus(8) { focused ->
                 if (focused) addonText.text = addonWords(s)
                 alpha = if (!focused && s.height in 1..719) 0.48f else 1f
@@ -571,6 +581,21 @@ internal fun sourceSize(size: Long): String = when {
     size <= 0 -> "—"
     size >= 1_000_000_000 -> String.format(Locale.US, "%.1f GB", size / 1_000_000_000.0)
     else -> "${(size / 1_000_000.0).toInt()} MB"
+}
+
+/** "2h 05m" or "45 min" ([runtime]'s words) in milliseconds; 0 when it says neither. */
+internal fun runtimeMs(text: String?): Long {
+    val hm = Regex("""^(\d+)h (\d+)m$""").find(text.orEmpty())?.groupValues
+    val minutes = hm?.let { it[1].toLong() * 60 + it[2].toLong() }
+        ?: Regex("""^(\d+) min$""").find(text.orEmpty())?.groupValues?.get(1)?.toLong() ?: 0L
+    return minutes * 60_000
+}
+
+/** The whole file (picture, sound and subtitles) over its length: "68 Mb/s", "4.5 Mb/s". Null when either isn't known. */
+internal fun averageBitrate(size: Long, durationMs: Long): String? {
+    if (size <= 0 || durationMs <= 0) return null
+    val mbps = size * 8 / 1000.0 / durationMs
+    return if (mbps >= 10) String.format(Locale.US, "%.0f Mb/s", mbps) else String.format(Locale.US, "%.1f Mb/s", mbps)
 }
 
 internal fun sourceSummary(s: Stream): String {

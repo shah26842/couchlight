@@ -55,9 +55,7 @@
     <string name="updates_ready_desc">अभी इंस्टॉल करें? इसमें एक मिनट लगता है, और आपकी प्रोफ़ाइलें और सेटिंग बनी रहती हैं।</string>
     <string name="action_later">बाद में</string>
     <string name="action_install">इंस्टॉल करें</string>
-    <string name="menu_install_update">अपडेट इंस्टॉल करें (%1$s)</string>
     <string name="menu_switch_profile">प्रोफ़ाइल बदलें</string>
-    <string name="menu_settings">सेटिंग</string>
     <string name="action_play">चलाएँ</string>
     <string name="action_resume">जारी रखें</string>
     <string name="stopped_at">%1$s पर रुका</string>

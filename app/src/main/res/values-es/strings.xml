@@ -55,9 +55,7 @@
     <string name="updates_ready_desc">¿Instalar ahora? Tarda un minuto y tus perfiles y ajustes se conservan.</string>
     <string name="action_later">Más tarde</string>
     <string name="action_install">Instalar</string>
-    <string name="menu_install_update">Instalar actualización (%1$s)</string>
     <string name="menu_switch_profile">Cambiar de perfil</string>
-    <string name="menu_settings">Configuración</string>
     <string name="action_play">Reproducir</string>
     <string name="action_resume">Reanudar</string>
     <string name="stopped_at">Detenido en %1$s</string>

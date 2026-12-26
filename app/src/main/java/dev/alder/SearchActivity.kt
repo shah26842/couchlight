@@ -303,24 +303,7 @@ class SearchActivity : Screen() {
             style(false)
             isFocusable = true
             setOnFocusChangeListener { _, has -> style(has) }
-            setOnClickListener {
-                val pendingUpdate = Updates.available(this@SearchActivity)
-                val items = buildList {
-                    if (pendingUpdate != null) add(getString(R.string.menu_install_update, pendingUpdate.version))
-                    add(getString(R.string.menu_switch_profile))
-                    add(getString(R.string.menu_settings))
-                }
-                choose(profile?.name ?: getString(R.string.nav_profile), items) { picked ->
-                    if (pendingUpdate != null && picked == 0) return@choose installUpdate(pendingUpdate)
-                    val offset = if (pendingUpdate != null) picked - 1 else picked
-                    startActivity(Intent(this@SearchActivity,
-                        if (offset == 0) ProfilesActivity::class.java else SettingsActivity::class.java)
-                        .apply { if (offset == 0) {
-                            putExtra("pick", true)
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-                        } })
-                }
-            }
+            setOnClickListener { startActivity(Intent(this@SearchActivity, SettingsActivity::class.java)) }
         }
         val dot = View(this).apply {
             background = rounded(TUNGSTEN, 4)

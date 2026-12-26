@@ -890,7 +890,8 @@ class MainActivity : Screen() {
             style(false)
             isFocusable = true
             setOnFocusChangeListener { _, has -> style(has) }
-            setOnClickListener { profileMenu() }
+            // Straight to Settings; Switch profile is under Profile there, and Home itself offers a new version.
+            setOnClickListener { startActivity(Intent(this@MainActivity, SettingsActivity::class.java)) }
         }
         val dot = View(this).apply {
             background = rounded(TUNGSTEN, 4)
@@ -1036,23 +1037,6 @@ class MainActivity : Screen() {
     private var pending = Page.HOME
     private var jump = false // OK on a page's name: go down into its rows once they're in
     private val switchPage = Runnable { if (pending != page && navItems[pending]?.isFocused == true) { jump = false; showPage(pending) } }
-
-    private fun profileMenu() {
-        val update = Updates.available(this)
-        val usual = listOf(getString(R.string.menu_switch_profile), getString(R.string.menu_settings))
-        val options = if (update != null) listOf(getString(R.string.menu_install_update, update.version)) + usual else usual
-        choose(profile.name, options) { i ->
-            if (update != null) {
-                when (i) {
-                    0 -> installUpdate(update)
-                    1 -> switchProfile()
-                    2 -> startActivity(Intent(this, SettingsActivity::class.java))
-                }
-            } else {
-                if (i == 0) switchProfile() else startActivity(Intent(this, SettingsActivity::class.java))
-            }
-        }
-    }
 
     /**
      * A lit pill follows the remote (as on Search); a tungsten dot marks the open page.

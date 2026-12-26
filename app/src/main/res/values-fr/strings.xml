@@ -55,9 +55,7 @@
     <string name="updates_ready_desc">L’installer maintenant ? Cela prend une minute, et vos profils et paramètres sont conservés.</string>
     <string name="action_later">Plus tard</string>
     <string name="action_install">Installer</string>
-    <string name="menu_install_update">Installer la mise à jour (%1$s)</string>
     <string name="menu_switch_profile">Changer de profil</string>
-    <string name="menu_settings">Paramètres</string>
     <string name="action_play">Lecture</string>
     <string name="action_resume">Reprendre</string>
     <string name="stopped_at">Arrêté à %1$s</string>
