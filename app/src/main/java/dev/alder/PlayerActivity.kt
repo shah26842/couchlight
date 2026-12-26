@@ -263,7 +263,7 @@ internal class PlaybackCheckpoint {
         resumeOnReturn = playWhenReady && !finishing && !handedOff
     }
 
-    /** The TV went off: when it's back, the viewer starts playback again, not the player. */
+    /** The TV went off or the viewer went to another app: when they're back, the viewer starts playback again, not the player. */
     fun stayPaused() {
         resumeOnReturn = false
     }
@@ -3427,7 +3427,9 @@ class PlayerActivity : Screen() {
     override fun onStop() {
         super.onStop()
         stopped = true
-        if (tvOff.asleep) { wentOff = true; checkpoint.stayPaused() }
+        // The TV went off, or another app took its place: the viewer starts the video again. One of Couchlight's own
+        // screens (the source list) hands it back playing, and so does a video that hadn't shown a picture yet.
+        if (tvOff.asleep || (started && !Launcher.inFront)) { wentOff = true; checkpoint.stayPaused() }
         tvOff.stop()
         if (!::titleCard.isInitialized) return
         main.removeCallbacks(tickTask)

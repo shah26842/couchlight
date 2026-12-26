@@ -31,7 +31,7 @@ After that, Couchlight updates itself: **Settings › About › Updates**.
 
 ### Home and Discover
 
-- A menu of slim icons on the left, instead of a bar at the top. Its pages are in the middle of the screen: Search, Discover, My library, Home, Movies and Shows. The clock is at the top right on every page and in the player (with the end time below it). Over a picture, a little of the page's colour follows the shape of its digits.
+- A menu of slim icons on the left, instead of a bar at the top. Its pages are in the middle of the screen: Search, Discover, My library, Home, Movies and Shows. The profile, with Settings, is at the bottom. The clock is at the top right on every page and in the player (with the end time below it). Over a picture, a little of the page's colour follows the shape of its digits.
 - No logo beside the player's controls.
 - Bigger posters, six across, on Home, Shows and Movies.
 - Continue Watching shows wide cards with the episode's own picture, and the progress. The time left stands under the title at the top. A setting brings back posters.
@@ -76,13 +76,13 @@ After that, Couchlight updates itself: **Settings › About › Updates**.
 - Play in the middle between Start over (new) and Next, Like and Not for me at the left end, the other buttons at the right end, without separators.
 - In Audio & subtitles only the remote's place is filled in: a line marks the open tab, a dot the active choice. The remote stays in that window, and the controls stay hidden behind it.
 - Like and Not for me, instead of playback speed and info.
-- Playback pauses when the TV goes off.
+- Playback pauses when the TV goes off or you go to another app, and waits for you to press Play.
 
 ### Search and the TV itself
 
 - Search listens as soon as it opens.
 - With your own key, Gemini finds titles from a description.
-- An Apps page with the TV's other apps, the Play Store and settings.
+- Up from Home's first row shows the apps you installed on the TV, in circles, then the TV's own home screen, the Play Store, quick settings and the TV's settings. Apps that came with the TV aren't listed. Hold OK on one to move it to the front or see its info.
 - Couchlight can take over the TV's Home button. This is off until you turn it on.
 
 ### Your own database

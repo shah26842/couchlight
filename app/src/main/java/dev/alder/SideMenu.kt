@@ -16,12 +16,11 @@ import android.widget.TextView
 
 /**
  * The menu on the left of the main pages and Search: slim icons, whose names come out beside them while the remote is
- * on them, over a shade that lets them read on any page. The profile (Settings) is at the top, Search and the pages are
- * in the middle, and the TV's other apps at the bottom. The clock is at the
- * top right, in the same place as on the info page and in the player, and stays there when the menu opens.
+ * on them, over a shade that lets them read on any page. Search and the pages are in the middle of the screen, and the
+ * profile (Settings) is at the bottom. The clock is at the top right, in the same place as on the info page and in the player, and stays there when the menu opens.
  */
 @SuppressLint("ViewConstructor")
-internal class SideMenu(private val screen: Screen, letter: String, private val onSettings: () -> Unit, private val onApps: () -> Unit) : FrameLayout(screen) {
+internal class SideMenu(private val screen: Screen, letter: String, private val onSettings: () -> Unit) : FrameLayout(screen) {
     private val plain = screen.text("", Screen.BODY).typeface
     private val bold = screen.text("", Screen.BODY, bold = true).typeface
     private var open = false
@@ -59,13 +58,10 @@ internal class SideMenu(private val screen: Screen, letter: String, private val 
     /** Search and the pages, in the order of Settings › Tabs. */
     val pages = LinearLayout(screen).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
 
-    private val apps = item(screen.getString(R.string.apps), R.drawable.ic_apps).apply { setOnClickListener { onApps() } }
-
     val clock = SoftClock(screen)
 
     init {
         addView(shade, LayoutParams(-1, -1))
-        addView(profile, LayoutParams(screen.dp(WIDTH), screen.dp(ITEM_H)).apply { leftMargin = screen.dp(X); topMargin = screen.dp(19) })
         // Many add-ons can bring more pages than fit: the list then scrolls with the remote.
         addView(ScrollView(screen).apply {
             isFocusable = false
@@ -73,7 +69,7 @@ internal class SideMenu(private val screen: Screen, letter: String, private val 
             isFillViewport = true
             addView(pages, LayoutParams(-1, -2))
         }, LayoutParams(screen.dp(WIDTH), -1).apply { leftMargin = screen.dp(X); topMargin = screen.dp(64); bottomMargin = screen.dp(64) })
-        addView(apps, LayoutParams(screen.dp(WIDTH), screen.dp(ITEM_H), Gravity.BOTTOM).apply { leftMargin = screen.dp(X); bottomMargin = screen.dp(22) })
+        addView(profile, LayoutParams(screen.dp(WIDTH), screen.dp(ITEM_H), Gravity.BOTTOM).apply { leftMargin = screen.dp(X); bottomMargin = screen.dp(22) })
         addView(clock, clock.place())
         style()
     }
@@ -104,7 +100,7 @@ internal class SideMenu(private val screen: Screen, letter: String, private val 
             open = nowOpen
             shade.animate().alpha(if (open) 1f else 0f).setDuration(Screen.FOCUS_MS).start()
         }
-        (items() + apps).forEach { item ->
+        items().forEach { item ->
             val color = if (item.isFocused) Screen.BASE else if (item === here) Screen.TUNGSTEN else Screen.TEXT_2
             item.compoundDrawableTintList = ColorStateList.valueOf(color)
             item.setTextColor(if (open) color else Color.TRANSPARENT)
@@ -135,7 +131,7 @@ internal class SideMenu(private val screen: Screen, letter: String, private val 
         if (event.action != KeyEvent.ACTION_DOWN || !hasFocus()) return false
         when (event.keyCode) {
             KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> {
-                val stops = listOf(profile) + items().filter { it.visibility == View.VISIBLE } + apps
+                val stops = items().filter { it.visibility == View.VISIBLE } + profile
                 val step = if (event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN) 1 else -1
                 stops.getOrNull(stops.indexOfFirst { it.isFocused } + step)?.requestFocus()
             }

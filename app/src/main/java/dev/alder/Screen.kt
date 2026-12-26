@@ -184,7 +184,7 @@ abstract class Screen : Activity() {
     }
 
     /** Runs [work] off the main thread and hands its result back on it, unless the screen is gone. */
-    protected fun <T> background(work: () -> T, executor: Executor = pool, done: (Result<T>) -> Unit) {
+    internal fun <T> background(work: () -> T, executor: Executor = pool, done: (Result<T>) -> Unit) {
         executor.execute {
             val result = runCatching(work)
             main.post { if (!isDestroyed) done(result) }
@@ -457,7 +457,7 @@ abstract class Screen : Activity() {
         layoutParams = LinearLayout.LayoutParams(dp(ICON_BUTTON_H), dp(ICON_BUTTON_H))
     }
 
-    protected fun toast(words: Int) = toast(getString(words))
+    internal fun toast(words: Int) = toast(getString(words))
 
     protected fun toast(words: String) =
         android.widget.Toast.makeText(this, words, android.widget.Toast.LENGTH_LONG).show()
@@ -974,7 +974,7 @@ abstract class Screen : Activity() {
      * A short list to pick from (a menu, a genre, a yes or no), on glass with tungsten focus, in
      * place of Android's grey dialog. [checked] gets a tick (the choice in use); the remote starts on [focus].
      */
-    protected fun choose(title: String, items: List<String>, message: String? = null, checked: Int = -1,
+    internal fun choose(title: String, items: List<String>, message: String? = null, checked: Int = -1,
                          focus: Int = maxOf(checked, 0), widthDp: Int = if (items.size > 8) 300 else 340,
                          picture: ((Int, ImageView) -> Unit)? = null, pick: (Int) -> Unit) {
         val dialog = android.app.Dialog(this).apply { requestWindowFeature(android.view.Window.FEATURE_NO_TITLE) }

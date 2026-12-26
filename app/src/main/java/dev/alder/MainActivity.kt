@@ -308,6 +308,9 @@ class MainActivity : Screen() {
 
     // A chevron in the right margin while the row the remote is in has more cards past the screen's edge.
     private lateinit var moreHint: ImageView
+    private lateinit var appsRow: AppsRow // above Home's first row, out of sight until Up from there
+    private lateinit var heroHost: FrameLayout // the title block, hidden as a whole while the apps are up
+    private var appsUp = false
     private lateinit var nextRowHint: TextView
     private lateinit var cardCaption: TextView
     private lateinit var cardUnderline: View
@@ -518,6 +521,8 @@ class MainActivity : Screen() {
             addView(listShade, FrameLayout.LayoutParams(-1, -1))
             addView(scroller, FrameLayout.LayoutParams(-1, browseRowH).apply { topMargin = browseRowTop })
             moreHint = ImageView(context).apply { setImageResource(R.drawable.ic_back); scaleX = -1f; alpha = 0f }
+            appsRow = AppsRow(this@MainActivity).apply { visibility = View.INVISIBLE; alpha = 0f } // laid out, so it can come in at once
+            addView(appsRow, FrameLayout.LayoutParams(-1, -2).apply { topMargin = browseRowTop })
             addView(moreHint, FrameLayout.LayoutParams(dp(32), dp(32), Gravity.END).apply {
                 rightMargin = (dp(PAD) - dp(32)) / 2; topMargin = browseRowTop + headingH + dp(ROW_TOP_ROOM + CARD_H / 2 - 16)
             })
@@ -545,7 +550,9 @@ class MainActivity : Screen() {
                 topMargin = dp(HEADER_H + 54); rightMargin = dp(PAD)
             })
             // Sits on the row band, so a larger font size grows it upwards into the art, never down into the rows.
-            addView(browseInfo(), FrameLayout.LayoutParams(dp(HERO_W + 2 * FOCUS_ROOM), -2, Gravity.BOTTOM).apply {
+            heroHost = FrameLayout(context).apply { clipChildren = false }
+            addView(heroHost, FrameLayout.LayoutParams(-1, -1))
+            heroHost.addView(browseInfo(), FrameLayout.LayoutParams(dp(HERO_W + 2 * FOCUS_ROOM), -2, Gravity.BOTTOM).apply {
                 // Room inside the block for the focused Resume to grow into (it was cut flat on the left).
                 leftMargin = dp(EDGE - FOCUS_ROOM); bottomMargin = heroBottom
             })
@@ -568,6 +575,7 @@ class MainActivity : Screen() {
             rows.filter { it.active && (now == null || !isInside(now, it.view)) }.forEach { it.light(false) }
             if (mode == Mode.CINEMA) chrome() // the menu shows only while the remote is on it
             header.style()
+            if (now != null && appsUp && isInside(now, scroller)) showApps(false)
             // The caption names the focused card: none while the remote is in the menu.
             if (now !is MediaCardView) {
                 cardCaption.visibility = View.GONE
@@ -704,6 +712,8 @@ class MainActivity : Screen() {
         }
     }
 
+    private val loadApps = Runnable { appsRow.load() }
+
     private var lastNotForMe: Set<String> = emptySet()
     private var lastFeaturedHome = false
     private var lastWideContinue = true
@@ -742,6 +752,8 @@ class MainActivity : Screen() {
     override fun onResume() {
         super.onResume()
         if (!::profile.isInitialized) return
+        main.removeCallbacks(loadApps)
+        if (appsUp) appsRow.load() else main.postDelayed(loadApps, APPS_WAIT) // after the rows, which come first
         val key = profile.authKey
         if (catalogsAt == 0L) catalogsAt = android.os.SystemClock.elapsedRealtime()
         main.removeCallbacks(refreshCatalogs)
@@ -780,6 +792,7 @@ class MainActivity : Screen() {
         cancelStreamResolution()
         super.onPause()
         main.removeCallbacks(refreshCatalogs)
+        main.removeCallbacks(loadApps)
         main.removeCallbacks(idle)
         main.removeCallbacks(idleDim)
         main.removeCallbacks(advance)
@@ -846,6 +859,24 @@ class MainActivity : Screen() {
                 pageChip()?.requestFocus()?.let { if (it) return true }
             }
         }
+        // Up from Home's first row; a held Up stops there.
+        if (event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_DPAD_UP && page == Page.HOME && mode == Mode.BROWSE &&
+            currentFocus?.let { focused -> firstRow()?.view?.let { isInside(focused, it) } } == true) {
+            if (event.repeatCount == 0) showApps(true)
+            return true
+        }
+        if (mode == Mode.BROWSE && appsRow.hasFocus()) {
+            val back = event.keyCode == KeyEvent.KEYCODE_BACK
+            if (back || event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
+                if (event.action == (if (back) KeyEvent.ACTION_UP else KeyEvent.ACTION_DOWN)) leaveApps()
+                return true
+            }
+            if (event.keyCode == KeyEvent.KEYCODE_DPAD_UP) {
+                if (event.action == KeyEvent.ACTION_DOWN) warning()?.requestFocus()
+                return true
+            }
+            if (appsRow.onKey(event)) return true
+        }
         if (event.action == KeyEvent.ACTION_DOWN && scroller.hasFocus() && mode == Mode.BROWSE &&
             (event.keyCode == KeyEvent.KEYCODE_DPAD_UP || event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN)) {
             val ordered = rows.filter { it.view.isAttachedToWindow }.sortedBy { offsetIn(it.view) }
@@ -865,6 +896,30 @@ class MainActivity : Screen() {
             if (event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT && event.repeatCount == 0 && !header.hasFocus() && leftToMenu()) return true
         }
         return super.dispatchKeyEvent(event)
+    }
+
+    /** The apps come in where the first row is, which moves down below them; the title block makes room. */
+    private fun showApps(on: Boolean) {
+        if (appsUp == on) return
+        appsUp = on
+        if (on) {
+            appsRow.visibility = View.VISIBLE
+            appsRow.translationY = -dp(APPS_RISE).toFloat()
+            if (!appsRow.enter()) { appsUp = false; appsRow.visibility = View.INVISIBLE; return }
+        }
+        appsRow.animate().cancel()
+        appsRow.enter(PAGE_MS).alpha(if (on) 1f else 0f).translationY(if (on) 0f else -dp(APPS_RISE).toFloat())
+            .withEndAction { if (!appsUp) appsRow.visibility = View.INVISIBLE }.start()
+        // A row of wide cards already starts lower in the band than one of posters.
+        val room = appsRow.height - if (firstRow()?.wide == true) dp(CARD_H - WIDE_H) else 0
+        scroller.enter(PAGE_MS).translationY(if (on) room.toFloat() else 0f).start()
+        heroHost.enter(PAGE_MS).alpha(if (on) 0f else 1f).start()
+        updateNextRow()
+    }
+
+    /** Down or Back from the apps: to the title the remote came from. */
+    private fun leaveApps() {
+        if (last?.takeIf { it.isAttachedToWindow }?.requestFocus() != true) firstRow()?.focusFirst()
     }
 
     /** Back never leaves the app: from another page it goes Home, and there it stays on Home's name. */
@@ -899,8 +954,7 @@ class MainActivity : Screen() {
     private fun header(): View {
         header = SideMenu(this, profile.name.take(1).uppercase(),
             // Straight to Settings; Switch profile is under Profile there, and Home itself offers a new version.
-            onSettings = { startActivity(Intent(this, SettingsActivity::class.java)) },
-            onApps = { startActivity(Intent(this, AppsActivity::class.java)) })
+            onSettings = { startActivity(Intent(this, SettingsActivity::class.java)) })
         updateDot = header.updateDot.apply { visibility = if (Updates.hasUpdate(this@MainActivity)) View.VISIBLE else View.GONE }
         searchItem = header.item(getString(R.string.nav_search), R.drawable.ic_search).apply {
             setOnClickListener { startActivity(Intent(this@MainActivity, SearchActivity::class.java)) }
@@ -922,6 +976,7 @@ class MainActivity : Screen() {
         val row = rows.firstOrNull { isInside(from, it.view) }
         val atEdge = when {
             row != null -> row.selected == 0
+            appsRow.hasFocus() -> true // it keeps Left to itself until its first circle
             isInside(from, genreStrip) -> from === (genreStrip.getChildAt(0) as? android.view.ViewGroup)?.getChildAt(0)
             else -> from.focusSearch(View.FOCUS_LEFT).let { it == null || it === from || isInside(it, header) }
         }
@@ -1506,6 +1561,13 @@ class MainActivity : Screen() {
             genreStrip.removeAllViews()
         }
         page = p
+        appsUp = false
+        appsRow.animate().cancel()
+        appsRow.visibility = View.INVISIBLE
+        appsRow.alpha = 0f
+        heroHost.animate().cancel()
+        heroHost.alpha = 1f
+        scroller.animate().cancel()
         val grid = p.isGrid
         val gridTop = GRID_TOP + 40
         if (grid) listPosterWidth = libraryPosterWidth()
@@ -2718,7 +2780,7 @@ class MainActivity : Screen() {
         // The hint on the right names the next row instead.
         visible.forEachIndexed { i, row -> row.peek(i <= active) }
         val next = visible.getOrNull(active + 1)
-        nextRowHint.text = next?.let { "⌄  ${it.title}" } ?: ""
+        nextRowHint.text = next?.takeIf { !appsUp }?.let { "⌄  ${it.title}" } ?: ""
         if (page.polishedRail) next?.let { it.items.getOrNull(it.selected)?.let(::warm) }
         nextRowHint.visibility = if (nextRowHint.text.isEmpty()) View.GONE else View.VISIBLE
         nextRowHint.post(::clearHint)
@@ -3253,6 +3315,7 @@ class MainActivity : Screen() {
         const val GRID_ROW_BOTTOM = 20
         const val INFO_W = 360 // the cinema's line
         const val WARM_AFTER = 3000L // ms after launch before other pages' posters are fetched ahead
+        const val APPS_WAIT = 1_500L // ms after Home shows before the TV's apps are listed
         const val SWITCH_WAIT = 300L // ms the remote rests on a page's name before it opens: passing over names opens nothing
         const val LOGO_W = 360 // the cinema's title logo
         const val LOGO_H = 100
@@ -3268,6 +3331,7 @@ class MainActivity : Screen() {
         // dp between the focused title's block and the row heading below it. Under 24: with these tall posters a logo, the
         // facts and two lines of story then just clear the clock's line.
         const val HERO_GAP = 22
+        const val APPS_RISE = 40 // dp the apps travel as they come in
         const val RISE = 200 // dp the rows travel when they come up from the cinema
         // Cards a row starts with (a screenful and a bit), then how many come at a time as the remote nears its end.
         // Building every row's 25 cards at once held the main thread for over a second on a page switch (about 3.6 ms

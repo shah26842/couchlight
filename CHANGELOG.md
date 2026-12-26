@@ -16,6 +16,20 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
+## 2.30
+
+### New
+
+- **Your apps on Home.** Press Up from **Continue Watching** for the apps you installed, the TV's own home screen, **Add apps**, **Quick settings** and **TV settings**. Hold OK on an app to move it to the front.
+
+### Easier to use
+
+- **Settings at the bottom of the menu.** Your profile took the place of **Apps**, which moved to Home.
+
+### Fixes
+
+- **A paused video stays paused.** Come back from another app and the video waits for you to press Play.
+
 ## 2.29
 
 ### Easier to use

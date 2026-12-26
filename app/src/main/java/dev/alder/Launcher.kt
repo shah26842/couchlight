@@ -39,6 +39,7 @@ internal object Launcher {
     val openHomes = mutableSetOf<Activity>()
 
     private var started = 0 // Couchlight's screens that are up: more than none means it is in front
+    val inFront get() = started > 0
     private var arrivals = 0 // how often it came to the front
 
     fun watch(app: Application) = app.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
@@ -58,7 +59,6 @@ internal object Launcher {
      */
     fun openHome(c: Context) {
         val home = openHomes.firstOrNull { !it.isFinishing }
-        val inFront = started > 0
         if (home == null || inFront || !bringBack(c, home)) start(c, open = home != null, toFirst = inFront)
     }
 
@@ -142,7 +142,7 @@ class HomeService : AccessibilityService() {
     private var held = false
     private val hold = Runnable {
         held = true
-        if (!Launcher.openQuickSettings(this)) open(Intent(this, AppsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        if (!Launcher.openQuickSettings(this)) open(Intent(android.provider.Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
     override fun onServiceConnected() {
@@ -190,7 +190,7 @@ class HomeService : AccessibilityService() {
     internal companion object {
         const val HOLD_MS = 600L
         var running: HomeService? = null
-        /** The viewer opened the TV's own home screen from Apps: leave it until they press Home or open another app. */
+        /** The viewer opened the TV's own home screen from the apps row: leave it until they press Home or open another app. */
         var stockAllowed = false
     }
 }

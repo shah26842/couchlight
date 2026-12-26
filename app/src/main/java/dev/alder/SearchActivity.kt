@@ -303,8 +303,7 @@ class SearchActivity : Screen() {
 
     private fun header(): View {
         menu = SideMenu(this, Profiles.active(this)?.name?.take(1)?.uppercase() ?: "A",
-            onSettings = { startActivity(Intent(this, SettingsActivity::class.java)) },
-            onApps = { startActivity(Intent(this, AppsActivity::class.java)) })
+            onSettings = { startActivity(Intent(this, SettingsActivity::class.java)) })
         menu.updateDot.visibility = if (Updates.hasUpdate(this)) View.VISIBLE else View.GONE
         menu.here = menu.item(getString(R.string.nav_search), R.drawable.ic_search).apply { setOnClickListener { input.requestFocus() } }
         updateNavTabs()
