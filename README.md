@@ -61,6 +61,9 @@ keep when Alder changes the same place. How to take over a new Alder version is 
 - **Large lists open quickly.** My Couchlight and Discover build only the rows near the remote and add more while you scroll.
   - Files: `MainActivity.kt` (`GRID_AHEAD`, `loadMoreSections`, `libraryIds`).
   - Conflict: if Alder makes these grids faster in its own way, try theirs with a library of 600 titles or more before keeping ours.
+- **The picture behind the rows is smaller, at the top right**, and melts into a dark colour of its own. Alder fills the screen, where the bigger
+  posters would hide half of it. Discover and My Couchlight still have the full picture.
+  - Files: `SceneArt.corner`, `MainActivity.kt` (`cornered`, `artLook`, `topShade`).
 
 ### Title pages
 
@@ -97,7 +100,8 @@ keep when Alder changes the same place. How to take over a new Alder version is 
 - **The title breathes while a video loads**, without buttons on top.
   - Files: `TitleCard.kt`, `PlayerActivity.showLoading`. `showControls` does nothing until the picture is there.
 - **Intros skip by themselves**, with Undo, but never in a season's first episode. Times come from the file's chapters, then IntroDB, then
-  TheIntroDB. A guess only gets a button, and anything under 10 seconds just plays. Settings › Skip intros can make it always a button, or turn it off.
+  TheIntroDB. A guess only gets a button, for 5 seconds. A known intro's button goes at the earliest end
+  that any source or chapter gives (`SkipIntro.buttonEnd`). Settings › Skip intros can make it always a button, or turn it off.
   - Files: `SkipIntro.kt`, `IntroSegment.sure` in `TimelineMarkers.kt`, `PlayerActivity.kt` (the "skip intro" part).
 - **Subtitle size and position in percent**, as in Stremio. They start at 60% and 3%, and also apply to picture subtitles.
   While the controls show, subtitles go to the top of the picture.

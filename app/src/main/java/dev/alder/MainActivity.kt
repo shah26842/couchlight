@@ -347,6 +347,11 @@ class MainActivity : Screen() {
         out.toGpu()
     }
 
+    /** Behind the rows of posters, which would hide half of a full-screen picture: the art smaller, in the top right corner. */
+    private val cornered by lazy { SceneArt.corner(artW, resources.displayMetrics.heightPixels) }
+
+    private val artLook get() = if (page.isGrid) shaded else cornered
+
     /**
      * A live channel with no art of its own: the dark base with a soft glow of its logo's colour (the logo itself sits
      * top left, where a film's title goes), shaded like any other art. A logo without colour leaves the plain base.
@@ -453,7 +458,7 @@ class MainActivity : Screen() {
         main.postDelayed({ if (!isFinishing) whatsNewOnce() }, WHATS_NEW_WAIT)
         // Last launch's first cinema title: start its art and logo now, while the library is still being read.
         getSharedPreferences("home", MODE_PRIVATE).let { prefs ->
-            Images.prefetch(prefs.getString("art:${profile.id}", null), artW, urgent = true, look = shaded)
+            Images.prefetch(prefs.getString("art:${profile.id}", null), artW, urgent = true, look = cornered)
             Images.prefetch(prefs.getString("logo:${profile.id}", null), dp(LOGO_W), urgent = true)
         }
 
@@ -679,7 +684,7 @@ class MainActivity : Screen() {
                 answers.putIfAbsent(key, kept)
                 if (i < 2) kept.flatMap { it.first }.take(FIRST).forEach { Images.prefetch(it.poster ?: it.background, (dp(CARD_W) * CARD_GROW).toInt()) }
                 // The first title's full-screen art too, so the page opens on its own picture, not the last page's.
-                if (i == 0) kept.firstOrNull()?.first?.firstOrNull()?.background?.let { Images.prefetch(it, artW, look = shaded) }
+                if (i == 0) kept.firstOrNull()?.first?.firstOrNull()?.background?.let { Images.prefetch(it, artW, look = cornered) }
             }
         }
     }) {}
@@ -1137,8 +1142,8 @@ class MainActivity : Screen() {
      * What fills the screen behind [item]: its art; once it's certain there's none, a live channel's logo as a colour
      * wash, or else the poster (a poster cropped to the screen is blurry and half a face, so only as a last resort).
      */
-    private fun backdropOf(item: Item): Pair<String, Images.Look>? = item.art?.let { it to shaded }
-        ?: item.poster?.takeIf { item.settled }?.let { it to if (item.live) washed else shaded }
+    private fun backdropOf(item: Item): Pair<String, Images.Look>? = item.art?.let { it to artLook }
+        ?: item.poster?.takeIf { item.settled }?.let { it to if (item.live) washed else artLook }
 
     /** A live channel with no pictures at all: the plain dark base, rather than the last title's art staying on. */
     private fun clearArt() {
@@ -1163,7 +1168,7 @@ class MainActivity : Screen() {
         if (item.warming) return
         item.warming = true
         item.logo?.let { Images.prefetch(it, dp(LOGO_W)) }
-        if (item.art != null) return Images.prefetch(item.art, artW, look = shaded)
+        if (item.art != null) return Images.prefetch(item.art, artW, look = artLook)
         item.onFill += { backdropOf(item)?.let { (url, look) -> Images.prefetch(url, artW, look = look) }; item.logo?.let { Images.prefetch(it, dp(LOGO_W)) } }
         fill(item)
     }
@@ -1173,7 +1178,8 @@ class MainActivity : Screen() {
         val cinemaOn = mode == Mode.CINEMA
         val headerOn = !cinemaOn || header.hasFocus()
         header.animate().alpha(if (headerOn) 1f else 0f).setDuration(ENTER_MS).start()
-        topShade.animate().alpha(if (headerOn) 1f else 0f).setDuration(ENTER_MS).start()
+        // The smaller art has its own light shade there, which leaves the picture clear.
+        topShade.animate().alpha(if (headerOn && (cinemaOn || page.isGrid)) 1f else 0f).setDuration(ENTER_MS).start()
         // Lighter in the cinema (only its few words sit low on the left), full while browsing under the cards.
         browseInfo.animate().alpha(if (cinemaOn || heroItem == null) 0f else 1f).setDuration(ENTER_MS).start()
         cardCaption.alpha = if (cinemaOn || page.isGrid) 0f else 1f

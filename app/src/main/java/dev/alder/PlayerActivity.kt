@@ -763,7 +763,7 @@ class PlayerActivity : Screen() {
                     seekedAt = System.currentTimeMillis()
                     lastPosition = new.positionMs // a jump is not watched time
                     skipped.clear() // back into an intro: offer it again
-                    skip.tag = null // with a new 10 s window, not the old one
+                    skip.tag = null // with a new 5 s window, not the old one
                     // Someone went to a moment inside it, so they want to see it. The first start of a video isn't that.
                     if (started && touched) segments.filterTo(leftAlone) { new.positionMs > it.startMs + 1_000 && new.positionMs < it.endMs - 1_000 }
                 }
@@ -1999,13 +1999,14 @@ class PlayerActivity : Screen() {
     // IntroDB (api.introdb.app, community timings by IMDb id, season and episode; no key, nothing personal sent) says where
     // an episode's intro, recap and credits are. TheIntroDB is asked when it has no intro, and the
     // file's own chapters come first ([SkipIntro]). Settings › Skip intros: a known intro or recap goes by itself (never in
-    // a season's first episode), or gets a "Skip intro" pill for as long as it lasts; a guess only ever gets the pill, for
-    // 10 s. The credits start, when known, is when Up next appears, rather than the last 4% guess.
+    // a season's first episode), or gets a "Skip intro" pill until the first source says it's over ([SkipIntro.buttonEnd]); a guess only
+    // ever gets the pill, for 5 s. The credits start, when known, is when Up next appears, rather than the last 4% guess.
     // ponytail: shows with IMDb ids only (anime episode ids under an IMDb show count); anime with no IMDb id
     // (AniSkip by MAL id) and films' credits aren't asked for.
     private lateinit var skip: TextView
     private var segments = emptyList<IntroSegment>()
     private var introDbSegments = emptyList<IntroSegment>()
+    private var timings = emptyList<IntroSegment>() // what both databases say, for when the button goes
     private var outroAt = 0L
     private var introDbOutroAt = 0L
     private var skipShownAt = 0L
@@ -2020,6 +2021,7 @@ class PlayerActivity : Screen() {
     private val noteTask = Runnable { skipNote.visibility = View.GONE }
 
     private var introDbAsked = false
+    private var introDbKnows = false
     private var secondAsk: Triple<String, Int, Int>? = null // for TheIntroDB, once the length is known
 
     private fun fetchSegments() {
@@ -2045,12 +2047,15 @@ class PlayerActivity : Screen() {
                 intro?.let { IntroSegment("Skip intro", it.first, it.second) }
             )
             introDbOutroAt = outro?.first ?: 0L
+            timings = introDbSegments
             reconcileSegments()
-            if (intro == null) secondAsk = Triple(imdbId, season, episode)
+            introDbKnows = intro != null
+            secondAsk = Triple(imdbId, season, episode)
         }
     }
 
-    /** TheIntroDB (api.theintrodb.org, no key, nothing personal sent), for what IntroDB doesn't have. It wants the file's length. */
+    /** TheIntroDB (api.theintrodb.org, no key, nothing personal sent), for what IntroDB doesn't have, or else only for when
+     *  the button goes. It wants the file's length. */
     private fun fetchSecond(durationMs: Long) {
         val (imdbId, season, episode) = secondAsk ?: return
         secondAsk = null
@@ -2059,6 +2064,8 @@ class PlayerActivity : Screen() {
                 "https://api.theintrodb.org/v4/media?imdb_id=$imdbId&season=$season&episode=$episode&duration_ms=$durationMs")))
         }) { r ->
             val (parts, credits) = r.getOrNull() ?: return@background
+            timings = timings + parts
+            if (introDbKnows) return@background
             introDbSegments = introDbSegments + parts.filter { p -> introDbSegments.none { it.label == p.label } }
             if (introDbOutroAt == 0L) introDbOutroAt = credits
             reconcileSegments()
@@ -2087,7 +2094,7 @@ class PlayerActivity : Screen() {
         val now = segments.firstOrNull { skipMode != SkipMode.OFF && position >= it.startMs && position < it.endMs - 1_000 && it !in skipped }
         if (now != null && skipMode == SkipMode.AUTO && now.sure && !seasonStart() && now !in leftAlone && idleControls() && player.isCurrentMediaItemSeekable) {
             skipByItself(now, position)
-        } else if (now == null || shown) skip.visibility = View.GONE
+        } else if (now == null || shown || position >= SkipIntro.buttonEnd(now, mkvChapters, timings) - 500) skip.visibility = View.GONE
         else if (skip.tag !== now || skip.visibility != View.VISIBLE) {
             if (skip.tag !== now) skipShownAt = System.currentTimeMillis()
             skip.tag = now
@@ -2095,7 +2102,7 @@ class PlayerActivity : Screen() {
             skip.text = getString(if (now.isRecap) R.string.skip_recap else R.string.skip_intro) + "   OK"
             skip.visibility = View.VISIBLE
         }
-        // A guess may be wrong, so it goes away by itself; a known intro keeps its button for as long as it lasts.
+        // A guess may be wrong, so it goes away by itself; a known intro keeps its button until it ends.
         if (now != null && !now.sure && skip.tag === now && System.currentTimeMillis() - skipShownAt > SKIP_SHOWN) { skipped += now; skip.visibility = View.GONE }
         if (outroAt > 0 && position >= outroAt && player.duration - position < 60_000 &&
             !upNextDismissed && upNextPanel.visibility != View.VISIBLE && player.duration > 0) showUpNext()
@@ -3760,7 +3767,7 @@ class PlayerActivity : Screen() {
         const val RESUME_SLACK = 10_000L // how far apart the saved and fresh resume points may be before it jumps
         const val SKIP = 10_000L // ms a Left/Right press on the bar moves
         const val SEEK_SETTLE = 600L // ms after the last skip before seeking
-        const val SKIP_SHOWN = 10_000L // ms the Skip intro pill stays for a guessed intro
+        const val SKIP_SHOWN = 5_000L // ms the Skip intro pill stays for a guessed intro, whose end isn't known
         const val SUBTITLES_TOP = 84 // dp, just under the logo and the clock
         const val NOTE_SHOWN = 7_000L // ms the "Intro skipped" note stays
         const val HIDE = 5_000L // ms the controls stay up while playing

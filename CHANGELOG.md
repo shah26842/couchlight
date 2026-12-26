@@ -24,7 +24,8 @@ each entry that does not follow these rules. Then rename that heading to the ver
 
 ### Easier to use
 
-- **Short intros just play.** An intro or recap under 10 seconds no longer gets a **Skip intro** button, and isn't skipped by itself.
+- **See the picture above the posters.** On **Home**, **Shows** and **Movies**, the picture behind the rows is now smaller, at the top right, and fades into a colour of its own.
+- **Skip intro goes away in time.** The button hides at the earliest end that's known, or after 5 seconds when Couchlight is only guessing.
 
 ## 2.11
 

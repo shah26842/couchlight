@@ -49,14 +49,64 @@ internal object SceneArt {
         paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
         val fades = listOf(
             LinearGradient(0f, all.bottom, 0f, h * (1 - BOTTOM_FADE), EASED, STOPS, Shader.TileMode.CLAMP),
-            RadialGradient(0f, 0f, 1f, EASED, FloatArray(STEPS + 1) { WORDS_CLEAR + (1 - WORDS_CLEAR) * STOPS[it] }, Shader.TileMode.CLAMP)
-                .apply { setLocalMatrix(Matrix().apply { setScale(w * WORDS_W, h * WORDS_H); postTranslate(0f, h * WORDS_Y) }) },
+            oval(w, h, WORDS_Y, WORDS_W, WORDS_H, WORDS_CLEAR),
         )
         for (fade in fades) {
             paint.shader = fade
             canvas.drawRect(all, paint)
         }
         canvas.restoreToCount(layer)
+        src.recycle()
+        out.toGpu()
+    }
+
+    // Behind the rows of Home, Shows and Movies. The left edge fades over shares of the picture's own width, the bottom of
+    // its height. The words are in an oval, in shares of the screen, that also covers them over the lower Continue Watching.
+    private const val CORNER_W = 0.72f // of the screen
+    private const val CORNER_LEFT_FROM = -0.05f
+    private const val CORNER_LEFT_TO = 0.28f
+    private const val CORNER_BOTTOM_FADE = 0.42f
+    private const val CORNER_WORDS_Y = 0.39f
+    private const val CORNER_WORDS_W = 0.77f
+    private const val CORNER_WORDS_H = 0.28f
+    private const val CORNER_WORDS_CLEAR = 0.45f
+    private const val BAR_SHADE = 0xAA000000.toInt()
+    private const val BAR_SHADE_H = 0.155f
+
+    /** Clears the art around the words: an oval from the left edge, empty inside [clear] of it. */
+    private fun oval(w: Int, h: Int, y: Float, width: Float, height: Float, clear: Float) =
+        RadialGradient(0f, 0f, 1f, EASED, FloatArray(STEPS + 1) { clear + (1 - clear) * STOPS[it] }, Shader.TileMode.CLAMP)
+            .apply { setLocalMatrix(Matrix().apply { setScale(w * width, h * height); postTranslate(0f, h * y) }) }
+
+    /** The art in the top right corner, in its own shape, above the posters; the words and the cards sit on its dark colour. */
+    fun corner(w: Int, h: Int) = Images.Look("corner") { src ->
+        val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(out)
+        canvas.drawColor(samplePixels(src, 32, 18)?.let(::sceneColor) ?: Screen.BASE)
+
+        val box = RectF(w * (1 - CORNER_W), 0f, w.toFloat(), w * CORNER_W * 9 / 16)
+        val layer = canvas.saveLayer(box, null)
+        canvas.clipRect(box) // a poster standing in for missing art is cut to the same shape
+        val scale = maxOf(box.width() / src.width, box.height() / src.height)
+        val dw = src.width * scale / 2
+        val dh = src.height * scale / 2
+        canvas.drawBitmap(src, null, RectF(box.centerX() - dw, box.centerY() - dh, box.centerX() + dw, box.centerY() + dh), Paint(Paint.FILTER_BITMAP_FLAG))
+        val paint = Paint(Paint.DITHER_FLAG)
+        paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
+        val fades = listOf(
+            LinearGradient(box.left + box.width() * CORNER_LEFT_FROM, 0f, box.left + box.width() * CORNER_LEFT_TO, 0f, EASED, STOPS, Shader.TileMode.CLAMP),
+            LinearGradient(0f, box.bottom, 0f, box.bottom - box.height() * CORNER_BOTTOM_FADE, EASED, STOPS, Shader.TileMode.CLAMP),
+            oval(w, h, CORNER_WORDS_Y, CORNER_WORDS_W, CORNER_WORDS_H, CORNER_WORDS_CLEAR),
+        )
+        for (fade in fades) {
+            paint.shader = fade
+            canvas.drawRect(box, paint)
+        }
+        canvas.restoreToCount(layer)
+
+        paint.xfermode = null
+        paint.shader = LinearGradient(0f, 0f, 0f, h * BAR_SHADE_H, BAR_SHADE, 0, Shader.TileMode.CLAMP)
+        canvas.drawRect(0f, 0f, w.toFloat(), h * BAR_SHADE_H, paint)
         src.recycle()
         out.toGpu()
     }

@@ -56,10 +56,14 @@ class SkipIntroTest {
         assertFalse(find(emptyList(), listOf(IntroSegment("Skip intro", 60_000L, 400_000L))).single().sure)
     }
 
-    @Test fun anIntroUnderTenSecondsIsLeftAlone() {
-        assertTrue(find(emptyList(), listOf(IntroSegment("Skip intro", 60_000L, 69_000L))).isEmpty())
-        assertEquals(1, find(emptyList(), listOf(IntroSegment("Skip intro", 60_000L, 70_000L))).size)
-        assertTrue("the file's word counts", find(chapters(0 to "Cold open", 130 to "Intro", 136 to "Part 1"), listOf(database)).isEmpty())
+    @Test fun theButtonGoesAtTheEarliestEnd() {
+        fun intro(from: Long, to: Long) = IntroSegment("Skip intro", from, to)
+        val s = intro(0L, 31_000L)
+        assertEquals(31_000L, SkipIntro.buttonEnd(s, emptyList(), listOf(s)))
+        assertEquals(15_583L, SkipIntro.buttonEnd(s, emptyList(), listOf(s, intro(0L, 15_583L))))
+        assertEquals("another kind, another moment", 31_000L,
+            SkipIntro.buttonEnd(s, emptyList(), listOf(IntroSegment("Skip recap", 0L, 9_000L), intro(40_000L, 50_000L))))
+        assertEquals("a new chapter", 8_000L, SkipIntro.buttonEnd(s, chapters(0 to "1", 2 to "2", 8 to "3", 60 to "4"), listOf(s)))
     }
 
     @Test fun readsTheIntroDb() {
