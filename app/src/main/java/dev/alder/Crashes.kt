@@ -9,6 +9,7 @@ class App : android.app.Application() {
         super.onCreate()
         ProgressSaves.init(this)
         OwnDatabase.init(this)
+        Gemini.init(this)
         Crashes.install(this)
     }
 }

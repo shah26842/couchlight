@@ -450,8 +450,18 @@ abstract class Screen : Activity() {
         layoutParams = LinearLayout.LayoutParams(dp(ICON_BUTTON_H), dp(ICON_BUTTON_H))
     }
 
-    protected fun toast(words: Int) =
+    protected fun toast(words: Int) = toast(getString(words))
+
+    protected fun toast(words: String) =
         android.widget.Toast.makeText(this, words, android.widget.Toast.LENGTH_LONG).show()
+
+    /** Why Gemini gave nothing, in words. */
+    protected fun geminiFailure(error: Throwable): String = when (val reason = (error as? Gemini.Refused)?.reason) {
+        null -> getString(R.string.gemini_unreachable)
+        "API_KEY_INVALID" -> getString(R.string.gemini_wrong)
+        "RESOURCE_EXHAUSTED", "RATE_LIMIT_EXCEEDED" -> getString(R.string.gemini_limit)
+        else -> getString(R.string.gemini_refused, reason)
+    }
 
     /** Marks a title "Not for me" in the account, or takes the mark away, and says so on screen. */
     internal fun saveNotForMe(profile: Profile, type: String, id: String, name: String, poster: String?, on: Boolean, done: () -> Unit) {

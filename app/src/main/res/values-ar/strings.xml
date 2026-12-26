@@ -649,4 +649,15 @@
     <string name="own_database_wrong">البريد الإلكتروني أو كلمة المرور غير صحيحة.</string>
     <string name="own_database_refused">رفض Firebase: %1$s</string>
     <string name="own_database_not_allowed">سجّلت الدخول، لكن قواعد قاعدة البيانات لا تسمح لهذا المستخدم. معرّف المستخدم: %1$s</string>
+    <string name="gemini">Gemini في البحث</string>
+    <string name="gemini_hint">قل وصفًا أو اكتبه، وسيجد Gemini العناوين. يستخدم مفتاحك الخاص من Google AI Studio.</string>
+    <string name="gemini_found">عثر عليه Gemini</string>
+    <string name="gemini_looking">يبحث Gemini…</string>
+    <string name="gemini_key">ينتهي مفتاحك بـ %1$s. يبقى على هذا التلفزيون فقط. تتلقى Google ما تبحث عنه، لا ما تشاهده.</string>
+    <string name="gemini_change">تغيير المفتاح</string>
+    <string name="gemini_remove">إزالة المفتاح</string>
+    <string name="gemini_wrong">لا تقبل Google هذا المفتاح.</string>
+    <string name="gemini_limit">بلغت حد Gemini. حاول مرة أخرى لاحقًا.</string>
+    <string name="gemini_refused">رفض Gemini: %1$s</string>
+    <string name="gemini_unreachable">لم يستجب Gemini. تحقّق من الاتصال وحاول مرة أخرى.</string>
 </resources>

@@ -205,6 +205,11 @@ class PlaybackAudioTest {
         assertFalse(userPaused.resumeOnReturn)
         assertFalse(userPaused.consumeResumeOnReturn(finishing = false, destroyed = false, prepared = true))
 
+        val tvWentOff = PlaybackCheckpoint()
+        tvWentOff.captureResumeOnPause(playWhenReady = true, finishing = false)
+        tvWentOff.stayPaused()
+        assertFalse(tvWentOff.consumeResumeOnReturn(finishing = false, destroyed = false, prepared = true))
+
         val handedOff = PlaybackCheckpoint()
         handedOff.onHandOffStarted()
         handedOff.captureResumeOnPause(playWhenReady = true, finishing = false)

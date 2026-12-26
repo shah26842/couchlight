@@ -633,4 +633,15 @@
     <string name="own_database_wrong">ईमेल या पासवर्ड गलत है।</string>
     <string name="own_database_refused">Firebase ने मना किया: %1$s</string>
     <string name="own_database_not_allowed">आप साइन इन हैं, लेकिन डेटाबेस के नियम इस यूज़र को अनुमति नहीं देते। यूज़र आईडी: %1$s</string>
+    <string name="gemini">खोज में Gemini</string>
+    <string name="gemini_hint">विवरण बोलें या लिखें, और Gemini टाइटल ढूँढेगा। आपकी अपनी Google AI Studio कुंजी का इस्तेमाल होता है।</string>
+    <string name="gemini_found">Gemini ने ढूँढा</string>
+    <string name="gemini_looking">Gemini ढूँढ रहा है…</string>
+    <string name="gemini_key">आपकी कुंजी %1$s पर खत्म होती है। यह सिर्फ़ इस टीवी पर रहती है। Google को आपकी खोज मिलती है, आप क्या देखते हैं वह नहीं।</string>
+    <string name="gemini_change">कुंजी बदलें</string>
+    <string name="gemini_remove">कुंजी हटाएँ</string>
+    <string name="gemini_wrong">Google यह कुंजी स्वीकार नहीं करता।</string>
+    <string name="gemini_limit">Gemini की सीमा पूरी हो गई। बाद में फिर कोशिश करें।</string>
+    <string name="gemini_refused">Gemini ने मना किया: %1$s</string>
+    <string name="gemini_unreachable">Gemini ने जवाब नहीं दिया। कनेक्शन जाँचें और फिर से कोशिश करें।</string>
 </resources>

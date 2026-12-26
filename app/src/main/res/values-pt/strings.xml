@@ -637,4 +637,15 @@
     <string name="own_database_wrong">E-mail ou senha incorretos.</string>
     <string name="own_database_refused">O Firebase recusou: %1$s</string>
     <string name="own_database_not_allowed">Você entrou, mas as regras do banco de dados não permitem este usuário. ID do usuário: %1$s</string>
+    <string name="gemini">Gemini na busca</string>
+    <string name="gemini_hint">Fale ou digite uma descrição, e o Gemini encontra os títulos. Usa a sua própria chave do Google AI Studio.</string>
+    <string name="gemini_found">Encontrado pelo Gemini</string>
+    <string name="gemini_looking">O Gemini está procurando…</string>
+    <string name="gemini_key">Sua chave termina em %1$s. Ela fica só nesta TV. O Google recebe o que você busca, não o que você assiste.</string>
+    <string name="gemini_change">Mudar chave</string>
+    <string name="gemini_remove">Remover chave</string>
+    <string name="gemini_wrong">O Google não aceita esta chave.</string>
+    <string name="gemini_limit">Você atingiu o limite do Gemini. Tente mais tarde.</string>
+    <string name="gemini_refused">O Gemini recusou: %1$s</string>
+    <string name="gemini_unreachable">O Gemini não respondeu. Verifique a conexão e tente de novo.</string>
 </resources>

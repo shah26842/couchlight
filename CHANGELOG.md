@@ -18,9 +18,14 @@ each entry that does not follow these rules. Then rename that heading to the ver
 
 ## 2.8
 
+### New
+
+- **Describe it, and Gemini finds it.** Say "that film where a man relives the same day" in **Search** to get titles you can play. It needs your own free Google AI Studio key. **Settings › Add-ons › Gemini in Search**
+
 ### Easier to use
 
 - **Search listens right away.** Open **Search** and say what you want to watch. Press Back to type instead.
+- **Turn the TV off, and it pauses.** When the TV is back on, playback waits where you left it until you press Play.
 
 ## 2.7
 

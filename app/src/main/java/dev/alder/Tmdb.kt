@@ -172,6 +172,28 @@ object Tmdb {
         return Page(titles, answer.optInt("total_results"), page >= answer.optInt("total_pages"))
     }
 
+    /** The titles behind Gemini's [suggestions], in the same order; one that TMDB doesn't know is left out. */
+    internal fun find(suggestions: List<Gemini.Suggestion>): List<Meta> {
+        val names = suggestions.map { it.movie }.distinct().associateWith { movie ->
+            runCatching { genres(if (movie) "movie" else "tv").toMap() }.getOrDefault(emptyMap())
+        }
+        val asked = pool.invokeAll(suggestions.map { wanted ->
+            java.util.concurrent.Callable {
+                val media = if (wanted.movie) "movie" else "tv"
+                val words = java.net.URLEncoder.encode(wanted.title, "UTF-8")
+                val results = JSONObject(Http.get("$BASE/search/$media?api_key=$KEY&language=$language&query=$words", keep = true))
+                    .optJSONArray("results").objects()
+                matchSuggestion(results, wanted)?.let { t ->
+                    JSONObject(Http.get("$BASE/$media/${t.optInt("id")}/external_ids?api_key=$KEY", keep = true)).text("imdb_id")
+                        ?.takeIf { it.startsWith("tt") }?.let { discoverMeta(t, it, wanted.movie, names[wanted.movie].orEmpty()) }
+                }
+            }
+        }).map { done -> runCatching { done.get() } }
+        // Every lookup failing is a lost connection, not a description that fits nothing.
+        if (asked.isNotEmpty() && asked.all { it.isFailure }) throw java.io.IOException("TMDB didn't answer", asked.first().exceptionOrNull())
+        return asked.mapNotNull { it.getOrNull() }.distinctBy { it.type to it.id }
+    }
+
     private const val SERVICES = 14
 
     /**

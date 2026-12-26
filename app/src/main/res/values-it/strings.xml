@@ -637,4 +637,15 @@
     <string name="own_database_wrong">Email o password errata.</string>
     <string name="own_database_refused">Firebase ha rifiutato: %1$s</string>
     <string name="own_database_not_allowed">Hai effettuato l\'accesso, ma le regole del database non ammettono questo utente. ID utente: %1$s</string>
+    <string name="gemini">Gemini nella ricerca</string>
+    <string name="gemini_hint">Di\' o scrivi una descrizione e Gemini trova i titoli. Usa la tua chiave di Google AI Studio.</string>
+    <string name="gemini_found">Trovati da Gemini</string>
+    <string name="gemini_looking">Gemini sta cercando…</string>
+    <string name="gemini_key">La tua chiave finisce con %1$s. Resta solo su questa TV. Google riceve ciò che cerchi, non ciò che guardi.</string>
+    <string name="gemini_change">Cambia chiave</string>
+    <string name="gemini_remove">Rimuovi chiave</string>
+    <string name="gemini_wrong">Google non accetta questa chiave.</string>
+    <string name="gemini_limit">Hai raggiunto il limite di Gemini. Riprova più tardi.</string>
+    <string name="gemini_refused">Gemini ha rifiutato: %1$s</string>
+    <string name="gemini_unreachable">Gemini non ha risposto. Controlla la connessione e riprova.</string>
 </resources>

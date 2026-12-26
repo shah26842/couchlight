@@ -604,6 +604,7 @@ class SettingsActivity : Screen() {
                         addonValue?.text = installed(result.getOrNull(), R.string.reload_failed)
                     }
                 }
+                geminiRow()
                 val key = authKey
                 if (key != null) background({ Stremio.addons(key).size }) { result ->
                     addonValue?.text = installed(result.getOrNull(), R.string.addons_unavailable)
@@ -794,6 +795,28 @@ class SettingsActivity : Screen() {
                     }
                     2 -> { OwnDatabase.forget(key); show() }
                 }
+            }
+        }
+        show()
+    }
+
+    /** Gemini in Search, with the viewer's own key: enter it by phone, see which one is in use, change it, remove it. */
+    private fun geminiRow() {
+        lateinit var value: TextView
+        fun show() { value.text = getString(if (Gemini.isOn) R.string.state_on else R.string.state_off) + "  ›" }
+        fun enter() = askOnPhone(R.string.gemini) { typed ->
+            if (typed.isBlank()) return@askOnPhone
+            value.text = getString(R.string.updates_checking)
+            background({ Gemini.signIn(typed.trim()) }) { result ->
+                show()
+                result.exceptionOrNull()?.let { choose(getString(R.string.gemini), listOf(getString(R.string.action_ok)), geminiFailure(it)) {} }
+            }
+        }
+        value = actionRow(getString(R.string.gemini), "", getString(R.string.gemini_hint)) {
+            val key = Gemini.key ?: return@actionRow enter()
+            choose(getString(R.string.gemini), listOf(getString(R.string.gemini_change), getString(R.string.gemini_remove)),
+                getString(R.string.gemini_key, key.takeLast(4))) { i ->
+                if (i == 0) enter() else { Gemini.forget(); show() }
             }
         }
         show()

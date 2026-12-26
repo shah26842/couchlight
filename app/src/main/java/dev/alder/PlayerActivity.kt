@@ -275,6 +275,11 @@ internal class PlaybackCheckpoint {
         resumeOnReturn = playWhenReady && !finishing && !handedOff
     }
 
+    /** The TV went off: when it's back, the viewer starts playback again, not the player. */
+    fun stayPaused() {
+        resumeOnReturn = false
+    }
+
     fun consumeResumeOnReturn(finishing: Boolean, destroyed: Boolean, prepared: Boolean): Boolean {
         val shouldResume = resumeOnReturn && !finishing && !destroyed && !handedOff && prepared
         resumeOnReturn = false
@@ -398,6 +403,8 @@ class PlayerActivity : Screen() {
     private var startMessage: String? = null
     private var watched = false // any source showed a picture this time: only then is progress saved
     private val checkpoint = PlaybackCheckpoint()
+    private val tvOff by lazy { TvOff(this, main, ::tvWentOff) }
+    private var wentOff = false // the TV went off since it last played
     private val handedOff get() = checkpoint.handedOff // this source went to another video app (Settings › Video player)
     private var externalUnavailable = false
     private var startAt = 0L
@@ -728,6 +735,7 @@ class PlayerActivity : Screen() {
                 playPause.foreground = centred(if (playWhenReady) R.drawable.ic_pause else R.drawable.ic_play, 25, BASE)
                 buttonLabels[playPause]?.text = getString(if (playWhenReady) R.string.player_pause else R.string.action_play)
                 pausedShade.visibility = if (playWhenReady) View.GONE else View.VISIBLE
+                if (playWhenReady && wentOff) { wentOff = false; view.keepScreenOn = true }
                 if (playWhenReady) { if (shown) showControls(null) }
                 else if (options.visibility != View.VISIBLE && upNextPanel.visibility != View.VISIBLE &&
                     stallPanel.visibility != View.VISIBLE && stillPanel.visibility != View.VISIBLE) showControls(playPause)
@@ -1533,6 +1541,17 @@ class PlayerActivity : Screen() {
     override fun onStart() {
         super.onStart()
         stopped = false
+        tvOff.start()
+    }
+
+    private fun tvWentOff(agoMs: Long) {
+        wentOff = true
+        checkpoint.stayPaused()
+        if (!::status.isInitialized || handedOff || !player.playWhenReady) return
+        player.pause()
+        view.keepScreenOn = false // so a box whose TV is off can go to sleep
+        if (agoMs > 0 && prepared && player.isCurrentMediaItemSeekable && !player.isCurrentMediaItemLive)
+            player.seekTo((player.currentPosition - agoMs).coerceAtLeast(0))
     }
 
     override fun onResume() {
@@ -1549,6 +1568,8 @@ class PlayerActivity : Screen() {
         }
         if (prepared) {
             lastPosition = position()
+            // A long sleep can end the connection; Play then needs a prepared player.
+            if (wentOff && !shouldResume && player.playbackState == Player.STATE_IDLE) player.prepare()
             if (shouldResume) {
                 if (player.playbackState == Player.STATE_IDLE) player.prepare()
                 player.play()
@@ -3697,7 +3718,8 @@ class PlayerActivity : Screen() {
             main.removeCallbacks(loadingTask)
             main.removeCallbacks(startTimeout)
             main.removeCallbacks(seekTask)
-            checkpoint.captureResumeOnPause(player.playWhenReady, isFinishing)
+            if (tvOff.asleep) wentOff = true
+            checkpoint.captureResumeOnPause(player.playWhenReady && !tvOff.asleep, isFinishing)
             player.pause()
             val durationMs = player.duration.takeIf { it > 0 } ?: item?.optJSONObject("state")?.optLong("duration") ?: 0L
             val canCommit = !isTrailer && watched && !player.isCurrentMediaItemLive && !isLiveType(type) &&
@@ -3712,6 +3734,8 @@ class PlayerActivity : Screen() {
     override fun onStop() {
         super.onStop()
         stopped = true
+        if (tvOff.asleep) { wentOff = true; checkpoint.stayPaused() }
+        tvOff.stop()
         if (!::status.isInitialized) return
         main.removeCallbacks(tickTask)
         main.removeCallbacks(progressTask)

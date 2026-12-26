@@ -27,16 +27,23 @@ import java.util.Locale
 import java.text.Normalizer
 import java.util.concurrent.Future
 
+private fun searchWords(s: String) = Normalizer.normalize(s.lowercase(Locale.ROOT), Normalizer.Form.NFD)
+    .replace(Regex("\\p{M}+"), "").split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }
+
+/** Whether [query] is (part of) this [title]: every word of it is in there. In other scripts, the text itself. */
+internal fun namesTitle(query: String, title: String): Boolean {
+    val wanted = searchWords(query)
+    return if (wanted.isEmpty()) title.contains(query.trim(), ignoreCase = true) else searchWords(title).containsAll(wanted)
+}
+
 /** More complete title matches lead; ties retain the installed add-ons' order. */
 internal fun <T> rankSearchTitles(items: List<T>, query: String, rating: (T) -> Double? = { null }, title: (T) -> String): List<T> {
-    fun words(s: String) = Normalizer.normalize(s.lowercase(Locale.ROOT), Normalizer.Form.NFD)
-        .replace(Regex("\\p{M}+"), "").split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }
-    val wanted = words(query)
+    val wanted = searchWords(query)
     if (wanted.isEmpty()) return items
     val articles = setOf("the", "a", "an")
     // "matrix" finds "The Matrix" as fully as the short film "Matrix"; then the better-rated title goes first.
     return items.sortedWith(compareBy<T> { item ->
-        val actual = words(title(item)).let { if (wanted.first() !in articles && it.firstOrNull() in articles) it.drop(1) else it }
+        val actual = searchWords(title(item)).let { if (wanted.first() !in articles && it.firstOrNull() in articles) it.drop(1) else it }
         when {
             actual == wanted -> 0
             actual.take(wanted.size) == wanted -> 1
@@ -761,35 +768,72 @@ class SearchActivity : Screen() {
             var completed = 0
             val failures = arrayOfNulls<Failure>(addons.size)
             var finished = false
+            var failureCard: View? = null
+            var fromGemini = emptyList<Meta>()
+            var askedGemini = false
+            var waitingForGemini = false
+            lateinit var askGemini: (List<String>, Boolean) -> Unit
             fun update(final: Boolean = false) {
-                if (token != request || finished) return
+                if (token != request) return
                 val found = searchAnswersInAddonOrder(answers)
                     .filter { it.type == "movie" || it.type == "series" }
                     .filterNot { isAddonMessage(it.name) }
                     .distinctBy { it.type to it.id }
                 val ranked = rankSearchTitles(found, query, rating = { it.rating?.toDoubleOrNull() }) { it.name }
-                val sections = linkedMapOf(getString(R.string.tab_movies) to ranked.filter { it.type == "movie" }.take(PER_TYPE),
-                    getString(R.string.tab_shows) to ranked.filter { it.type == "series" }.take(PER_TYPE)).filterValues { it.isNotEmpty() }
+                    .filterNot { title -> fromGemini.any { it.type == title.type && it.id == title.id } }
+                val byName = listOf(getString(R.string.tab_movies) to ranked.filter { it.type == "movie" }.take(PER_TYPE),
+                    getString(R.string.tab_shows) to ranked.filter { it.type == "series" }.take(PER_TYPE))
+                val described = listOf(getString(R.string.gemini_found) to fromGemini)
+                // Add-ons only match words, so for a description theirs go below, unless one turned out to carry the name.
+                val sections = (if (found.any { namesTitle(query, it.name) }) byName + described else described + byName)
+                    .filter { it.second.isNotEmpty() }.toMap()
                 val settled = final || completed == addons.size
-                if (sections.isNotEmpty()) render(sections, query, moveFocus && settled && !userMovedFocus)
-                if (!settled) return
+                if (settled && moveFocus) askGemini(found.map { it.name }, true)
+                if (sections.isNotEmpty()) render(sections, query, moveFocus && settled && !waitingForGemini && !userMovedFocus)
+                else if (waitingForGemini) showLoading()
+                resultCount.text = when {
+                    waitingForGemini -> getString(R.string.gemini_looking)
+                    sections.isEmpty() -> ""
+                    else -> sections.values.sumOf { it.size }.let { plural(R.plurals.search_titles, it) }
+                }
+                if (!settled || waitingForGemini) return
                 val failure = searchFailure(failures.filterNotNull(), completed, addons.size)
                 if (sections.isEmpty()) {
                     results.removeAllViews()
                     resultCount.text = ""
                 }
                 if (failure != null) {
+                    if (failureCard?.parent != null) return // Gemini's answer changed nothing on screen
                     FailureLog.record(FailureLog.Operation.SEARCH, failure)
                     val message = if (sections.isEmpty() && answers.all { it == null }) R.string.search_unavailable else R.string.search_incomplete
-                    showFailed(failureMessage(message, failure)) { search(true, failure) }
+                    failureCard = showFailed(failureMessage(message, failure)) { search(true, failure) }
                     if (moveFocus && !userMovedFocus && sections.isEmpty()) resultsAction?.requestFocus()
                 } else {
                     previous?.let { FailureLog.record(FailureLog.Operation.SEARCH, it, recovered = true) }
                     if (sections.isEmpty()) showEmpty()
                 }
             }
+            askGemini = ask@{ names, settled ->
+                if (askedGemini || !Gemini.isOn || !describesTitles(query, names, moveFocus, settled)) return@ask
+                askedGemini = true
+                waitingForGemini = true
+                background({ Gemini.find(query) }) { answer ->
+                    if (token != request) return@background
+                    waitingForGemini = false
+                    fromGemini = answer.getOrDefault(emptyList())
+                    answer.exceptionOrNull()?.let { toast(geminiFailure(it)) }
+                    update(finished || completed == addons.size)
+                }
+            }
             if (addons.isEmpty()) { update(true); return@background }
-            main.postDelayed({ if (!isDestroyed && token == request) { update(true); finished = true } }, SEARCH_WAIT)
+            main.postDelayed({ if (!isDestroyed && token == request && !finished) { finished = true; update(true) } }, SEARCH_WAIT)
+            // A slow add-on shouldn't hold Gemini up; while someone types, it waits until they've stopped for a while.
+            main.postDelayed({
+                if (!isDestroyed && token == request && !askedGemini) {
+                    askGemini(searchAnswersInAddonOrder(answers).map { it.name }, false)
+                    if (askedGemini) update(finished || completed == addons.size)
+                }
+            }, if (moveFocus) GEMINI_AFTER_SEARCH else GEMINI_AFTER_TYPING)
             addons.forEachIndexed { index, addon ->
                 searchTasks += searchPool.submit {
                     val answer = runCatching { addon.searchCatalogs(query) }
@@ -978,6 +1022,8 @@ class SearchActivity : Screen() {
         const val PER_TYPE = 12
         const val TYPING_PAUSE = 500L
         const val VOICE_REQUEST = 101
+        const val GEMINI_AFTER_SEARCH = 1_500L
+        const val GEMINI_AFTER_TYPING = 2_500L
         val searchPool = Images.newestFirst(8)
     }
 }
