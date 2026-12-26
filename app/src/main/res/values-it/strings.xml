@@ -624,6 +624,8 @@
     <string name="own_database_account">%1$s\nID utente: %2$s</string>
     <string name="own_database_sync">Sincronizza ora</string>
     <string name="own_database_syncing">Sincronizzazione…</string>
+    <string name="own_database_likes_missing">Mi piace non ancora copiati</string>
+    <string name="own_database_no_likes">La cronologia è salvata, ma il server dei Mi piace di Stremio non ha risposto. Couchlight riproverà tra circa un\'ora.</string>
     <string name="own_database_change">Cambia password</string>
     <string name="own_database_changed">Password cambiata.</string>
     <string name="own_database_sign_out">Esci</string>

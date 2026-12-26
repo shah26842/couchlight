@@ -743,6 +743,7 @@ class SettingsActivity : Screen() {
                 !OwnDatabase.isOn(key) -> getString(R.string.state_off)
                 OwnDatabase.needsSignIn(key) -> getString(R.string.own_database_sign_in_again)
                 waiting > 0 -> getString(R.string.own_database_waiting, waiting)
+                !OwnDatabase.hasLikes(key) -> getString(R.string.own_database_likes_missing)
                 else -> getString(R.string.updates_up_to_date)
             } + "  ›"
         }
@@ -750,7 +751,7 @@ class SettingsActivity : Screen() {
             show()
             if (isFinishing) return
             val refused = (error as? OwnDatabase.Refused)?.reason
-            choose(getString(R.string.own_database), listOf(getString(R.string.action_ok)), when (refused) {
+            choose(getString(R.string.own_database), listOf(getString(R.string.action_ok)), if (error is OwnDatabase.NoLikes) getString(R.string.own_database_no_likes) else when (refused) {
                 null -> getString(R.string.check_connection)
                 "PERMISSION_DENIED" -> getString(R.string.own_database_not_allowed, OwnDatabase.userId(key))
                 "INVALID_LOGIN_CREDENTIALS", "INVALID_PASSWORD", "EMAIL_NOT_FOUND", "INVALID_EMAIL" -> getString(R.string.own_database_wrong)
@@ -759,7 +760,7 @@ class SettingsActivity : Screen() {
         }
         fun sync() {
             value.text = getString(R.string.own_database_syncing)
-            background({ OwnDatabase.sync(key, Stremio.library(key)) }, OwnDatabase.sender) { r -> r.fold({ show() }, ::failed) }
+            background({ OwnDatabase.sync(key, Stremio.library(key), asked = true) }, OwnDatabase.sender) { r -> r.fold({ show() }, ::failed) }
         }
         fun signIn() = askTwoOnPhone(R.string.own_database, R.string.own_database_email, R.string.own_database_password) { email, password ->
             background({ OwnDatabase.signIn(key, email, password) }, OwnDatabase.sender) { r -> r.fold({ sync() }, ::failed) }

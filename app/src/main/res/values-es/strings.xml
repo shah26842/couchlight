@@ -624,6 +624,8 @@
     <string name="own_database_account">%1$s\nID de usuario: %2$s</string>
     <string name="own_database_sync">Sincronizar ahora</string>
     <string name="own_database_syncing">Sincronizando…</string>
+    <string name="own_database_likes_missing">Me gusta aún sin copiar</string>
+    <string name="own_database_no_likes">Tu historial está guardado, pero el servidor de Me gusta de Stremio no respondió. Couchlight lo intentará de nuevo en una hora aproximadamente.</string>
     <string name="own_database_change">Cambiar contraseña</string>
     <string name="own_database_changed">Contraseña cambiada.</string>
     <string name="own_database_sign_out">Cerrar sesión</string>

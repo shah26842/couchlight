@@ -620,6 +620,8 @@
     <string name="own_database_account">%1$s\nयूज़र आईडी: %2$s</string>
     <string name="own_database_sync">अभी सिंक करें</string>
     <string name="own_database_syncing">सिंक हो रहा है…</string>
+    <string name="own_database_likes_missing">लाइक अभी कॉपी नहीं हुए</string>
+    <string name="own_database_no_likes">आपका इतिहास सेव है, लेकिन Stremio के लाइक सर्वर ने जवाब नहीं दिया। Couchlight लगभग एक घंटे में फिर कोशिश करेगा।</string>
     <string name="own_database_change">पासवर्ड बदलें</string>
     <string name="own_database_changed">पासवर्ड बदल गया।</string>
     <string name="own_database_sign_out">साइन आउट करें</string>

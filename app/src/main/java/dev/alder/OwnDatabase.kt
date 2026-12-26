@@ -37,6 +37,9 @@ internal object OwnDatabase {
     /** Why Firebase refused, by its own code (INVALID_LOGIN_CREDENTIALS, TOKEN_EXPIRED…). */
     class Refused(val reason: String) : IOException("own database: $reason")
 
+    /** Everything else is saved, but Stremio's own server for hearts and thumbs didn't give them. */
+    class NoLikes(cause: Throwable) : IOException("Stremio's likes didn't answer", cause)
+
     private class Session(val token: String, val until: Long)
 
     internal var hosts = Hosts()
@@ -65,6 +68,9 @@ internal object OwnDatabase {
     fun email(authKey: String) = read("email", authKey).orEmpty()
     fun userId(authKey: String) = read("user", authKey).orEmpty()
     fun waiting(authKey: String): Int = savePrefix(authKey).let { prefix -> prefs?.all.orEmpty().keys.count { it.startsWith(prefix) } }
+
+    /** Whether the hearts and thumbs have come over at least once since signing in. */
+    fun hasLikes(authKey: String) = read("likes", authKey) != null
 
     /** The session ended (a new password, a disabled user): saves wait until the viewer signs in again. */
     fun needsSignIn(authKey: String) = read("ended", authKey) != null
@@ -152,14 +158,16 @@ internal object OwnDatabase {
         sender.execute { runCatching { send(authKey) } }
     }
 
-    /** Sends everything in [library] that the database doesn't have yet, or has an older version of. Blocks. */
-    internal fun sync(authKey: String, library: List<JSONObject>) {
+    /** Sends everything in [library] that the database doesn't have yet, or has an older version of. Blocks.
+     *  With [asked], the viewer wants it now: hearts and thumbs too, whenever they were last read, or [NoLikes]. */
+    internal fun sync(authKey: String, library: List<JSONObject>, asked: Boolean = false) {
         knowSent(authKey)
         val sent = sent(authKey)
         queue(authKey, library.filter { item -> document(item)?.let { (path, fields) -> modified(fields) > sent.optString(path) } ?: false })
         send(authKey)
-        runCatching { syncLikes(authKey, library) }
+        val likes = runCatching { syncLikes(authKey, library, asked) }
         send(authKey)
+        if (asked) likes.onFailure { throw NoLikes(it) }
     }
 
     @Synchronized
@@ -236,9 +244,9 @@ internal object OwnDatabase {
     }
 
     /** Hearts and thumbs, which Stremio keeps outside the library: twice a day, only the ones that changed. */
-    private fun syncLikes(authKey: String, library: List<JSONObject>) {
+    private fun syncLikes(authKey: String, library: List<JSONObject>, asked: Boolean) {
         val last = read("likesAt", authKey)?.toLongOrNull() ?: 0
-        if (System.currentTimeMillis() - last < LIKES_EVERY_MS) return
+        if (!asked && System.currentTimeMillis() - last < LIKES_EVERY_MS) return
         val disliked = Library.notForMe(library)
         fun askAgainIn(ms: Long) = prefs?.edit()
             ?.putString("likesAt/${account(authKey)}", (System.currentTimeMillis() - LIKES_EVERY_MS + ms).toString())?.apply()

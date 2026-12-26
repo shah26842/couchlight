@@ -622,6 +622,8 @@
     <string name="own_database_account">%1$s\nUser ID: %2$s</string>
     <string name="own_database_sync">Sync now</string>
     <string name="own_database_syncing">Syncing…</string>
+    <string name="own_database_likes_missing">Likes not copied yet</string>
+    <string name="own_database_no_likes">Your history is saved, but Stremio\'s server for likes didn\'t answer. Couchlight tries again in an hour or so.</string>
     <string name="own_database_change">Change password</string>
     <string name="own_database_changed">Password changed.</string>
     <string name="own_database_sign_out">Sign out</string>

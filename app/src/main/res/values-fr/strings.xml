@@ -624,6 +624,8 @@
     <string name="own_database_account">%1$s\nID utilisateur : %2$s</string>
     <string name="own_database_sync">Synchroniser maintenant</string>
     <string name="own_database_syncing">Synchronisation…</string>
+    <string name="own_database_likes_missing">J\'aime pas encore copiés</string>
+    <string name="own_database_no_likes">Votre historique est enregistré, mais le serveur des J\'aime de Stremio n\'a pas répondu. Couchlight réessaiera dans une heure environ.</string>
     <string name="own_database_change">Changer le mot de passe</string>
     <string name="own_database_changed">Mot de passe modifié.</string>
     <string name="own_database_sign_out">Se déconnecter</string>

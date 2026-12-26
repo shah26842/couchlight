@@ -636,6 +636,8 @@
     <string name="own_database_account">%1$s\nمعرّف المستخدم: %2$s</string>
     <string name="own_database_sync">مزامنة الآن</string>
     <string name="own_database_syncing">جارٍ المزامنة…</string>
+    <string name="own_database_likes_missing">لم تُنسخ الإعجابات بعد</string>
+    <string name="own_database_no_likes">تم حفظ سجلّك، لكن خادم الإعجابات في Stremio لم يستجب. سيحاول Couchlight مجددًا بعد نحو ساعة.</string>
     <string name="own_database_change">تغيير كلمة المرور</string>
     <string name="own_database_changed">تم تغيير كلمة المرور.</string>
     <string name="own_database_sign_out">تسجيل الخروج</string>

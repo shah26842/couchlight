@@ -620,6 +620,8 @@
     <string name="own_database_account">%1$s\nNutzer-ID: %2$s</string>
     <string name="own_database_sync">Jetzt synchronisieren</string>
     <string name="own_database_syncing">Wird synchronisiert…</string>
+    <string name="own_database_likes_missing">Likes noch nicht kopiert</string>
+    <string name="own_database_no_likes">Dein Verlauf ist gespeichert, aber der Stremio-Server für Likes hat nicht geantwortet. Couchlight versucht es in etwa einer Stunde erneut.</string>
     <string name="own_database_change">Passwort ändern</string>
     <string name="own_database_changed">Passwort geändert.</string>
     <string name="own_database_sign_out">Abmelden</string>

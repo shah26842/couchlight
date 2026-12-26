@@ -624,6 +624,8 @@
     <string name="own_database_account">%1$s\nID do usuário: %2$s</string>
     <string name="own_database_sync">Sincronizar agora</string>
     <string name="own_database_syncing">Sincronizando…</string>
+    <string name="own_database_likes_missing">Curtidas ainda não copiadas</string>
+    <string name="own_database_no_likes">Seu histórico está salvo, mas o servidor de curtidas do Stremio não respondeu. O Couchlight tentará de novo em cerca de uma hora.</string>
     <string name="own_database_change">Mudar senha</string>
     <string name="own_database_changed">Senha alterada.</string>
     <string name="own_database_sign_out">Sair</string>

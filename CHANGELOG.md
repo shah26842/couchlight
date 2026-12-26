@@ -26,6 +26,7 @@ each entry that does not follow these rules. Then rename that heading to the ver
 - **See each source's bitrate.** The source list shows the average in Mb/s under the size.
 - **Straight to Settings.** Select your profile letter to open **Settings** right away. Switch profile is in **Settings › Profile**.
 - **Even bigger files.** The size limit now also goes to 55 and 60 GB. **Settings › Streams › Largest file**
+- **Know whether your likes are saved.** **Sync now** under **My own database** always fetches your likes and tells you when Stremio doesn't answer.
 
 ## 2.6
 
