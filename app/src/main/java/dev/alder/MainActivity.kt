@@ -1369,9 +1369,13 @@ class MainActivity : Screen() {
         val genre = meta?.genres?.firstOrNull() ?: item.facts.firstOrNull { it.firstOrNull()?.isDigit() == false && !it.startsWith("IMDb") }?.substringBefore(",")
         // A show in progress describes its next episode, so the line names that episode rather than the show.
         val code = episodeLabel(item)
+        // Continue Watching's cards have only a progress bar, so the time left stands here instead of the full length.
+        // It goes before the episode's name: a long name is cut at the end of the line.
+        val left = continueNote(item).ifEmpty { null }
+        val length = meta?.runtime.takeIf { item.timeLeft == null }
         val factsList = mutableListOf<String>()
-        if (code != null) factsList += listOfNotNull(code, episode(item)?.title?.takeIf { it.isNotEmpty() }, meta?.runtime)
-        else factsList += listOfNotNull(year, genre, seasonCount(item, meta), meta?.runtime) // a show's runtime is its usual episode's
+        if (code != null) factsList += listOfNotNull(code, left, episode(item)?.title?.takeIf { it.isNotEmpty() }, length)
+        else factsList += listOfNotNull(year, genre, seasonCount(item, meta), left, length) // a show's runtime is its usual episode's
         heroFacts.text = factsList.joinToString(DOT)
         val rating = meta?.rating ?: item.facts.firstOrNull { it.startsWith("IMDb") }?.removePrefix("IMDb ")
         renderHeroRatings(item, rating)
@@ -1418,9 +1422,7 @@ class MainActivity : Screen() {
             cardUnderline.visibility = View.INVISIBLE
             return
         }
-        val card = currentFocus as MediaCardView
-        val captionText = if (card.note != null) null else continueNote(item).ifEmpty { null }
-            ?: if (page == Page.LIVE) item.name else null // elsewhere the title block above says it all
+        val captionText = if (page == Page.LIVE) item.name else null // elsewhere the title block above says it all
         if (captionText == null) {
             cardCaption.visibility = View.GONE
             placeCaption()
@@ -2828,7 +2830,7 @@ class MainActivity : Screen() {
             live = item.live,
             settled = item.settled,
             liftShadow = !page.hasGenreShortcuts,
-            note = if (continueRow && wide) continueNote(item) else null,
+            note = if (continueRow && wide) "" else null, // the name stands above, and in the picture
         ).apply {
             dim(true, animate = false)
             payload = item

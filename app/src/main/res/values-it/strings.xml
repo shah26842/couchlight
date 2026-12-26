@@ -319,7 +319,7 @@
     <string name="featured_home">In evidenza nella Home</string>
     <string name="featured_home_hint">Mostra i migliori consigli e le tendenze sotto Continua a guardare.</string>
     <string name="continue_cards">Schede di Continua a guardare</string>
-    <string name="continue_cards_hint">Immagini larghe con il tempo rimanente, o locandine come nelle altre righe.</string>
+    <string name="continue_cards_hint">Immagini larghe, o locandine come nelle altre righe.</string>
     <string name="continue_cards_wide">Immagini larghe</string>
     <string name="continue_cards_posters">Locandine</string>
     <string name="blur_thumbnails">Sfoca le miniature degli episodi</string>

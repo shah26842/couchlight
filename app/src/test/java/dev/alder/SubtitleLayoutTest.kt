@@ -1,5 +1,6 @@
 package dev.alder
 
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.text.Cue
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -14,6 +15,13 @@ class SubtitleLayoutTest {
         assertEquals(0.97f - 0.048f, bottom(-2f, Cue.LINE_TYPE_NUMBER, Cue.ANCHOR_TYPE_START)!!, 1e-5f)
         assertEquals(0.97f, bottom(0.95f, Cue.LINE_TYPE_FRACTION, Cue.ANCHOR_TYPE_END)!!, 1e-5f) // ASS
         assertEquals(0.97f, bottom(0.85f, Cue.LINE_TYPE_FRACTION, Cue.ANCHOR_TYPE_START)!!, 1e-5f) // MP4
+    }
+
+    @Test fun blurayAndDvdSubtitlesArePictures() {
+        assertEquals(true, SubtitleLayout.isPicture(MimeTypes.APPLICATION_MEDIA3_CUES, MimeTypes.APPLICATION_PGS))
+        assertEquals(true, SubtitleLayout.isPicture(MimeTypes.APPLICATION_VOBSUB, null))
+        assertEquals(false, SubtitleLayout.isPicture(MimeTypes.APPLICATION_MEDIA3_CUES, MimeTypes.APPLICATION_SUBRIP))
+        assertEquals(false, SubtitleLayout.isPicture(null, null))
     }
 
     @Test fun linesWithAPlaceOfTheirOwnStay() {

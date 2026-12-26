@@ -323,7 +323,7 @@
     <string name="featured_home">Featured on Home</string>
     <string name="featured_home_hint">Show top recommendations and trending rows below Continue Watching.</string>
     <string name="continue_cards">Continue Watching cards</string>
-    <string name="continue_cards_hint">Wide pictures with the time left, or posters like the other rows.</string>
+    <string name="continue_cards_hint">Wide pictures, or posters like the other rows.</string>
     <string name="continue_cards_wide">Wide pictures</string>
     <string name="continue_cards_posters">Posters</string>
     <string name="blur_thumbnails">Blur episode thumbnails</string>

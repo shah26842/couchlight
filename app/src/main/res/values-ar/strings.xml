@@ -323,7 +323,7 @@
     <string name="featured_home">المحتوى المميّز في الرئيسية</string>
     <string name="featured_home_hint">اعرض أفضل التوصيات والمحتوى الرائج أسفل متابعة المشاهدة.</string>
     <string name="continue_cards">بطاقات متابعة المشاهدة</string>
-    <string name="continue_cards_hint">صور عريضة مع الوقت المتبقي، أو ملصقات كبقية الصفوف.</string>
+    <string name="continue_cards_hint">صور عريضة، أو ملصقات كبقية الصفوف.</string>
     <string name="continue_cards_wide">صور عريضة</string>
     <string name="continue_cards_posters">ملصقات</string>
     <string name="blur_thumbnails">تمويه صور الحلقات</string>

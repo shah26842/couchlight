@@ -535,7 +535,9 @@ class PlayerActivity : Screen() {
             useController = false
             setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER)
             // Settings' size, color and background, with a shadow so text holds up on bright scenes either way.
-            subtitleView?.setApplyEmbeddedFontSizes(false) // a file's own size would overrule the viewer's
+            // A file's own font, bold, colour, box and size would overrule the viewer's: every text subtitle looks the same.
+            subtitleView?.setApplyEmbeddedStyles(false)
+            subtitleView?.setApplyEmbeddedFontSizes(false)
             subtitleView?.setStyle(CaptionStyleCompat(Settings.subtitleColor(context),
                 if (Settings.subtitleBackground(context)) 0xB3000000.toInt() else Color.TRANSPARENT, Color.TRANSPARENT,
                 CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW, Color.BLACK, null))
@@ -760,7 +762,10 @@ class PlayerActivity : Screen() {
                 if (!subsPicked && best != null) {
                     subsPicked = true
                     val texts = tracks.groups.filter { it.type == C.TRACK_TYPE_TEXT && it.isTrackSupported(0) }
-                    fun inFile(score: Int) = texts.filterNot(::isAddonSub).filter { Languages.match(it.getTrackFormat(0).language, wantSub) == score }
+                    // Blu-ray's subtitles are pictures, which can't take the viewer's look: they come after any text.
+                    fun inFile(score: Int, pictures: Boolean) = texts.filterNot(::isAddonSub)
+                        .filter { Languages.match(it.getTrackFormat(0).language, wantSub) == score }
+                        .filter { g -> g.getTrackFormat(0).let { SubtitleLayout.isPicture(it.sampleMimeType, it.codecs) } == pictures }
                         .maxByOrNull { it.getTrackFormat(0).selectionFlags and C.SELECTION_FLAG_FORCED == 0 } // full, not forced-only
                     val addon = texts.firstOrNull { isAddonSub(it) && Languages.same(chosenSub?.lang, wantSub) }
                     // The same track of the file as last time, while its language still matches (another source's file
@@ -779,7 +784,7 @@ class PlayerActivity : Screen() {
                         !subsOn -> null
                         exact != null -> exact
                         subPref == "foreign" && !foreignAudio && rememberedSubtitles == null -> forcedTrack
-                        else -> (if (viewerAddonSub) addon else null) ?: inFile(2) ?: addon ?: inFile(1)
+                        else -> (if (viewerAddonSub) addon else null) ?: inFile(2, false) ?: addon ?: inFile(2, true) ?: inFile(1, false) ?: inFile(1, true)
                     }
                     player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().apply {
                         if (pick == null) setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)

@@ -33,7 +33,7 @@ After that, Couchlight updates itself: **Settings › About › Updates**.
 
 - A menu of slim icons on the left, instead of a bar at the top.
 - Bigger posters, six across, on Home, Shows and Movies.
-- Continue Watching shows wide cards with the episode's own picture, the progress and the time left. A setting brings back posters.
+- Continue Watching shows wide cards with the episode's own picture, and the progress. The time left stands under the title at the top. A setting brings back posters.
 - Continue Watching plays at once. Hold OK for more choices.
 - The picture behind the rows sits at the top right and fades into a dark colour of its own.
 - The length, the seasons and the usual episode length are under the title, not under the posters.
@@ -64,6 +64,7 @@ After that, Couchlight updates itself: **Settings › About › Updates**.
 
 - The title breathes on the screen while a video loads.
 - Intros skip by themselves, with Undo, except in a season's first episode.
+- Text subtitles always use the viewer's style, not the file's, and come before Blu-ray's picture subtitles.
 - Subtitle size and position in percent. Subtitles move to the top while the controls show.
 - An Episodes button with pictures, and the episode's year.
 - The end time in 24-hour style when the TV's clock is.

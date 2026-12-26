@@ -1,5 +1,6 @@
 package dev.alder
 
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.text.Cue
 
 /**
@@ -15,6 +16,11 @@ internal object SubtitleLayout {
     val SIZES = 20..200
     const val SIZE_STEP = 5
     val OFFSETS = 0..40
+
+    private val PICTURES = setOf(MimeTypes.APPLICATION_PGS, MimeTypes.APPLICATION_VOBSUB, MimeTypes.APPLICATION_DVBSUBS)
+
+    /** Whether a track is pictures of text. Media3 gives a track it has parsed its own type, and keeps the first one in [codecs]. */
+    fun isPicture(mime: String?, codecs: String?) = mime in PICTURES || codecs in PICTURES
 
     fun textFraction(percent: Int) = 0.04f * percent / 100f
 

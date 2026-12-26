@@ -318,7 +318,7 @@
     <string name="featured_home">Empfehlungen auf Start</string>
     <string name="featured_home_hint">Zeigt Top-Empfehlungen und Trends unter Weiterschauen.</string>
     <string name="continue_cards">Karten bei Weiterschauen</string>
-    <string name="continue_cards_hint">Breite Bilder mit der Restzeit oder Poster wie in den anderen Reihen.</string>
+    <string name="continue_cards_hint">Breite Bilder oder Poster wie in den anderen Reihen.</string>
     <string name="continue_cards_wide">Breite Bilder</string>
     <string name="continue_cards_posters">Poster</string>
     <string name="blur_thumbnails">Folgenbilder unscharf machen</string>

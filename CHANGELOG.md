@@ -13,8 +13,13 @@ Write each entry the way you would advertise it to a viewer on the sofa:
   Use `<!-- Player: VLC whats-new/icon.webp -->` to show an example app for external playback.
   Put a bold settings path at the end of the entry to show it on its own line. Remove old pictures after a release.
 
-Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
-each entry that does not follow these rules. Then rename that heading to the version number.
+Put changes that are not released under `## Unreleased
+
+### Easier to use
+
+- **A cleaner Continue Watching.** The time left stands in the line under the title at the top. The wide pictures and the posters show only the progress bar.
+- **Subtitles that always look the same.** Every text subtitle uses your size, colour and background, whatever style the file asks for. Text comes before the picture subtitles of Blu-ray files, which can't be restyled.
+- **Menu icons in one style.** The **Home** and **Movies** icons are outlines like the others, and all icons look equally large.
 
 ## 2.14
 

@@ -319,7 +319,7 @@
     <string name="featured_home">Destaques no Início</string>
     <string name="featured_home_hint">Mostra as principais recomendações e tendências abaixo de Continuar assistindo.</string>
     <string name="continue_cards">Cartões de Continuar assistindo</string>
-    <string name="continue_cards_hint">Imagens largas com o tempo restante, ou pôsteres como nas outras fileiras.</string>
+    <string name="continue_cards_hint">Imagens largas, ou pôsteres como nas outras fileiras.</string>
     <string name="continue_cards_wide">Imagens largas</string>
     <string name="continue_cards_posters">Pôsteres</string>
     <string name="blur_thumbnails">Desfocar miniaturas de episódios</string>
