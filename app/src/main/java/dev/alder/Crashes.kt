@@ -11,6 +11,7 @@ class App : android.app.Application() {
         OwnDatabase.init(this)
         Gemini.init(this)
         Crashes.install(this)
+        Launcher.watch(this)
     }
 }
 

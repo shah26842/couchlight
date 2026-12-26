@@ -2,10 +2,13 @@ package dev.alder
 
 import android.accessibilityservice.AccessibilityService
 import android.app.Activity
+import android.app.ActivityManager
+import android.app.Application
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -15,6 +18,7 @@ import android.view.accessibility.AccessibilityEvent
 
 /** Couchlight as this TV's home screen: Settings › Home button. Off until the viewer turns it on. */
 internal object Launcher {
+    private const val ARRIVE_MS = 1_500L
     const val HOME_PRESSED = "homePressed" // on the intent for MainActivity: it came from the Home button
 
     private fun prefs(c: Context) = c.getSharedPreferences("launcher", Context.MODE_PRIVATE)
@@ -34,10 +38,53 @@ internal object Launcher {
     /** The Home screens that exist now; only touched on the main thread. */
     val openHomes = mutableSetOf<Activity>()
 
-    /** Home as it stands when the app is open; else from the start, so a profile's PIN is still asked for. */
+    private var started = 0 // Couchlight's screens that are up: more than none means it is in front
+    private var arrivals = 0 // how often it came to the front
+
+    fun watch(app: Application) = app.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
+        override fun onActivityStarted(activity: Activity) { if (started++ == 0) arrivals++ }
+        override fun onActivityStopped(activity: Activity) { started-- }
+        override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
+        override fun onActivityResumed(activity: Activity) {}
+        override fun onActivityPaused(activity: Activity) {}
+        override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
+        override fun onActivityDestroyed(activity: Activity) {}
+    })
+
+    /**
+     * The Home button. From another app it brings Couchlight back as it was left, on the same screen and title. In
+     * Couchlight it goes to Home's first title. When the app isn't open it starts from the beginning, so a profile's PIN
+     * is still asked for.
+     */
     fun openHome(c: Context) {
-        val open = openHomes.any { !it.isFinishing }
-        val home = if (open) Intent(c, MainActivity::class.java).putExtra("page", "Home").putExtra(HOME_PRESSED, true)
+        val home = openHomes.firstOrNull { !it.isFinishing }
+        val inFront = started > 0
+        if (home == null || inFront || !bringBack(c, home)) start(c, open = home != null, toFirst = inFront)
+    }
+
+    /** Brings [home]'s task to the front with whatever screen is on top of it; false when it can't be found. */
+    @Suppress("DEPRECATION")
+    private fun bringBack(c: Context, home: Activity): Boolean {
+        runCatching {
+            c.getSystemService(ActivityManager::class.java).appTasks.firstOrNull {
+                (if (Build.VERSION.SDK_INT >= 29) it.taskInfo.taskId else it.taskInfo.id) == home.taskId
+            }?.also { it.moveToFront() }
+        }.getOrNull() ?: return false
+        // Android doesn't say when it refuses. Then Home opens as before, but keeps its place.
+        val before = arrivals
+        val app = c.applicationContext
+        Handler(Looper.getMainLooper()).postDelayed({
+            if (arrivals == before && !home.isFinishing) {
+                android.util.Log.w("Alder", "Couchlight didn't come to the front")
+                runCatching { start(app, open = true, toFirst = false) }
+            }
+        }, ARRIVE_MS)
+        return true
+    }
+
+    private fun start(c: Context, open: Boolean, toFirst: Boolean) {
+        val home = if (open && !toFirst) Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            else if (open) Intent(c, MainActivity::class.java).putExtra("page", "Home").putExtra(HOME_PRESSED, true)
                 .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
             else Intent(c, ProfilesActivity::class.java)
         c.startActivity(home.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))

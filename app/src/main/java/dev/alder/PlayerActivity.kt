@@ -388,7 +388,7 @@ class PlayerActivity : Screen() {
     private var retries = 0 // network retries on this source
     private var asHls = false // tried as HLS: live and IPTV links often hide the playlist behind a plain URL
     private var started = false // a picture has shown
-    private var startMessage: String? = null
+    private var startMessage = "" // under the title while this source starts: only why the last one failed, never its name
     private var watched = false // any source showed a picture this time: only then is progress saved
     private val checkpoint = PlaybackCheckpoint()
     private val tvOff by lazy { TvOff(this, main, ::tvWentOff) }
@@ -460,8 +460,7 @@ class PlayerActivity : Screen() {
     private val loadingTask = object : Runnable {
         override fun run() {
             if (!titleCard.up || player.playbackState != Player.STATE_BUFFERING) return
-            showLoading(if (started) getString(R.string.player_loading) else startMessage
-                ?: getString(R.string.player_starting, currentSource?.stream?.label.orEmpty()))
+            showLoading(if (started) getString(R.string.player_loading) else startMessage)
         }
     }
     private val startTimeout = Runnable {
@@ -700,8 +699,7 @@ class PlayerActivity : Screen() {
                     else if (askStillWatching(quiet + 1)) showStillWatching(upcoming)
                     else playNext(quiet + 1)
                 }
-                if (state == Player.STATE_BUFFERING) showLoading(if (started) getString(R.string.player_loading) else startMessage
-                    ?: getString(R.string.player_starting, currentSource?.stream?.label.orEmpty()))
+                if (state == Player.STATE_BUFFERING) showLoading(if (started) getString(R.string.player_loading) else startMessage)
                 if (state == Player.STATE_READY) {
                     if (started) {
                         retries = 0 // the source recovered: the next network drop gets its own two retries
@@ -1130,9 +1128,9 @@ class PlayerActivity : Screen() {
             }
         }
         toldUnseekable = false
-        startMessage = message ?: getString(R.string.player_starting, s.label)
+        startMessage = message.orEmpty()
         bar.isIndeterminate = true
-        showLoading(startMessage!!)
+        showLoading(startMessage)
         subDelay = 0L
         textRenderer?.offsetUs = 0L
         mkvChapters = emptyList()
@@ -1182,7 +1180,7 @@ class PlayerActivity : Screen() {
     private fun openSource(attempt: PlaybackSource, position: Long, message: String?, play: Boolean) {
         val s = attempt.stream
         main.removeCallbacks(startTimeout)
-        showLoading(message ?: getString(R.string.player_starting, s.label))
+        showLoading(message.orEmpty())
         if (opening === attempt) return
         opening = attempt
         val episode = if (isTrailer || type == "movie" || isLiveType(type)) null else {

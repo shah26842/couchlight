@@ -42,7 +42,8 @@ After that, Couchlight updates itself: **Settings › About › Updates**.
 - Rows refresh by themselves every 15 minutes.
 - Removing a title from Continue Watching keeps your place in the row.
 - Rows show a strip of the previous title at the left and of the next one at the right.
-- The Home button goes to the first title in Continue Watching, and Back never leaves the app.
+- From another app, the Home button brings Couchlight back where it was left. In Couchlight it goes to the first title in Continue Watching. Back never leaves the app.
+- A title removed from Continue Watching shrinks away, and the next ones slide into its place.
 - The profile button opens Settings.
 - Large lists open quickly, because only the rows near the remote are built.
 - **For you lists.** If an add-on has a list called "For you", it gets rows on Home. If that list needs an option to be chosen, Discover opens
@@ -65,7 +66,7 @@ After that, Couchlight updates itself: **Settings › About › Updates**.
 
 ### Player
 
-- The title breathes on the screen while a video loads.
+- The title breathes on the screen while a video loads, without the name of the source.
 - Intros skip by themselves, with Undo, except in a season's first episode.
 - Text subtitles always use the viewer's style, not the file's, and come before Blu-ray's picture subtitles.
 - Subtitle size and position in percent of the screen, the same for every film. Picture subtitles are scaled to match. Lines that a file gives apart for the same moment are stacked. Subtitles move to the top while the controls show.

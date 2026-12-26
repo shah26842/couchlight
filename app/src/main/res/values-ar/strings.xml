@@ -133,7 +133,6 @@
     <string name="player_ends_at">ينتهي عند %1$s</string>
     <string name="player_loading">جارٍ التحميل</string>
     <string name="player_loading_percent">جارٍ التحميل · %1$d%%</string>
-    <string name="player_starting">جارٍ البدء · %1$s</string>
     <string name="player_starting_stream">جارٍ بدء البث…</string>
     <string name="player_source_failed_next">تعذّر تشغيل هذا المصدر · جارٍ تجربة المصدر التالي</string>
     <string name="player_source_failed_choose">تعذّر تشغيل هذا المصدر · اختر مصدرًا آخر</string>

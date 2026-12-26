@@ -734,6 +734,8 @@ class MainActivity : Screen() {
 
     private var refreshAddons: (() -> Unit)? = null // the open page's add-on check, run again on coming back to Alder
 
+    private var leftContinue: ((String) -> Unit)? = null // a title was taken off the row on screen
+    private var putBackContinue: (() -> Unit)? = null // the open page's library rows as Stremio last gave them
     private var refreshLibrary: (() -> Unit)? = null // the open page's library rows (Home, Library), asked again
     private var last: View? = null // where the remote last was in the rows
 
@@ -1545,6 +1547,8 @@ class MainActivity : Screen() {
         main.removeCallbacks(focusTop)
         main.removeCallbacks(heroTop)
         refreshLibrary = null
+        leftContinue = null
+        putBackContinue = null
         touched = false
         arrangeTabs()
         styleNav()
@@ -1600,7 +1604,9 @@ class MainActivity : Screen() {
         if (p == Page.HOME || p == Page.LIBRARY) {
             val slot = slot()
             if (grid) librarySlot = slot
-            var shown: String? = null // what's on screen, to tell whether the fresh library changed anything
+            var shown: List<String>? = null // what's on screen, to tell whether the fresh library changed anything
+            var drawn: HomeLibrary? = null
+            var left = false // a title went from the row on screen, which the rest doesn't know yet
             var fresh = false
             fun show(prepared: HomeLibrary, force: Boolean = false) {
                 val (list, cw, metadata) = prepared
@@ -1608,15 +1614,18 @@ class MainActivity : Screen() {
                 metadata.forEach { (id, resolved) ->
                     cacheMeta(id, resolved.meta, preservedMetaTimestamp(resolved.fresh, metaFetchedAt[id], now))
                 }
-                val what = (if (p == Page.HOME) cw else list).joinToString {
+                val what = (if (p == Page.HOME) cw else list).map {
                     val state = it.state
                     "${it.optString("_id")}:${it.optString("_mtime")}:${it.optBoolean("removed")}:${state.optLong("timeOffset")}:${state.optLong("duration")}:${state.text("video_id")}"
                 }
                 // Saved copies wait once the remote is in use; Stremio's own answer always goes in (focus stays on
                 // its title below), or a stale disk copy could hide a show for the whole visit.
-                if (what == shown || (shown != null && touched && !force)) return
+                if ((what == shown && !left) || (shown != null && touched && !force)) return
                 val firstShow = shown == null
+                val asDrawn = what == shown
                 shown = what
+                drawn = prepared
+                left = false
                 // The remote was on one of these titles: it stays on that title wherever it moved (watched: to the front),
                 // or on the title that takes its place when it was removed.
                 val inSlot = currentFocus?.let { isInside(it, slot) } == true
@@ -1628,6 +1637,7 @@ class MainActivity : Screen() {
                     val syncGeneration = WatchNext.currentGeneration()
                     background({ WatchNext.sync(applicationContext, me.authKey, cw, me.pin != null, syncGeneration) }) {}
                 }
+                if (asDrawn) return startCinema(cw.map(::libraryItem).take(CINEMA_MAX))
                 rows.filter { isInside(it.view, slot) }.forEach { r -> r.cards.forEach { it.unload() }; rows.remove(r) }
                 slot.removeAllViews()
                 val place = placeInRedrawnRow(before, at, cw.map { it.optString("_id") })
@@ -1684,6 +1694,8 @@ class MainActivity : Screen() {
             }
             ask()
             refreshLibrary = ::ask
+            leftContinue = { id -> shown = shown?.filterNot { it.startsWith("$id:") }; left = true }
+            putBackContinue = { drawn?.let { shown = emptyList(); show(it, force = true) } }
         }
         if (p == Page.LIBRARY) return
         if (p == Page.DISCOVER) return showDiscover(g)
@@ -2605,14 +2617,18 @@ class MainActivity : Screen() {
             val original = library.firstOrNull { it.optString("_id") == item.id } ?: return@choose
             val updated = JSONObject(original.toString())
             val offset = Library.hideFromContinueWatching(updated)
+            // It goes at once; Stremio's answer can take a second or two.
+            val gone = rows.firstOrNull { it.continueRow && item in it.items }?.remove(item) == true
+            if (gone) leftContinue?.invoke(item.id)
             background({ Stremio.saveLibrary(profile.authKey, listOf(updated)) }) { result ->
                 result.fold({
                     Settings.setHidden(this, Settings.hidden(this)
                         .put(item.id, JSONObject().put("name", item.name).put("timeOffset", offset)))
                     library = library.map { if (it.optString("_id") == item.id) updated else it }
-                    refreshLibrary?.invoke() // the row (and Google TV's) is drawn again without it
+                    refreshLibrary?.invoke() // Google TV's row, and this one when anything else changed
                 }) { error ->
                     forgetIfSessionGone(error)
+                    if (gone) putBackContinue?.invoke() // it is still there
                     if (!isFinishing) choose(getString(R.string.remove_failed), listOf(getString(R.string.action_ok)), getString(R.string.check_connection)) { }
                 }
             }
@@ -2771,6 +2787,7 @@ class MainActivity : Screen() {
         val cardStep = cardWidth + dp(gap)
         val items = first.toMutableList()
         private var fetching = false
+        private val gone = mutableSetOf<String>() // taken off the row, so a next page can't bring them back
         var pendingUpdate: (() -> Unit)? = null
         var active = false
         var loaded = false
@@ -2817,10 +2834,10 @@ class MainActivity : Screen() {
             (scroller.layoutParams as LinearLayout.LayoutParams).marginStart = railStart
             scroller.outlineProvider = android.view.ViewOutlineProvider.BOUNDS
             scroller.clipToOutline = !grid
-            items.forEachIndexed { i, item -> rail.appendCard(makeCard(item, i)) }
+            items.forEach { rail.appendCard(makeCard(it)) }
         }
 
-        private fun makeCard(item: Item, index: Int) = MediaCardView(
+        private fun makeCard(item: Item) = MediaCardView(
             screen = this@MainActivity,
             titleName = item.name,
             posterUrl = item.poster,
@@ -2850,7 +2867,7 @@ class MainActivity : Screen() {
             }
             setOnFocusChanged { has ->
                 if (has) {
-                    focus(index)
+                    cards.indexOf(this).takeIf { it >= 0 }?.let(::focus)
                     showHero(item)
                 } else main.post { if (!view.hasFocus()) pendingUpdate?.let { pendingUpdate = null; it() } }
             }
@@ -2874,6 +2891,18 @@ class MainActivity : Screen() {
         }
 
         fun focusFirst() = rail.focusSelected()
+
+        /** Takes [item] out while the viewer watches; false when it is the row's only one, which goes with the row. */
+        fun remove(item: Item): Boolean {
+            val card = cards.getOrNull(items.indexOf(item))?.takeIf { cards.size > 1 && it.isAttachedToWindow } ?: return false
+            rail.remove(card) { next ->
+                items.remove(item)
+                gone += item.id
+                next.dim(!active)
+                if (card.isFocused) next.requestFocus()
+            }
+            return true
+        }
 
         /**
          * The remote reached card [index]: slide it to the row's start, where the eye already is. Near the end the row
@@ -2920,11 +2949,11 @@ class MainActivity : Screen() {
             val from = items.size
             background({ more(from) }) { result ->
                 fetching = false
-                val known = items.map { it.id }.toSet()
+                val known = items.map { it.id }.toSet() + gone
                 val fresh = result.getOrElse { return@background }.filter { it.id !in known } // a failed page can be asked again
                 if (fresh.isEmpty()) { this.more = null; return@background }
                 for (item in fresh) {
-                    val card = makeCard(item, items.size)
+                    val card = makeCard(item)
                     items += item
                     rail.appendCard(card)
                     card.show(false) // shows once focus moves near, like the cards past the right margin

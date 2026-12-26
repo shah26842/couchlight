@@ -16,6 +16,14 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
+## 2.29
+
+### Easier to use
+
+- **Home brings you back where you were.** Press Home in another app and Couchlight opens on the same screen and title. Press it again to go to the start of **Continue Watching**.
+- **See a title leave Continue Watching.** When you remove one, it shrinks away and the next titles slide into its place.
+- **Only the title while a video loads.** The name of the source no longer shows under it.
+
 ## 2.28
 
 ### Fixes

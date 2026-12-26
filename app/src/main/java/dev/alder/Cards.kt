@@ -1,5 +1,7 @@
 package dev.alder
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.graphics.Color
 import android.graphics.Outline
@@ -342,6 +344,10 @@ internal class MediaCardView(
  * Shared horizontal card rail with D-pad left/right step navigation, focus memory,
  * smooth scrolling, and left-margin visibility culling so cards never clip as slivers.
  */
+private const val GONE_MS = 180L // a removed card shrinks away
+private const val GONE_SCALE = 0.8f
+private const val CLOSE_MS = 320L // the cards after it slide over
+
 internal class HorizontalCardRail(
     screen: Screen,
     private val cardGapPx: Int,
@@ -379,6 +385,7 @@ internal class HorizontalCardRail(
         override fun dispatchKeyEvent(event: KeyEvent): Boolean {
             val left = event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT
             val right = event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT
+            if (closing && event.keyCode != KeyEvent.KEYCODE_BACK) return true
             if (!left && !right) return super.dispatchKeyEvent(event)
             if (event.action != KeyEvent.ACTION_DOWN) {
                 val wasHeld = held
@@ -465,6 +472,51 @@ internal class HorizontalCardRail(
             start()
         }
         return targetScroll
+    }
+
+    private var closing = false // a card is leaving: the remote waits for the others to settle
+
+    /**
+     * [card] shrinks away and the ones after it slide into its place, so the eye can follow what moved. [removed] runs once
+     * it is off the list, with the card that belongs under the remote now.
+     */
+    fun remove(card: MediaCardView, removed: (next: MediaCardView) -> Unit) {
+        val at = cards.indexOf(card)
+        if (at < 0 || cards.size < 2 || closing) return
+        closing = true
+        anim?.cancel()
+        val step = stepPx
+        val from = scroller.scrollX
+        val to = railTargetScroll(minOf(at, cards.size - 2), step, strip.width - step, scroller.width)
+        val after = cards.drop(at + 1)
+        after.filter { it.left - step - to < scroller.width }.forEach { it.show(true); it.load() }
+        card.animate().alpha(0f).scaleX(GONE_SCALE).scaleY(GONE_SCALE).setDuration(GONE_MS).setInterpolator(Screen.EASE_IN).start()
+        ValueAnimator.ofFloat(0f, 1f).setDuration(CLOSE_MS).apply {
+            startDelay = GONE_MS * 2 / 3
+            interpolator = DecelerateInterpolator(1.5f)
+            addUpdateListener {
+                val part = it.animatedValue as Float
+                after.forEach { c -> c.translationX = -step * part }
+                if (to != from) scroller.scrollTo(from + ((to - from) * part).toInt(), 0)
+            }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
+                    closing = false
+                    val place = cards.indexOf(card)
+                    if (place < 0) return
+                    cards.removeAt(place)
+                    val next = cards[place.coerceAtMost(cards.lastIndex)]
+                    selected = cards.indexOf(next)
+                    removed(next) // it takes the remote before the old card goes, or Android would send it elsewhere
+                    anim?.cancel()
+                    strip.removeView(card)
+                    after.forEach { it.translationX = 0f }
+                    cards.firstOrNull()?.let { (it.layoutParams as LinearLayout.LayoutParams).marginStart = 0 }
+                    scroller.scrollTo(to, 0)
+                }
+            })
+            start()
+        }
     }
 
     fun hasCardsBeyond(targetScroll: Int, rightMarginPx: Int): Boolean =
