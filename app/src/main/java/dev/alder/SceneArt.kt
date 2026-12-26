@@ -1,7 +1,6 @@
 package dev.alder
 
 import android.graphics.Bitmap
-import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Matrix
@@ -11,6 +10,8 @@ import android.graphics.PorterDuffXfermode
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
+import android.graphics.drawable.BitmapDrawable
+import android.widget.ImageView
 import kotlin.math.roundToInt
 
 /**
@@ -34,21 +35,14 @@ internal object SceneArt {
     private val STOPS = FloatArray(STEPS + 1) { it / STEPS.toFloat() }
     private val EASED = IntArray(STEPS + 1) { val t = STOPS[it]; (255 * t * t * t * (t * (6 * t - 15) + 10)).roundToInt() shl 24 }
 
-    private const val SPOT_BLUR = 0.7f // of the clock's height
-    private const val SPOT_ALPHA = 0xC0
+    private val colors = java.util.WeakHashMap<Bitmap, Int>()
 
-    /** A little of the page's [color], very soft, just around the [clock], so its digits also read on a bright picture. */
-    private fun clockSpot(canvas: Canvas, clock: RectF, color: Int) {
-        val spot = RectF(clock).apply { inset(-clock.height() * 0.35f, -clock.height() * 0.1f) }
-        val round = spot.height() / 2
-        canvas.drawRoundRect(spot, round, round, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            this.color = color
-            alpha = SPOT_ALPHA
-            maskFilter = BlurMaskFilter(clock.height() * SPOT_BLUR, BlurMaskFilter.Blur.NORMAL)
-        })
-    }
+    /** The colour that [view]'s picture melts into, or null when it isn't one of these. */
+    fun colorOf(view: ImageView): Int? = (view.drawable as? BitmapDrawable)?.bitmap?.let { synchronized(colors) { colors[it] } }
 
-    fun look(w: Int, h: Int, clock: RectF) = Images.Look("scene") { src ->
+    private fun Bitmap.melting(color: Int) = toGpu().also { synchronized(colors) { colors[it] = color } }
+
+    fun look(w: Int, h: Int) = Images.Look("scene") { src ->
         val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)
         val color = samplePixels(src, 32, 18)?.let(::sceneColor) ?: Screen.BASE
@@ -76,9 +70,8 @@ internal object SceneArt {
             canvas.drawRect(all, paint)
         }
         canvas.restoreToCount(layer)
-        clockSpot(canvas, clock, color)
         src.recycle()
-        out.toGpu()
+        out.melting(color)
     }
 
     // Behind the rows of Home, Shows and Movies. One straight, slightly slanted fade, in shares of the screen, keeps the
@@ -106,7 +99,7 @@ internal object SceneArt {
     }
 
     /** The art in the top right corner, in its own shape, above the posters; the words and the cards sit on its dark colour. */
-    fun corner(w: Int, h: Int, clock: RectF) = Images.Look("corner") { src ->
+    fun corner(w: Int, h: Int) = Images.Look("corner") { src ->
         val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)
         val color = samplePixels(src, 32, 18)?.let(::sceneColor) ?: Screen.BASE
@@ -134,9 +127,8 @@ internal object SceneArt {
         paint.xfermode = null
         paint.shader = LinearGradient(0f, 0f, 0f, h * BAR_SHADE_H, BAR_SHADE, 0, Shader.TileMode.CLAMP)
         canvas.drawRect(0f, 0f, w.toFloat(), h * BAR_SHADE_H, paint)
-        clockSpot(canvas, clock, color)
         src.recycle()
-        out.toGpu()
+        out.melting(color)
     }
 }
 

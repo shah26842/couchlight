@@ -16,10 +16,12 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
-## Unreleased
+## 2.22
 
 ### Easier to use
 
+- **A softer clock.** The colour around the clock now follows the shape of the digits instead of filling an oval.
+- **A shorter line for the next episode.** **Next episode** is gone from the line below a show's logo.
 - **The same facts in the same order everywhere.** Info pages, **Discover** and **My library** now show the year, the time, the genre and the seasons, like Home. For a show, the time is that of a usual episode.
 
 ## 2.21

@@ -348,7 +348,7 @@ class MainActivity : Screen() {
     }
 
     /** Behind the rows of posters, which would hide half of a full-screen picture: the art smaller, in the top right corner. */
-    private val cornered by lazy { SceneArt.corner(artW, resources.displayMetrics.heightPixels, clockBox()) }
+    private val cornered by lazy { SceneArt.corner(artW, resources.displayMetrics.heightPixels) }
 
     private val artLook get() = if (page.isGrid) shaded else cornered
 
@@ -1034,6 +1034,7 @@ class MainActivity : Screen() {
             art.scaleY = 1f
             art.alpha = 0f
             Images.load(url, art, artW, urgent = true, look = look, failed = ready) {
+                header.clock.glow = SceneArt.colorOf(art)
                 // Once the new art covers it, the old one lets go: otherwise the GPU paints a hidden full screen every frame.
                 art.enter(if (settledBrowse) HOME_ART_MS else if (artBack.drawable == null) LIGHTS_MS else ART_MS).alpha(1f).withEndAction {
                     artBack.setImageDrawable(null)
@@ -1371,10 +1372,9 @@ class MainActivity : Screen() {
         val code = episodeLabel(item)
         // The time always comes second, after the episode or the year, so the eye finds it in the same place on every title:
         // the time left for one in progress (its card has only a progress bar), else the full length.
-        val next = if (item.nextEpisodePending) getString(R.string.player_next_episode) else null
         val time = item.timeLeft ?: meta?.runtime // a show's runtime is its usual episode's
         val factsList = mutableListOf<String>()
-        if (code != null) factsList += listOfNotNull(code, time, next.takeIf { item.timeLeft == null }, episode(item)?.title?.takeIf { it.isNotEmpty() })
+        if (code != null) factsList += listOfNotNull(code, time, episode(item)?.title?.takeIf { it.isNotEmpty() })
         else factsList += listOfNotNull(year, time, genre, seasonCount(item, meta))
         heroFacts.text = factsList.joinToString(DOT)
         val rating = meta?.rating ?: item.facts.firstOrNull { it.startsWith("IMDb") }?.removePrefix("IMDb ")

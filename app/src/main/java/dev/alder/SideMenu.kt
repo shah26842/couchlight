@@ -12,7 +12,6 @@ import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.TextClock
 import android.widget.TextView
 
 /**
@@ -62,13 +61,7 @@ internal class SideMenu(private val screen: Screen, letter: String, private val 
 
     private val apps = item(screen.getString(R.string.apps), R.drawable.ic_apps).apply { setOnClickListener { onApps() } }
 
-    private val clock = TextClock(screen).apply {
-        format12Hour = "h:mm a"
-        format24Hour = "HH:mm"
-        typeface = plain
-        textSize = Screen.BODY
-        setTextColor(Screen.TEXT)
-    }
+    val clock = SoftClock(screen)
 
     init {
         addView(shade, LayoutParams(-1, -1))
@@ -81,7 +74,7 @@ internal class SideMenu(private val screen: Screen, letter: String, private val 
             addView(pages, LayoutParams(-1, -2))
         }, LayoutParams(screen.dp(WIDTH), -1).apply { leftMargin = screen.dp(X); topMargin = screen.dp(64); bottomMargin = screen.dp(64) })
         addView(apps, LayoutParams(screen.dp(WIDTH), screen.dp(ITEM_H), Gravity.BOTTOM).apply { leftMargin = screen.dp(X); bottomMargin = screen.dp(22) })
-        addView(clock, LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply { topMargin = screen.dp(Screen.CLOCK_TOP); rightMargin = screen.dp(Screen.PAD) })
+        addView(clock, clock.place())
         style()
     }
 

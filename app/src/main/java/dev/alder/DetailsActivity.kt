@@ -13,7 +13,6 @@ import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.TextClock
 import android.widget.TextView
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -246,22 +245,15 @@ class DetailsActivity : Screen() {
         super.onCreate(savedInstanceState)
         key = authKey ?: return finish()
         val artWidth = resources.displayMetrics.widthPixels
-        val scene = SceneArt.look(artWidth, resources.displayMetrics.heightPixels, clockBox())
+        val scene = SceneArt.look(artWidth, resources.displayMetrics.heightPixels)
         heroArt = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP; alpha = 0f }
         hero = FrameLayout(this).apply { clipChildren = false }
+        val clock = SoftClock(this)
         root = FrameLayout(this).apply {
             clipChildren = false
             addView(hero, FrameLayout.LayoutParams(-1, -1))
-            addView(TextClock(this@DetailsActivity).apply {
-                format12Hour = "h:mm a"
-                format24Hour = "HH:mm"
-                textSize = BODY
-                setTextColor(TEXT)
-                typeface = text("", BODY).typeface
-                translationZ = 1f // above the episodes, the story and the other layers, which leave this corner free
-            }, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply {
-                topMargin = dp(CLOCK_TOP); rightMargin = dp(PAD)
-            })
+            clock.translationZ = 1f // above the episodes, the story and the other layers, which leave this corner free
+            addView(clock, clock.place())
             val (loading, loadingText) = loadingOverlay()
             loadingView = loading
             loadingStatus = loadingText
@@ -271,6 +263,7 @@ class DetailsActivity : Screen() {
 
         // The art arrives: a touch close, settling back as the page opens (a transform only, no redraw of the art).
         (initialArt ?: poster)?.let { Images.load(it, heroArt, artWidth, urgent = true, look = scene) {
+            clock.glow = SceneArt.colorOf(heroArt)
             heroArt.alpha = 1f; heroArt.scaleX = ARRIVE; heroArt.scaleY = ARRIVE
             heroArt.enter(ART_MS).scaleX(1f).scaleY(1f).start()
             refrost()
@@ -280,6 +273,7 @@ class DetailsActivity : Screen() {
             meta = m
             val art = m.background ?: initialArt ?: poster
             if (heroArt.tag != art) Images.load(art, heroArt, artWidth, urgent = true, look = scene) {
+                clock.glow = SceneArt.colorOf(heroArt)
                 heroArt.enter().alpha(1f).start()
                 refrost()
             }
