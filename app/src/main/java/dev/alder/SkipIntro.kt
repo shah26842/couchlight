@@ -11,7 +11,8 @@ enum class SkipMode { AUTO, BUTTON, OFF }
  * enough to skip without asking.
  */
 object SkipIntro {
-    private val SURE_LENGTH = 10_000L..180_000L
+    private const val WORTH_SKIPPING = 10_000L // anything shorter is over before you reach for the remote
+    private const val SURE_MOST = 180_000L
     private val GUESS_LENGTH = 30_000L..120_000L
     private const val GUESS_WITHIN = 600_000L // an intro starts in the first 10 minutes
     private const val COLD_OPEN = 120_000L
@@ -27,7 +28,7 @@ object SkipIntro {
         val named = MkvChapters.findIntroSegments(chapters, durationMs).map { s ->
             val title = chapters.first { it.startMs == s.startMs }.title
             // A prologue is part of the story, and so is an "Intro" next to an "Opening". A film's opening can be too.
-            val sure = episodic && s.endMs - s.startMs in SURE_LENGTH && !story.containsMatchIn(title) &&
+            val sure = episodic && s.endMs - s.startMs <= SURE_MOST && !story.containsMatchIn(title) &&
                 (s.label.contains("recap", ignoreCase = true) || !hasOpening || opening.containsMatchIn(title))
             IntroSegment(s.label, s.startMs, s.endMs, sure)
         }
@@ -35,12 +36,13 @@ object SkipIntro {
         val coldOpen = chapters.any { it.startMs in 1L..COLD_OPEN }
         val timed = known.filterNot { k ->
             (k.startMs == 0L && coldOpen) || (durationMs > 0 && k.endMs > durationMs) || named.any { it.isRecap == k.isRecap || (it.startMs < k.endMs && k.startMs < it.endMs) }
-        }.map { it.copy(sure = it.endMs - it.startMs <= SURE_LENGTH.last) }
+        }.map { it.copy(sure = it.endMs - it.startMs <= SURE_MOST) }
         val found = named + timed
         val guessed = if (episodic && found.none { !it.isRecap }) guess(chapters).filterNot { g ->
             found.any { it.startMs < g.endMs && g.startMs < it.endMs }
         } else emptyList()
-        return (found + guessed).sortedBy { it.startMs }
+        // Last, so a short intro the file names still rules out other timings for it.
+        return (found + guessed).filter { it.endMs - it.startMs >= WORTH_SKIPPING }.sortedBy { it.startMs }
     }
 
     /** "Chapter 2", 90 seconds long, a few minutes in: most likely the intro. More than two like it: just short chapters. */

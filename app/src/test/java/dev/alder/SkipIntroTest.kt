@@ -56,6 +56,12 @@ class SkipIntroTest {
         assertFalse(find(emptyList(), listOf(IntroSegment("Skip intro", 60_000L, 400_000L))).single().sure)
     }
 
+    @Test fun anIntroUnderTenSecondsIsLeftAlone() {
+        assertTrue(find(emptyList(), listOf(IntroSegment("Skip intro", 60_000L, 69_000L))).isEmpty())
+        assertEquals(1, find(emptyList(), listOf(IntroSegment("Skip intro", 60_000L, 70_000L))).size)
+        assertTrue("the file's word counts", find(chapters(0 to "Cold open", 130 to "Intro", 136 to "Part 1"), listOf(database)).isEmpty())
+    }
+
     @Test fun readsTheIntroDb() {
         val (parts, credits) = SkipIntro.fromTheIntroDb(JSONObject("""{"recap":[{"start_ms":null,"end_ms":45000}],
             "intro":[{"start_ms":60000,"end_ms":150000},{"start_ms":0,"end_ms":0},{"start_ms":5000,"end_ms":null}],

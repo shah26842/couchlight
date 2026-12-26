@@ -97,7 +97,7 @@ keep when Alder changes the same place. How to take over a new Alder version is 
 - **The title breathes while a video loads**, without buttons on top.
   - Files: `TitleCard.kt`, `PlayerActivity.showLoading`. `showControls` does nothing until the picture is there.
 - **Intros skip by themselves**, with Undo, but never in a season's first episode. Times come from the file's chapters, then IntroDB, then
-  TheIntroDB. A guess only gets a button. Settings › Skip intros can make it always a button, or turn it off.
+  TheIntroDB. A guess only gets a button, and anything under 10 seconds just plays. Settings › Skip intros can make it always a button, or turn it off.
   - Files: `SkipIntro.kt`, `IntroSegment.sure` in `TimelineMarkers.kt`, `PlayerActivity.kt` (the "skip intro" part).
 - **Subtitle size and position in percent**, as in Stremio. They start at 60% and 3%, and also apply to picture subtitles.
   While the controls show, subtitles go to the top of the picture.

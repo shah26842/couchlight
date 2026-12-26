@@ -22,6 +22,10 @@ each entry that does not follow these rules. Then rename that heading to the ver
 
 - **Choose a source from the title's page.** A new button next to **Play** lists every source. For a show, it's for the episode that **Play** would start.
 
+### Easier to use
+
+- **Short intros just play.** An intro or recap under 10 seconds no longer gets a **Skip intro** button, and isn't skipped by itself.
+
 ## 2.11
 
 ### New
