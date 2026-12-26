@@ -16,6 +16,13 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
+## 2.13
+
+### Easier to use
+
+- **Bring your own database.** Couchlight no longer has a Firebase project of its own. Sign in once more with your project's Web API key, email and password. **Settings › Storage › My own database**
+- **Discover opens on Movies** when no add-on has a **For you** list.
+
 ## 2.12
 
 ### New
@@ -65,7 +72,7 @@ each entry that does not follow these rules. Then rename that heading to the ver
 
 - **A calmer start.** While a video loads, you see its title gently breathing instead of the buttons. If it takes longer, a line below says what's happening.
 - **Back stays in Couchlight.** On **Home**, Back no longer drops you into the TV's own launcher. From any other page, it takes you to **Home**.
-- **Shorter names for your picks.** They're now called **Movies for you** and **Shows for you**, and **For you** in **Discover**.
+- **Names for an add-on's "For you" lists.** They're called **Movies for you** and **Shows for you** on **Home**, and **For you** in **Discover**.
 
 ## 2.8
 
@@ -133,7 +140,7 @@ each entry that does not follow these rules. Then rename that heading to the ver
 ### New
 
 - **Our own version.** Built from Alder's open source code. Updates come from our own page, and crash reports aren't sent anywhere.
-- **For you up front.** They come right after Continue Watching on **Home**, and **Discover** opens on the full list.
+- **Personal lists up front.** If an add-on brings a list called "For you", it comes right after Continue Watching on **Home**, and **Discover** opens on it.
 - **Not for me.** Press the thumbs down on a film or show, or hold OK on its poster, and it leaves your lists.
 - **Mark films as watched.** Press the eye on a film's page, or hold OK on its poster.
 - **Fresh rows without a restart.** Rows check for new titles when you come back, and every 15 minutes while the app is open.

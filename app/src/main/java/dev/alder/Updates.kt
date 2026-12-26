@@ -10,12 +10,12 @@ import android.widget.Toast
 import org.json.JSONObject
 
 /**
- * Updates from this build's own page, not from Alder's releases: a small file there names the newest version, the
+ * Updates from this build's own repository, not from Alder's releases: a small file there names the newest version, the
  * address of its APK, and the APK's SHA-256. The joined file must match the SHA-256, and Android only installs it over
  * this app when it has the same signing key. The viewer always chooses to install.
  */
 object Updates {
-    private const val LATEST = "https://your-project.web.app/tv/latest.json"
+    private const val LATEST = "https://raw.githubusercontent.com/shah26842/couchlight/download/latest.json"
     private const val CHECK_INTERVAL = 4 * 3600_000L // 4 hours instead of once a day
 
     class Release(val version: String, val apk: String, val sha256: String)

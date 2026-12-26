@@ -304,8 +304,11 @@ object Tmdb {
     }
 }
 
-/** Discover's filters: [type] is foryou (For you, an add-on's list, so none of the filters apply), movie, series or anime; [decade] a year like 2010 (0: before 1980); [year] an exact year; [sort] popular, top or new; [language] an original language code. */
-data class DiscoverQuery(val type: String = "foryou", val genre: Int? = null, val decade: Int? = null,
+/** Discover's list from an add-on, only there while such an add-on is installed ([Addon.Catalog.isForYou]). */
+const val FOR_YOU = "foryou"
+
+/** Discover's filters: [type] is [FOR_YOU] (an add-on's own list, so none of the filters apply), movie, series or anime; [decade] a year like 2010 (0: before 1980); [year] an exact year; [sort] popular, top or new; [language] an original language code. */
+data class DiscoverQuery(val type: String = FOR_YOU, val genre: Int? = null, val decade: Int? = null,
                          val service: Int? = null, val sort: String = "popular", val year: Int? = null,
                          val language: String? = null) {
     val media get() = if (type == "movie") "movie" else "tv"

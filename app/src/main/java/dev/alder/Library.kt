@@ -203,7 +203,7 @@ object Library {
     private class WatchedBits(val anchor: String, val anchorLength: Int, val bits: ByteArray)
 
     @SuppressLint("NewApi")
-    private fun decodeBase64(raw: String): ByteArray =
+    internal fun decodeBase64(raw: String): ByteArray =
         runCatching { Base64.decode(raw, Base64.DEFAULT) }.getOrNull()
             ?: java.util.Base64.getMimeDecoder().decode(raw)
 

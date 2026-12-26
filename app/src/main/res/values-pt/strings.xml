@@ -628,6 +628,8 @@
     <string name="home_button_stop">Deixar desativado</string>
     <string name="home_button_about">O Couchlight precisa da permissão de Acessibilidade do Android para responder ao botão Início e ver quando a tela inicial da TV abre. Ele não consegue ler o que está na tela. Ative o Couchlight na página que se abre.</string>
     <string name="home_button_no_page">Abra Acessibilidade nas configurações da TV e ative o Couchlight.</string>
+    <string name="own_database_key">Chave de API da Web</string>
+    <string name="own_database_wrong_key">O Firebase não reconhece esta chave de API da Web.</string>
     <string name="own_database_email">E-mail</string>
     <string name="own_database_password">Senha</string>
     <string name="own_database_old_password">Senha atual</string>

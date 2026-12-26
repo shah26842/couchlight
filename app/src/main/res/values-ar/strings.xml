@@ -640,6 +640,8 @@
     <string name="home_button_stop">إبقاء الإيقاف</string>
     <string name="home_button_about">يحتاج Couchlight إلى إذن إمكانية الوصول في Android للاستجابة لزر الرئيسية ومعرفة وقت فتح الشاشة الرئيسية للتلفاز. لا يمكنه قراءة ما يظهر على الشاشة. شغّل Couchlight في الصفحة التي ستفتح.</string>
     <string name="home_button_no_page">افتح إمكانية الوصول في إعدادات التلفاز وشغّل Couchlight هناك.</string>
+    <string name="own_database_key">مفتاح Web API</string>
+    <string name="own_database_wrong_key">لا يتعرّف Firebase على مفتاح Web API هذا.</string>
     <string name="own_database_email">البريد الإلكتروني</string>
     <string name="own_database_password">كلمة المرور</string>
     <string name="own_database_old_password">كلمة المرور الحالية</string>

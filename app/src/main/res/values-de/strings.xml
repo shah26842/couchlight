@@ -624,6 +624,8 @@
     <string name="home_button_stop">Ausgeschaltet lassen</string>
     <string name="home_button_about">Couchlight braucht Androids Bedienungshilfen-Berechtigung, um auf die Home-Taste zu reagieren und zu sehen, wann der Startbildschirm des Fernsehers öffnet. Bildschirminhalte kann es nicht lesen. Schalte Couchlight auf der nächsten Seite ein.</string>
     <string name="home_button_no_page">Öffne die Bedienungshilfen in den TV-Einstellungen und schalte Couchlight dort ein.</string>
+    <string name="own_database_key">Web-API-Schlüssel</string>
+    <string name="own_database_wrong_key">Firebase kennt diesen Web-API-Schlüssel nicht.</string>
     <string name="own_database_email">E-Mail</string>
     <string name="own_database_password">Passwort</string>
     <string name="own_database_old_password">Aktuelles Passwort</string>

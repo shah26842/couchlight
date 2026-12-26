@@ -48,7 +48,13 @@ class Addon(val descriptor: JSONObject) {
      * [required]: extras it can't be asked without, with the value Stremio would pick (`genre` → "None").
      */
     class Catalog(val addon: Addon, val type: String, val id: String, val name: String, val pages: Boolean, val genres: List<String>,
-                  val required: Map<String, String> = emptyMap())
+                  val required: Map<String, String> = emptyMap()) {
+        /**
+         * A personal list, by its name alone, so any add-on can bring one. With a required extra it's for Discover only;
+         * without one it's a row on Home.
+         */
+        val isForYou get() = name.trim().equals("For you", ignoreCase = true)
+    }
 
     /**
      * Catalogs Home can show. One with a required extra is asked with that extra's default or first option, as

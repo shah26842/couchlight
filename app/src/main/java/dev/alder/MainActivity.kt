@@ -263,6 +263,8 @@ class MainActivity : Screen() {
     /** A grid of large posters under the focused title's art: My Alder and Discover. */
     private val Page.isGrid get() = this == Page.LIBRARY || this == Page.DISCOVER
     private var discover = DiscoverQuery()
+    private var forYouList: Addon.Catalog? = null // only when an add-on brings one
+    private var withoutForYou = false // Discover shows films only because no add-on has a For you list
     private var discoverLoaded = false // the profile's saved choice has been read
     private val discoverChips = mutableListOf<TextView>()
     private var pageWarning: View? = null
@@ -2171,22 +2173,34 @@ class MainActivity : Screen() {
      * the type, genre, decade, streaming service, language and order; the choice is kept per profile. Cards carry IMDb ids, so
      * they open, play and save like any other title.
      */
-    private fun showDiscover(g: Int) {
+    private fun showDiscover(g: Int, asked: Boolean = false) {
         if (g != generation) return
         if (!discoverLoaded) {
             discoverLoaded = true
             getSharedPreferences("home", MODE_PRIVATE).getString(discoverKey(), null)?.let { saved ->
                 runCatching { JSONObject(saved) }.getOrNull()?.let { j ->
-                    discover = DiscoverQuery(j.optString("type").takeIf { it in setOf("foryou", "movie", "series", "anime") } ?: "foryou", j.optInt("genre").takeIf { it > 0 },
+                    discover = DiscoverQuery(j.optString("type").takeIf { it in setOf(FOR_YOU, "movie", "series", "anime") } ?: FOR_YOU, j.optInt("genre").takeIf { it > 0 },
                         j.optInt("decade", -1).takeIf { it >= 0 }, j.optInt("service").takeIf { it > 0 }, j.optString("sort", "popular"),
                         j.optInt("year").takeIf { it > 0 }, j.optString("language").takeIf { it.isNotBlank() })
                 }
             }
         }
+        val key = profile.authKey
+        val saved = Stremio.savedAddons(key)
+        // The first page after signing in: the add-ons aren't known yet, and they decide what Discover opens on.
+        if (saved == null && !asked) return background({ Stremio.addons(key) }) { showDiscover(g, asked = true) }
+        forYouList = saved?.forYouList()
+        if (forYouList == null && discover.type == FOR_YOU) {
+            discover = discover.copy(type = "movie")
+            withoutForYou = true
+        } else if (forYouList != null && withoutForYou) {
+            discover = discover.copy(type = FOR_YOU)
+            withoutForYou = false
+        }
         rows.forEach { r -> r.cards.forEach { it.unload() } }
         rows.clear()
         content.removeAllViews()
-        if (discover.type == "foryou") return discoverGrid(g, emptyList(), emptyList(), emptyList())
+        if (discover.type == FOR_YOU) return discoverGrid(g, emptyList(), emptyList(), emptyList())
         val media = discover.media
         background({
             discoverLists.getOrPut(media) {
@@ -2208,6 +2222,7 @@ class MainActivity : Screen() {
     private fun chooseDiscover(query: DiscoverQuery) {
         if (query == discover) return
         discover = query
+        withoutForYou = false
         getSharedPreferences("home", MODE_PRIVATE).edit().putString(discoverKey(), JSONObject()
             .put("type", query.type).putOpt("genre", query.genre).putOpt("decade", query.decade)
             .putOpt("year", query.year).putOpt("service", query.service).put("sort", query.sort)
@@ -2233,12 +2248,12 @@ class MainActivity : Screen() {
                     }
                 }
             }
-            listOf("foryou" to R.string.for_you, "movie" to R.string.tab_movies, "series" to R.string.tab_shows, "anime" to R.string.tab_anime).forEach { (type, words) ->
+            listOfNotNull(forYouList?.let { FOR_YOU to R.string.for_you }, "movie" to R.string.tab_movies, "series" to R.string.tab_shows, "anime" to R.string.tab_anime).forEach { (type, words) ->
                 addChip(type, getString(words), type == q.type) {
                     if (type != q.type) chooseDiscover(q.copy(type = type, genre = null, service = null))
                 }
             }
-            if (q.type == "foryou") return@buildGridChips // a list of its own order: nothing to filter
+            if (q.type == FOR_YOU) return@buildGridChips // a list of its own order: nothing to filter
             val all = getString(R.string.filter_all)
             val genreOptions = listOf(all to null) + genres.filter { q.type != "anime" || it.first != ANIMATION }.map { it.second to it.first }
             pick(R.string.discover_genre, R.string.discover_all_genres, genreOptions, q.genre, margin = 24) { q.copy(genre = it as Int?) }
@@ -2262,9 +2277,11 @@ class MainActivity : Screen() {
         }
     }
 
-    /** An add-on's whole list, newest first, from its add-on: films and shows together. */
+    private fun List<Addon>.forYouList() = flatMap { it.catalogs }.firstOrNull { it.isForYou && it.required.isNotEmpty() }
+
+    /** An add-on's whole "For you" list in its own order: films and shows together. */
     private fun forYou(key: String, notForMe: Set<String>): Tmdb.Page {
-        val list = Stremio.addons(key).flatMap { it.catalogs }.firstOrNull { it.id == FOR_YOU_ALL }
+        val list = Stremio.addons(key).forYouList()
         val titles = list?.addon?.catalog(list, null as String?).orEmpty().filterNot { it.id in notForMe }
         return Tmdb.Page(titles, titles.size, last = true)
     }
@@ -2312,7 +2329,7 @@ class MainActivity : Screen() {
             val at = next
             val key = profile.authKey
             val notForMe = Library.savedNotForMe(this, profile.id)
-            background({ if (query.type == "foryou") forYou(key, notForMe) else Tmdb.discover(query, at, names) }) { r ->
+            background({ if (query.type == FOR_YOU) forYou(key, notForMe) else Tmdb.discover(query, at, names) }) { r ->
                 if (!current()) return@background
                 loading = false
                 r.fold({ answer ->
@@ -2382,8 +2399,8 @@ class MainActivity : Screen() {
         )
         val lowerId = c.id.lowercase()
         return when {
-            c.id == FOR_YOU_ALL -> null // Discover shows this one
-            c.id == "for-you" -> Shelf(Page.HOME,
+            c.isForYou && c.required.isNotEmpty() -> null // Discover shows this one
+            c.isForYou && (c.type == "movie" || c.type == "series") -> Shelf(Page.HOME,
                 getString(if (c.type == "movie") R.string.for_you_movies else R.string.for_you_shows), 0)
             c.addon.id.contains("watchly") && c.id.startsWith("watchly.item") -> Shelf(Page.HOME, homeRowName(c.name), 0)
             c.addon.id.contains("watchly") && c.id == "watchly.rec" -> Shelf(typePage, "Top Picks for You", 0)
@@ -3231,7 +3248,6 @@ class MainActivity : Screen() {
         const val GENRE_ROWS = 6 // genre rows at most on Shows and Movies
         const val CATALOG_WAIT = 6_000
         const val CATALOG_REFRESH = 15 * 60_000L // how old the add-ons' rows get before they're asked again
-        const val FOR_YOU_ALL = "for-you-all" // An add-on's one mixed list, which opens in Discover
         const val ADVANCE = 20_000L // ms each cinema title shows
         const val REVEAL_WAIT = 1200L // ms the cinema waits for a title's art and logo before showing its words anyway
     }

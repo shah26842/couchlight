@@ -626,6 +626,8 @@
     <string name="home_button_stop">Keep off</string>
     <string name="home_button_about">Couchlight needs Android\'s Accessibility permission to answer the Home button and to see when the TV\'s own home screen opens. It can\'t read what is on the screen. Turn on Couchlight on the page that opens.</string>
     <string name="home_button_no_page">Open Accessibility in the TV\'s settings and turn on Couchlight there.</string>
+    <string name="own_database_key">Web API key</string>
+    <string name="own_database_wrong_key">Firebase doesn\'t know this Web API key.</string>
     <string name="own_database_email">Email</string>
     <string name="own_database_password">Password</string>
     <string name="own_database_old_password">Current password</string>

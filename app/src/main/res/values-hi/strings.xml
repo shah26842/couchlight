@@ -624,6 +624,8 @@
     <string name="home_button_stop">बंद रखें</string>
     <string name="home_button_about">होम बटन पर जवाब देने और टीवी की अपनी होम स्क्रीन खुलने का पता लगाने के लिए Couchlight को Android की सुलभता अनुमति चाहिए। यह स्क्रीन पर मौजूद चीज़ें नहीं पढ़ सकता। खुलने वाले पेज पर Couchlight चालू करें।</string>
     <string name="home_button_no_page">टीवी की सेटिंग में सुलभता खोलें और वहाँ Couchlight चालू करें।</string>
+    <string name="own_database_key">Web API कुंजी</string>
+    <string name="own_database_wrong_key">Firebase इस Web API कुंजी को नहीं पहचानता।</string>
     <string name="own_database_email">ईमेल</string>
     <string name="own_database_password">पासवर्ड</string>
     <string name="own_database_old_password">मौजूदा पासवर्ड</string>

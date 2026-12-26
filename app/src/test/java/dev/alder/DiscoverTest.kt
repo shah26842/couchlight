@@ -38,7 +38,7 @@ class DiscoverTest {
         discoverUrl(q, 2, "CA", "en-CA", "2026-11-18", "k").substringAfter('?').split('&').associate { it.substringBefore('=') to it.substringAfter('=') }
 
     @Test fun popularMoviesAreTheStart() {
-        assertEquals("foryou", DiscoverQuery().type)
+        assertEquals(FOR_YOU, DiscoverQuery().type)
         val p = params(DiscoverQuery(type = "movie"))
         assertTrue(discoverUrl(DiscoverQuery(type = "movie"), 1, "CA", "en", "2026-11-18", "k").contains("/discover/movie?"))
         assertEquals("popularity.desc", p["sort_by"])

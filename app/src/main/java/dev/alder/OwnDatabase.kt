@@ -10,8 +10,9 @@ import java.security.MessageDigest
 import java.util.concurrent.Executors
 
 /**
- * A second copy of the library in our own Firestore database, next to Stremio's. Off until the viewer signs in with
- * Firebase Authentication (Settings › Storage); without that nothing is ever sent. The database's rules let in one user
+ * A second copy of the library in the viewer's own Firestore database, next to Stremio's. Off until the viewer signs in with
+ * Firebase Authentication (Settings › Storage), with their own project's Web API key; without that nothing is ever
+ * sent, and no project is named in this code. The database's rules let in one user
  * only, so another person's sign-in gets nothing. The TV keeps the session, never the password.
  *
  * The first sync copies the whole library; each later one, every save and every library load send what is newer. Saves
@@ -21,7 +22,6 @@ import java.util.concurrent.Executors
  */
 internal object OwnDatabase {
     private const val OURS = "couchlight:" // our own hidden library items: not titles
-    private const val DOCUMENTS = "projects/your-project/databases/(default)/documents"
     private const val BATCH = 100
     private const val LIKES_EVERY_MS = 12 * 3_600_000L
 
@@ -30,8 +30,6 @@ internal object OwnDatabase {
         val database: String = "https://firestore.googleapis.com",
         val accounts: String = "https://identitytoolkit.googleapis.com",
         val sessions: String = "https://securetoken.googleapis.com",
-        // Firebase's public settings for this project. Its API key names the project; it opens nothing by itself.
-        val settings: String = "https://your-project.web.app/__/firebase/init.json",
     )
 
     /** Why Firebase refused, by its own code (INVALID_LOGIN_CREDENTIALS, TOKEN_EXPIRED…). */
@@ -46,7 +44,6 @@ internal object OwnDatabase {
     private var prefs: SharedPreferences? = null
     internal val sender = Executors.newSingleThreadExecutor { Thread(it, "own-database").apply { isDaemon = true } }
     private val sessions = java.util.concurrent.ConcurrentHashMap<String, Session>()
-    @Volatile private var apiKey: String? = null
 
     fun init(context: Context) = init(context.getSharedPreferences("own_database", Context.MODE_PRIVATE))
 
@@ -73,24 +70,37 @@ internal object OwnDatabase {
     fun hasLikes(authKey: String) = read("likes", authKey) != null
 
     /** The session ended (a new password, a disabled user): saves wait until the viewer signs in again. */
-    fun needsSignIn(authKey: String) = read("ended", authKey) != null
+    fun needsSignIn(authKey: String) = read("ended", authKey) != null || !knowsProject(authKey)
 
-    /** Blocks. Throws [Refused] for a wrong password and the like. */
-    fun signIn(authKey: String, email: String, password: String) {
-        val answer = account("signInWithPassword", JSONObject().put("email", email).put("password", password))
+    /** The project is known from an earlier sign-in, so only the email and password are needed. */
+    fun knowsProject(authKey: String) = read("project", authKey) != null && read("key", authKey) != null
+
+    /**
+     * Blocks. Throws [Refused] for a wrong password and the like. [apiKey] is the project's Web API key: it names the
+     * project and opens nothing by itself. The session names the project's ID, so nobody has to type that.
+     */
+    fun signIn(authKey: String, email: String, password: String, apiKey: String = key(authKey)) {
+        val answer = account(apiKey, "signInWithPassword", JSONObject().put("email", email).put("password", password))
         val before = userId(authKey)
         val user = answer.getString("localId")
-        if (before != user) forget(authKey) // another user's database: nothing of the last one counts there
+        val project = projectOf(answer.getString("idToken"))
+        // Another user's or project's database: nothing of the last one counts there.
+        if (before != user || read("project", authKey)?.let { it != project } == true) forget(authKey)
         keepSession(authKey, answer.getString("idToken"), answer.getString("refreshToken"), answer.getString("expiresIn"))
         val id = account(authKey)
-        prefs?.edit()?.putString("email/$id", email)?.putString("user/$id", user)?.apply()
+        prefs?.edit()?.putString("email/$id", email)?.putString("user/$id", user)
+            ?.putString("project/$id", project)?.putString("key/$id", apiKey)?.apply()
     }
+
+    /** A Firebase session is a JWT, and its "aud" is the project's ID. */
+    private fun projectOf(token: String): String =
+        JSONObject(Library.decodeBase64(token.split('.')[1].replace('-', '+').replace('_', '/')).decodeToString()).getString("aud")
 
     /** Blocks. Asks for the [old] password too, since Firebase wants a fresh sign-in for this; it ends every other session. */
     fun changePassword(authKey: String, old: String, new: String) {
         val email = email(authKey)
-        val fresh = account("signInWithPassword", JSONObject().put("email", email).put("password", old)).getString("idToken")
-        account("update", JSONObject().put("idToken", fresh).put("password", new))
+        val fresh = account(key(authKey), "signInWithPassword", JSONObject().put("email", email).put("password", old)).getString("idToken")
+        account(key(authKey), "update", JSONObject().put("idToken", fresh).put("password", new))
         signIn(authKey, email, new)
     }
 
@@ -100,16 +110,17 @@ internal object OwnDatabase {
         val store = prefs ?: return
         val edit = store.edit()
         val id = account(authKey)
-        for (name in listOf("session", "email", "user", "ended", "sent", "likes", "likesAt")) edit.remove("$name/$id")
+        for (name in listOf("session", "email", "user", "project", "key", "ended", "sent", "likes", "likesAt")) edit.remove("$name/$id")
         store.all.keys.filter { it.startsWith(savePrefix(authKey)) }.forEach { edit.remove(it) }
         edit.apply()
         sessions.remove(id)
     }
 
-    private fun account(method: String, body: JSONObject) =
-        answer(Http.post("${hosts.accounts}/v1/accounts:$method?key=${key()}", body.put("returnSecureToken", true).toString()))
+    private fun account(apiKey: String, method: String, body: JSONObject) =
+        answer(Http.post("${hosts.accounts}/v1/accounts:$method?key=${URLEncoder.encode(apiKey, "UTF-8")}", body.put("returnSecureToken", true).toString()))
 
-    private fun key(): String = apiKey ?: JSONObject(Http.get(hosts.settings, strict = true)).getString("apiKey").also { apiKey = it }
+    private fun key(authKey: String): String = read("key", authKey) ?: throw Refused("SIGNED_OUT")
+    private fun documents(authKey: String) = "projects/${read("project", authKey) ?: throw Refused("SIGNED_OUT")}/databases/(default)/documents"
 
     private fun answer(body: String): JSONObject {
         val json = JSONObject(body)
@@ -132,7 +143,7 @@ internal object OwnDatabase {
         sessions[id]?.takeIf { it.until > System.currentTimeMillis() }?.let { return it.token }
         val refresh = read("session", authKey) ?: throw Refused("SIGNED_OUT")
         try {
-            val answer = answer(Http.post("${hosts.sessions}/v1/token?key=${key()}",
+            val answer = answer(Http.post("${hosts.sessions}/v1/token?key=${key(authKey)}",
                 JSONObject().put("grant_type", "refresh_token").put("refresh_token", refresh).toString()))
             keepSession(authKey, answer.getString("id_token"), answer.getString("refresh_token"), answer.getString("expires_in"))
         } catch (e: Refused) {
@@ -197,13 +208,13 @@ internal object OwnDatabase {
             val writes = batch.map { (key, fields) ->
                 JSONObject().put("update", JSONObject().put("name", home(authKey) + key.removePrefix(prefix)).put("fields", JSONObject(fields)))
             }
-            answer(Http.post("${hosts.database}/v1/$DOCUMENTS:commit", JSONObject().put("writes", JSONArray(writes)).toString(),
+            answer(Http.post("${hosts.database}/v1/${documents(authKey)}:commit", JSONObject().put("writes", JSONArray(writes)).toString(),
                 headers = signed(authKey)))
             taken(authKey, batch)
         }
     }
 
-    private fun home(authKey: String) = "$DOCUMENTS/users/${userId(authKey)}/"
+    private fun home(authKey: String) = "${documents(authKey)}/users/${userId(authKey)}/"
     private fun signed(authKey: String) = mapOf("Authorization" to "Bearer ${token(authKey)}")
 
     @Synchronized

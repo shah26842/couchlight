@@ -5,146 +5,121 @@ A TV app for Android TV and Google TV that shows your Stremio account: your libr
 Couchlight is a changed version of [Alder](https://github.com/aradhyas8/Alder) by aradhyas8, first changed in December 2026.
 It isn't made or supported by Alder or Stremio.
 
+- [Install it on a TV](#install-it-on-a-tv)
+- [What's different from Alder](#whats-different-from-alder)
+- [Optional: your own database (Firebase)](#optional-your-own-database-firebase)
+- [Optional: search with Gemini](#optional-search-with-gemini)
+- [Build](#build)
+- [Taking over changes from Alder](#taking-over-changes-from-alder)
+
 ## Install it on a TV
 
-Open this address in the Downloader app:
+Download the newest version on the TV and open the file:
 
-`your-project.web.app/app`
+`https://github.com/shah26842/couchlight/raw/download/couchlight.apk`
 
-It leads to the newest file on the [download branch](https://github.com/shah26842/couchlight/tree/download).
+After that, Couchlight updates itself: **Settings › About › Updates**.
 
 ## What's different from Alder
 
-Everything Couchlight does differently, by screen. "Files" are the main places in `app/src/main/java/dev/alder/`. "Conflict" says what to
-keep when Alder changes the same place. How to take over a new Alder version is [below](#taking-over-changes-from-alder).
-
 ### The app itself
 
-- **Name, icon and app ID.** Couchlight, `app.couchlight.tv`, so it installs next to Alder. The code keeps Alder's package name `dev.alder`,
-  which makes merging easier.
-  - Files: `app/build.gradle.kts`, `Screen.kt` (the wordmark), `ic_couchlight_mark.xml`, `drawable-nodpi/`, `app_name` and every text that said Alder.
-  - Conflict: keep ours. Texts that are new in Alder need "Alder" replaced.
-- **Own version numbers.** They count on from 2.1 and have nothing to do with Alder's.
-  - Conflict: keep ours, in `app/build.gradle.kts` and at the top of `CHANGELOG.md`. Alder's own entries stay under them.
-- **Own updates.** The app reads its newest version from `your-project.web.app/tv/latest.json` and checks the file's SHA-256 before installing it.
-  Alder's releases are signed with another key and could never install over it.
-  - Files: `Updates.kt`, `Http.stream` in `Http.kt`.
-  - Conflict: keep our address and the SHA-256 check.
-- **No crash reports.** The address is empty, which also hides "Send report".
-  - Files: `Crashes.kt`.
-  - Conflict: keep `ENDPOINT` empty.
-- **Left out:** Alder's website, docs, branding, crash worker and GitHub workflows (`site/`, `docs/`, `branding/`, `crash-worker/`, `.github/`, `.hallmark/`).
-  - Conflict: leave them out again.
+- Its own name, icon and app ID, so it installs next to Alder.
+- Its own version numbers, and updates from this repository. Each update is checked against its SHA-256 before it installs.
+- No crash reports are sent.
+- Alder's website, docs, branding and workflows are left out.
 
 ### Home and Discover
 
-- **The menu is a strip of icons on the left**, on Home and Search, instead of Alder's glass bar at the top. It opens with Left from the first
-  title of a row, and shows names only while the remote is in it. Settings is at the top, Apps at the bottom.
-  - Files: `SideMenu.kt`, `MainActivity.kt` (`leftToMenu`, `menuToPage`, `arrangeTabs`, every `EDGE` margin), `SearchActivity.kt`.
-  - Conflict: keep our menu. New buttons in Alder's bar go into `SideMenu`.
-- **Movies for you and Shows for you.** Two rows from an add-on, with names of their own. Discover opens on "For you", that add-on's full list
-  with films and shows together.
-  - Files: `MainActivity.kt` (`forYou`, `FOR_YOU_ALL`, the row names), `DiscoverQuery` in `Tmdb.kt`.
-  - Conflict: keep `foryou` as Discover's first and default type. It takes no filters.
-- **Big posters in the rows,** six across, on Home, Shows and Movies. Search and the title page keep Alder's size.
-  - Files: `MainActivity.kt` (`CARD_W`, `placeRows`, `HERO_GAP`). Conflict: keep our size and check that the title block still fits above the row.
-- **Continue Watching has wide cards** with the progress and the time left on the picture. A series shows its episode's own picture (`episodeStill`), or the show's when there is none or when episode pictures are blurred. The name and the caption below the card are gone. Settings has a switch back to posters (`wideContinue`).
-  - Files: `MainActivity.kt` (`continueNote`, the row made with `wide = true`), `MediaCardView.note` in `Cards.kt`.
-- **No genre buttons above the rows** on Shows, Movies and other catalog pages. Genres are in Discover, and the genre rows stay.
-  - Files: `MainActivity.kt` (Alder's `showGenreChips`, `markChip` and `settledGenres` are gone). Conflict: leave them out.
-- **Rows refresh by themselves.** Add-on rows are asked again every 15 minutes and when the app comes back after that long.
-  - Files: `MainActivity.kt` (`refreshCatalogs`, `rebuildCatalogs`).
-- **Continue Watching plays at once.** Hold OK for Info, another source, or to remove the title. Other rows still open the title's page.
-  - Files: `MainActivity.kt` (`continueRow` and the menu for holding OK).
-- **Home starts at Continue Watching.** The Home button, and OK on Home's name, go to that row's first title.
-  - Files: `MainActivity.kt` (`focusStart`, `toContinue`), `HOME_PRESSED` in `Launcher.kt`.
-- **Back never leaves the app.** From another page it goes Home, and on Home it stays there.
-  - Files: `MainActivity.onBackPressed`.
-- **The profile button opens Settings.** Alder shows a menu first. Switch profile is under Settings › Profile.
-  - Files: `MainActivity.kt`, `SearchActivity.kt`.
-- **Large lists open quickly.** My Couchlight and Discover build only the rows near the remote and add more while you scroll.
-  - Files: `MainActivity.kt` (`GRID_AHEAD`, `loadMoreSections`, `libraryIds`).
-  - Conflict: if Alder makes these grids faster in its own way, try theirs with a library of 600 titles or more before keeping ours.
-- **The picture behind the rows is smaller, at the top right**, and melts into a dark colour of its own. Alder fills the screen, where the bigger
-  posters would hide half of it. Discover and My Couchlight still have the full picture.
-  - Files: `SceneArt.corner`, `MainActivity.kt` (`cornered`, `artLook`, `topShade`).
-- **No name under the focused poster on Shows and Movies.** The length or seasons are in the title block, as on Home.
-  - Files: `MainActivity.kt` (`renderHero`, `showCaption`).
-- **How long an episode usually is**, in the title block of a show. It is the add-on's `runtime` for the show.
-  - Files: `MainActivity.kt` (`renderHero`).
+- A menu of slim icons on the left, instead of a bar at the top.
+- Bigger posters, six across, on Home, Shows and Movies.
+- Continue Watching shows wide cards with the episode's own picture, the progress and the time left. A setting brings back posters.
+- Continue Watching plays at once. Hold OK for more choices.
+- The picture behind the rows sits at the top right and fades into a dark colour of its own.
+- The length, the seasons and the usual episode length are under the title, not under the posters.
+- No genre buttons above the rows. Genres are in Discover.
+- Rows refresh by themselves every 15 minutes.
+- The Home button goes to the first title in Continue Watching, and Back never leaves the app.
+- The profile button opens Settings.
+- Large lists open quickly, because only the rows near the remote are built.
+- **For you lists.** If an add-on has a list called "For you", it gets rows on Home. If that list needs an option to be chosen, Discover opens
+  on it. Without such an add-on, nothing of this shows. No such add-on is part of this repository.
 
 ### Title pages
 
-- **Not for me**, on films and shows. Stremio has no dislike, so each one is a hidden library item, `couchlight:not-for-me:TYPE:ID`. Marked titles
-  leave the add-on rows and Discover's For you.
-  - Files: `Library.kt`, `Screen.saveNotForMe`, `DetailsActivity.buildMarkButtons`, `MainActivity.kt`.
-  - Conflict: never change the ID's form, because saved marks depend on it.
-- **Mark as watched**, on films, and undo it.
-  - Files: `Library.markTitleUnwatched`, `DetailsActivity.kt`, `MainActivity.markFilmWatched`.
-- **The picture melts into a dark colour taken from the picture itself**, so the words are always readable. Alder lays black shades over it.
-  - Files: `SceneArt.kt`, `DetailsActivity.kt`, `Screen.setWindowed` (`shaded = false`).
+- Like and Not for me. A heart from Stremio counts as a like.
+- Mark a film, one episode or a whole show as watched, and undo it.
+- A button to choose a source.
+- The name of the selected button shows below it.
+- The background melts into a dark colour taken from the picture, so the text stays readable.
 
 ### Sources
 
-- **A button for choosing a source**, next to Play on films and shows. Alder only has it behind holding OK on Play. It's hidden when Play is set to
-  show the sources itself.
-  - Files: `DetailsActivity.addWatch` (`sourcesButton`), `HeroControlFocus.SOURCES`.
-- **Largest file first**, in the list and for Play. Play uses the first add-on that answers and doesn't wait for the rest. Settings › Sort sources
-  brings back Alder's best match.
-  - Files: `StreamsResolver.kt` (`bySize`, `rankBySize`), `StreamsActivity.kt` (`largestFirst`).
-  - Conflict: take Alder's improvements to its best match, and keep Size as the default.
-- **Resume uses the last source** and asks the add-ons again only when that one fails.
-  - Files: `LastSource` in `StreamsResolver.kt`, `PlayerActivity.kt`.
-- **Skips a debrid service's "downloading" clip.** When a source turns out to be a clip of two minutes or less, the next largest file plays, this
-  time from all add-ons.
-  - Files: `PlayerActivity.kt` (`placeholderClip`, `isClip`, `skipClip`), `StreamsResolver.resolve(all = …)`, `Failure.NOT_READY`.
-- **More in the list:** the source that is playing now, and each source's average bitrate.
-  - Files: `StreamsActivity.kt` (`samePlaying`, `averageBitrate`).
-- **More size limits:** 45, 50, 55 and 60 GB.
-  - Files: `SettingsActivity.kt`.
+- The largest file comes first, within your size limit, which goes up to 60 GB. A setting brings back Alder's best match.
+- Play uses the first add-on that answers. Resume uses the source from last time.
+- A debrid service's short "downloading" clip is skipped, and the next largest file plays.
+- The list shows which source is playing and each source's average bitrate.
 
 ### Player
 
-- **The title breathes while a video loads**, without buttons on top. After a skip or a slow moment, a smaller one replaces Alder's ring.
-  - Files: `TitleCard.kt`, `PlayerActivity.showLoading`. `showControls` does nothing until the picture is there.
-- **Intros skip by themselves**, with Undo, but never in a season's first episode. Times come from the file's chapters, then IntroDB, then
-  TheIntroDB. A guess only gets a button, for 5 seconds. A known intro's button goes at the earliest end
-  that any source or chapter gives (`SkipIntro.buttonEnd`). Settings › Skip intros can make it always a button, or turn it off.
-  - Files: `SkipIntro.kt`, `IntroSegment.sure` in `TimelineMarkers.kt`, `PlayerActivity.kt` (the "skip intro" part).
-- **Subtitle size and position in percent**, as in Stremio. They start at 60% and 3%, and also apply to picture subtitles.
-  While the controls show, subtitles go to the top of the picture.
-  - Files: `SubtitleLayout.kt`, `PlayerActivity.placeSubtitles`, `SettingsActivity.kt`.
-  - Conflict: ours replaces Alder's Small to Extra large. Settings are saved as `subPercent` and `subOffset`, not Alder's `subSize`.
-- **Subtitle timing and color in one place.** Alder also has them under the subtitle list; here they are only under Sync & Style.
-  - Files: `PlayerActivity.openOptions`. Conflict: leave out the "Quick timing" card again.
-- **An episode's year** is next to its season and number in the player.
-  - Files: `PlayerActivity.kt` (`episodeLine`).
-- **An Episodes button** beside Next episode lists the season's episodes that have aired, with their pictures. Picking one plays it.
-  - Files: `PlayerActivity.kt` (`seasonEpisodes`, `openEpisodes`, `playEpisode`), `Screen.choose` (`picture`), `ic_episodes.xml`.
-- **Pauses when the TV goes off** and stays paused until someone presses Play.
-  - Files: `TvOff.kt`, `PlayerActivity.tvWentOff`, `PlaybackCheckpoint.stayPaused`.
+- The title breathes on the screen while a video loads.
+- Intros skip by themselves, with Undo, except in a season's first episode.
+- Subtitle size and position in percent. Subtitles move to the top while the controls show.
+- An Episodes button with pictures, and the episode's year.
+- Like and Not for me, instead of playback speed and info.
+- Playback pauses when the TV goes off.
 
-### Search
+### Search and the TV itself
 
-- **Listens as soon as it opens.** Back leaves the keyboard.
-  - Files: `SearchActivity.listen`.
-- **Finds titles from a description with Gemini.** Off until the viewer enters their own key under Settings › Add-ons.
-  - Files: `Gemini.kt`, `Tmdb.find`, `SearchActivity.kt` (`askGemini`), `SettingsActivity.geminiRow`.
-  - Conflict: a key never goes into the code.
+- Search listens as soon as it opens.
+- With your own key, Gemini finds titles from a description.
+- An Apps page with the TV's other apps, the Play Store and settings.
+- Couchlight can take over the TV's Home button. This is off until you turn it on.
 
-### The TV itself
+### Your own database
 
-- **Apps**, top right on Home: the TV's other apps, the Play Store and settings.
-  - Files: `AppsActivity.kt`, the `queries` in `AndroidManifest.xml`.
-- **Home button.** Couchlight can be the TV's home screen, and holding Home opens quick settings. Off until it is turned on in Settings › Home button.
-  - Files: `Launcher.kt`, `home_service.xml`, `HomeActivity` and `HomeService` in `AndroidManifest.xml`.
+- A second copy of your library, likes and dislikes in your own Firestore database. This is off until you sign in.
 
-### Own database
+## Optional: your own database (Firebase)
 
-- **A second copy of the library, likes and dislikes in Firestore**, next to Stremio's. Off until someone signs in under Settings › Storage, and the
-  database's rules let in one user only.
-  - Files: `OwnDatabase.kt`, its calls in `Stremio.kt` and `Failures.kt`, `SettingsActivity.ownDatabaseRow`, `PhoneEntry.kt` (two boxes on the phone's page).
-  - Conflict: if Alder changes how it loads or saves the library, `OwnDatabase.learn` and `OwnDatabase.save` must still see every load and save.
+Couchlight can keep a copy of what you watch, like and dislike in a Firebase project of your own, next to Stremio's. Nothing is sent anywhere
+until you set this up, and this app has no Firebase project built in. The free Spark plan is enough for one person.
+
+1. **Create a project** in the [Firebase console](https://console.firebase.google.com). Google Analytics isn't needed.
+2. **Turn on sign-in.** Open **Authentication › Sign-in method** and enable **Email/Password**.
+3. **Add yourself.** Under **Authentication › Users**, choose **Add user** and enter an email and a strong password. Then copy the **User UID** from the list.
+4. **Create the database.** Open **Firestore Database**, choose **Create database**, keep the ID `(default)` and start in production mode.
+5. **Let only yourself in.** Under **Firestore Database › Rules**, paste this with your own User UID and choose **Publish**:
+
+   ```
+   rules_version = '2';
+   service cloud.firestore {
+     match /databases/{database}/documents {
+       match /users/{uid}/{document=**} {
+         allow read, write: if request.auth != null
+                            && request.auth.uid == uid
+                            && uid == 'YOUR-USER-UID';
+       }
+     }
+   }
+   ```
+
+   Everything that no rule mentions stays closed.
+6. **Find the Web API key.** Open **Project settings › General**. If no key is shown, add a web app under **Your apps** and copy `apiKey` from its config.
+7. **Sign in on the TV.** Open **Settings › Storage › My own database** and scan the code with a phone on the same Wi-Fi. Enter the Web API key,
+   your email and your password.
+
+The TV then copies your library and keeps both places up to date. The Web API key only names your project; the rules and your password protect the
+data. The TV keeps a session, not your password. You can change the password or sign out in the same place.
+
+## Optional: search with Gemini
+
+1. Open [Google AI Studio's API keys page](https://aistudio.google.com/apikey) and accept the terms.
+2. Copy the key it made for you, or choose **Create API key**.
+3. On the TV, open **Settings › Add-ons › Gemini in Search** and enter the key with your phone.
+
+The key stays on the TV. Google gets the words you search for, not what you watch. The free tier has a daily limit, and Google's terms decide what
+it may be used for.
 
 ## Build
 
@@ -153,9 +128,7 @@ Needs Java 21, Gradle 9.4.1 and the Android SDK (platform 36, build-tools 36.0.0
     gradle assembleRelease testDebugUnitTest
 
 If Maven Central refuses downloads, add `-I tools/mirror.gradle.kts`. Signing reads `keystore.properties`, which is never in
-this repository: Android only accepts an update signed with the same key.
-
-For each release, raise `versionCode` and `versionName` in `app/build.gradle.kts` and add the version to `CHANGELOG.md`.
+this repository: Android only accepts an update signed with the same key. Building your own version? Use your own key, app ID and update address.
 
 ## Taking over changes from Alder
 
@@ -174,19 +147,12 @@ The two repositories share no history, so tell Git once per clone where they met
     git switch -c alder-update
     git merge --squash alder/main                  # undo with: git reset --hard
 
-`--squash` keeps Alder's history, with its many pictures, out of this repository. Then:
-
-1. Read what is new in Alder's `CHANGELOG.md` and compare it with the list above.
+1. Compare what is new in Alder's `CHANGELOG.md` with the list above.
 2. Alder changed something that isn't on the list: take Alder's version.
 3. Only the surrounding code changed: take Alder's code and put our change back in.
-4. **Alder changed the same behaviour as we did, or built the same feature: ask the owner which one to keep.** Say what each one does.
-5. Files we left out come back as "deleted by us", or as new files in those folders: delete them again.
-6. Every new text needs all 8 languages (`values` and the 7 `values-…` folders). The tests check this.
-7. Run the build and the tests, update the table above and this list, and try it on a TV before releasing.
-
-Most conflicts will be in `PlayerActivity.kt`, `MainActivity.kt`, `StreamsActivity.kt`, `StreamsResolver.kt`, `SearchActivity.kt`,
-`SettingsActivity.kt`, `DetailsActivity.kt`, `Screen.kt` and the `strings.xml` files. These files are only ours and never conflict: `AppsActivity.kt`,
-`Gemini.kt`, `Launcher.kt`, `OwnDatabase.kt`, `SceneArt.kt`, `SideMenu.kt`, `SkipIntro.kt`, `SubtitleLayout.kt`, `TitleCard.kt` and `TvOff.kt`.
+4. **Alder changed the same behaviour as we did, or built the same feature: ask the owner which one to keep.**
+5. Leave out what we left out, and give every new text all 8 languages.
+6. Run the build and the tests, and update the table and the list above.
 
 When Couchlight itself changes, add it to the list in the same commit.
 

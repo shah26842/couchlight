@@ -13,12 +13,15 @@ import org.junit.Test
 import java.net.InetSocketAddress
 import java.util.concurrent.CopyOnWriteArrayList
 
+/** A session as Firebase makes it: its middle part says {"aud":"their-project"}. */
+private const val ID_1 = "head.eyJhdWQiOiJ0aGVpci1wcm9qZWN0In0.sign"
+
 class OwnDatabaseTest {
     private class Request(val path: String, val body: String, val signedAs: String?)
 
     private val requests = CopyOnWriteArrayList<Request>()
     private var commit = 200 to "{}"
-    private var signIn = 200 to """{"idToken":"id-1","refreshToken":"refresh-1","expiresIn":"3600","localId":"me"}"""
+    private var signIn = 200 to """{"idToken":"$ID_1","refreshToken":"refresh-1","expiresIn":"3600","localId":"me"}"""
     private var renew = 200 to """{"id_token":"id-2","refresh_token":"refresh-2","expires_in":"3600"}"""
     private var titles = "{}"
     private lateinit var server: HttpServer
@@ -32,7 +35,6 @@ class OwnDatabaseTest {
             val path = exchange.requestURI.path
             requests += Request(path, exchange.requestBody.readBytes().decodeToString(), exchange.requestHeaders.getFirst("Authorization"))
             val (code, body) = when {
-                path == "/init.json" -> 200 to """{"apiKey":"public"}"""
                 path.contains("accounts:") -> signIn
                 path == "/v1/token" -> renew
                 path.endsWith(":commit") -> commit
@@ -44,7 +46,7 @@ class OwnDatabaseTest {
         }
         server.start()
         val at = "http://127.0.0.1:${server.address.port}"
-        OwnDatabase.hosts = OwnDatabase.Hosts(at, at, at, "$at/init.json")
+        OwnDatabase.hosts = OwnDatabase.Hosts(at, at, at)
         OwnDatabase.init(store)
     }
 
@@ -73,27 +75,27 @@ class OwnDatabaseTest {
 
     @Test
     fun oneProfilesSignInIsNotUsedForAnother() {
-        OwnDatabase.signIn("mine", "me@example.com", "secret")
+        OwnDatabase.signIn("mine", "me@example.com", "secret", "public")
         assertTrue(OwnDatabase.isOn("mine"))
         assertFalse(OwnDatabase.isOn("theirs"))
     }
 
     @Test
     fun keepsTheSessionButNeverThePassword() {
-        OwnDatabase.signIn("mine", "me@example.com", "my secret")
+        OwnDatabase.signIn("mine", "me@example.com", "my secret", "public")
         assertFalse(store.all.values.any { "my secret" in it.toString() })
         assertFalse(store.all.keys.any { "mine" in it })
     }
 
     @Test
     fun writesTitlesAndMarksAsTheSignedInUser() {
-        OwnDatabase.signIn("mine", "me@example.com", "secret")
+        OwnDatabase.signIn("mine", "me@example.com", "secret", "public")
         val mark = Library.newItem(Library.notForMeId("series", "tt2"), "other", "A Show", null).also { Library.setMark(it, true) }
         val like = Library.newItem(Library.likedId("movie", "tt3"), "other", "A Film", null).also { Library.setMark(it, true) }
         OwnDatabase.queue("mine", listOf(film(), mark, like))
         OwnDatabase.send("mine")
         val request = commits().single()
-        assertEquals("Bearer id-1", request.signedAs)
+        assertEquals("Bearer $ID_1", request.signedAs)
         val writes = written(request)
         assertEquals(setOf("titles/tt1", "marks/tt2", "marks/tt3"), writes.keys)
         assertEquals("2", writes.getValue("titles/tt1").getJSONObject("timesWatched").getString("integerValue"))
@@ -109,7 +111,7 @@ class OwnDatabaseTest {
         titles = """{"documents":[
             {"name":"x/users/me/titles/tt1","fields":{"modified":{"stringValue":"2026-01-01T00:00:00.000Z"}}},
             {"name":"x/users/me/titles/tt2","fields":{"modified":{"stringValue":"2026-01-01T00:00:00.000Z"}}}]}"""
-        OwnDatabase.signIn("mine", "me@example.com", "secret")
+        OwnDatabase.signIn("mine", "me@example.com", "secret", "public")
         // The hearts' server isn't part of this test: asked just now.
         val account = store.all.keys.first { it.startsWith("session/") }.removePrefix("session/")
         store.edit().putString("likesAt/$account", System.currentTimeMillis().toString()).apply()
@@ -122,7 +124,7 @@ class OwnDatabaseTest {
 
     @Test
     fun aRefusedSaveWaitsAndTheNewestOneIsSentLater() {
-        OwnDatabase.signIn("mine", "me@example.com", "secret")
+        OwnDatabase.signIn("mine", "me@example.com", "secret", "public")
         commit = 403 to """{"error":{"code":403,"message":"Missing or insufficient permissions.","status":"PERMISSION_DENIED"}}"""
         OwnDatabase.queue("mine", listOf(film(modified = "2026-01-02T00:00:00.000Z")))
         val error = runCatching { OwnDatabase.send("mine") }.exceptionOrNull()
@@ -137,7 +139,7 @@ class OwnDatabaseTest {
 
     @Test
     fun afterARestartTheSessionIsRenewedAndAnEndedOneAsksToSignInAgain() {
-        OwnDatabase.signIn("mine", "me@example.com", "secret")
+        OwnDatabase.signIn("mine", "me@example.com", "secret", "public")
         OwnDatabase.init(store) // as after a restart: only what is on disk is left
         OwnDatabase.queue("mine", listOf(film()))
         OwnDatabase.send("mine")
@@ -149,22 +151,36 @@ class OwnDatabaseTest {
         assertTrue(runCatching { OwnDatabase.send("mine") }.isFailure)
         assertTrue(OwnDatabase.needsSignIn("mine"))
         assertEquals(1, OwnDatabase.waiting("mine"))
-        OwnDatabase.signIn("mine", "me@example.com", "new secret")
+        OwnDatabase.signIn("mine", "me@example.com", "new secret", "public")
         assertFalse(OwnDatabase.needsSignIn("mine"))
         assertEquals(1, OwnDatabase.waiting("mine")) // kept for the same user
     }
 
     @Test
+    fun theProjectComesFromTheSessionAndTheKeyIsAskedOnlyOnce() {
+        assertFalse(OwnDatabase.knowsProject("mine"))
+        assertTrue(runCatching { OwnDatabase.signIn("mine", "me@example.com", "secret") }.isFailure) // no key yet
+        OwnDatabase.signIn("mine", "me@example.com", "secret", "public")
+        assertTrue(OwnDatabase.knowsProject("mine"))
+        OwnDatabase.signIn("mine", "me@example.com", "secret")
+        OwnDatabase.queue("mine", listOf(film()))
+        OwnDatabase.send("mine")
+        assertEquals("/v1/projects/their-project/databases/(default)/documents:commit", commits().single().path)
+        OwnDatabase.forget("mine")
+        assertFalse(OwnDatabase.knowsProject("mine"))
+    }
+
+    @Test
     fun aWrongPasswordChangesNothing() {
         signIn = 400 to """{"error":{"code":400,"message":"INVALID_LOGIN_CREDENTIALS"}}"""
-        val error = runCatching { OwnDatabase.signIn("mine", "me@example.com", "wrong") }.exceptionOrNull()
+        val error = runCatching { OwnDatabase.signIn("mine", "me@example.com", "wrong", "public") }.exceptionOrNull()
         assertEquals("INVALID_LOGIN_CREDENTIALS", (error as OwnDatabase.Refused).reason)
         assertFalse(OwnDatabase.isOn("mine"))
     }
 
     @Test
     fun signingOutForgetsEverythingOnTheTv() {
-        OwnDatabase.signIn("mine", "me@example.com", "secret")
+        OwnDatabase.signIn("mine", "me@example.com", "secret", "public")
         OwnDatabase.queue("mine", listOf(film()))
         OwnDatabase.forget("mine")
         assertTrue(store.all.isEmpty())

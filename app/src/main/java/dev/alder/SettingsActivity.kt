@@ -774,6 +774,7 @@ class SettingsActivity : Screen() {
                 null -> getString(R.string.check_connection)
                 "PERMISSION_DENIED" -> getString(R.string.own_database_not_allowed, OwnDatabase.userId(key))
                 "INVALID_LOGIN_CREDENTIALS", "INVALID_PASSWORD", "EMAIL_NOT_FOUND", "INVALID_EMAIL" -> getString(R.string.own_database_wrong)
+                "API" -> getString(R.string.own_database_wrong_key) // "API key not valid…"
                 else -> getString(R.string.own_database_refused, refused)
             }) {}
         }
@@ -781,8 +782,14 @@ class SettingsActivity : Screen() {
             value.text = getString(R.string.own_database_syncing)
             background({ OwnDatabase.sync(key, Stremio.library(key), asked = true) }, OwnDatabase.sender) { r -> r.fold({ show() }, ::failed) }
         }
-        fun signIn() = askTwoOnPhone(R.string.own_database, R.string.own_database_email, R.string.own_database_password) { email, password ->
-            background({ OwnDatabase.signIn(key, email, password) }, OwnDatabase.sender) { r -> r.fold({ sync() }, ::failed) }
+        fun signIn() {
+            val login = arrayOf(R.string.own_database_email to false, R.string.own_database_password to true)
+            if (OwnDatabase.knowsProject(key)) return askSeveralOnPhone(R.string.own_database, *login) { (email, password) ->
+                background({ OwnDatabase.signIn(key, email, password) }, OwnDatabase.sender) { r -> r.fold({ sync() }, ::failed) }
+            }
+            askSeveralOnPhone(R.string.own_database, R.string.own_database_key to false, *login) { (apiKey, email, password) ->
+                background({ OwnDatabase.signIn(key, email, password, apiKey) }, OwnDatabase.sender) { r -> r.fold({ sync() }, ::failed) }
+            }
         }
         value = actionRow(getString(R.string.own_database), "", getString(R.string.own_database_hint)) {
             if (!OwnDatabase.isOn(key) || OwnDatabase.needsSignIn(key)) return@actionRow signIn()
@@ -790,8 +797,8 @@ class SettingsActivity : Screen() {
                 getString(R.string.own_database_sign_out)), getString(R.string.own_database_account, OwnDatabase.email(key), OwnDatabase.userId(key))) { i ->
                 when (i) {
                     0 -> sync()
-                    1 -> askTwoOnPhone(R.string.own_database_change, R.string.own_database_old_password, R.string.own_database_new_password,
-                        firstSecret = true) { old, new ->
+                    1 -> askSeveralOnPhone(R.string.own_database_change, R.string.own_database_old_password to true,
+                        R.string.own_database_new_password to true) { (old, new) ->
                         background({ OwnDatabase.changePassword(key, old, new) }, OwnDatabase.sender) { r ->
                             r.fold({ show(); toast(R.string.own_database_changed) }, ::failed)
                         }

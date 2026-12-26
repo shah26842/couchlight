@@ -712,13 +712,16 @@ abstract class Screen : Activity() {
     protected fun askOnPhone(title: Int, initial: String = "", done: (String) -> Unit) = askOnPhone(title, R.string.phone_entry_scan,
         listOf(PhoneBox(getString(R.string.phone_page_label))), { askText(title, R.string.action_ok, initial = initial, done = done) }) { done(it) }
 
-    /** Two texts at once, the second one hidden ([firstSecret]: the first too): a sign-in, or an old and a new password. */
-    protected fun askTwoOnPhone(title: Int, first: Int, second: Int, firstSecret: Boolean = false, done: (String, String) -> Unit) =
-        askOnPhone(title, R.string.own_database_scan, listOf(PhoneBox(getString(first), firstSecret), PhoneBox(getString(second), true)), {
-            askText(first, R.string.action_ok, secret = firstSecret) { one ->
-                if (one.isNotEmpty()) askText(second, R.string.action_ok, secret = true) { two -> if (two.isNotEmpty()) done(one, two) }
-            }
-        }) { typed -> done(typed.substringBefore('\n'), typed.substringAfter('\n')) }
+    /** Several texts at once, each with its label and whether it's hidden: a sign-in, or an old and a new password. */
+    protected fun askSeveralOnPhone(title: Int, vararg boxes: Pair<Int, Boolean>, done: (List<String>) -> Unit) {
+        fun type(typed: List<String>) {
+            val (label, secret) = boxes.getOrNull(typed.size) ?: return done(typed)
+            askText(label, R.string.action_ok, secret = secret) { if (it.isNotEmpty()) type(typed + it) }
+        }
+        askOnPhone(title, R.string.own_database_scan, boxes.map { (label, secret) -> PhoneBox(getString(label), secret) }, { type(emptyList()) }) {
+            done(it.split('\n'))
+        }
+    }
 
     private fun askOnPhone(title: Int, scan: Int, boxes: List<PhoneBox>, type: () -> Unit, done: (String) -> Unit) {
         val dialog = android.app.Dialog(this).apply { requestWindowFeature(android.view.Window.FEATURE_NO_TITLE) }
