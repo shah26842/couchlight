@@ -185,10 +185,7 @@
     <string name="timing_reset">Redefinir sincronia (0.0s)</string>
     <string name="subtitle_appearance">Aparência das legendas</string>
     <string name="subtitle_size">Tamanho</string>
-    <string name="size_small">Pequeno</string>
-    <string name="size_medium">Médio</string>
     <string name="size_large">Grande</string>
-    <string name="size_extra_large">Muito grande</string>
     <string name="color">Cor</string>
     <string name="background_box">Fundo</string>
     <string name="sleep_timer">Timer para dormir</string>
@@ -269,6 +266,8 @@
     <string name="subs_always">Sempre ativadas</string>
     <string name="subs_foreign">Só com áudio estrangeiro</string>
     <string name="subtitle_size_hint">O tamanho das legendas na tela.</string>
+    <string name="subtitle_position">Posição</string>
+    <string name="subtitle_position_hint">A altura das legendas acima da borda inferior da imagem.</string>
     <string name="subtitle_color_hint">A cor do texto das legendas.</string>
     <string name="subtitle_background">Fundo das legendas</string>
     <string name="subtitle_background_hint">Um fundo escuro atrás das legendas mantém tudo legível em cenas claras.</string>

@@ -184,10 +184,7 @@
     <string name="timing_reset">Timing zurücksetzen (0.0s)</string>
     <string name="subtitle_appearance">Untertitel-Darstellung</string>
     <string name="subtitle_size">Größe</string>
-    <string name="size_small">Klein</string>
-    <string name="size_medium">Mittel</string>
     <string name="size_large">Groß</string>
-    <string name="size_extra_large">Sehr groß</string>
     <string name="color">Farbe</string>
     <string name="background_box">Hintergrund</string>
     <string name="sleep_timer">Sleep-Timer</string>
@@ -268,6 +265,8 @@
     <string name="subs_always">Immer an</string>
     <string name="subs_foreign">Nur bei fremdsprachigem Ton</string>
     <string name="subtitle_size_hint">Wie groß Untertitel auf dem Bildschirm sind.</string>
+    <string name="subtitle_position">Position</string>
+    <string name="subtitle_position_hint">Wie weit Untertitel über dem unteren Bildrand stehen.</string>
     <string name="subtitle_color_hint">Die Farbe des Untertiteltexts.</string>
     <string name="subtitle_background">Untertitel-Hintergrund</string>
     <string name="subtitle_background_hint">Ein dunkler Kasten hinter den Untertiteln hält sie in hellen Szenen lesbar.</string>

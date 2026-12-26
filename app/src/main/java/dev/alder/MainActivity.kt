@@ -2694,10 +2694,12 @@ class MainActivity : Screen() {
         }
     }
 
-    /** Hold OK on a Continue Watching title: choose a source yourself, or take the title off the row. */
+    /** Hold OK on a Continue Watching title: open its page, choose a source yourself, or take the title off the row. */
     private fun continueMenu(item: Item) {
-        choose(item.name, listOf(getString(R.string.action_choose_source), getString(R.string.action_remove_from_continue))) { selected ->
-            if (selected == 0) return@choose play(item, pick = true)
+        choose(item.name, listOf(getString(R.string.player_info), getString(R.string.action_choose_source),
+            getString(R.string.action_remove_from_continue))) { selected ->
+            if (selected == 0) return@choose openDetails(item)
+            if (selected == 1) return@choose play(item, pick = true)
             val original = library.firstOrNull { it.optString("_id") == item.id } ?: return@choose
             val updated = JSONObject(original.toString())
             val offset = Library.hideFromContinueWatching(updated)
@@ -2929,8 +2931,9 @@ class MainActivity : Screen() {
                     showHero(item)
                 } else main.post { if (!view.hasFocus()) pendingUpdate?.let { pendingUpdate = null; it() } }
             }
-            // A channel has no title page to show: OK plays it, and holding OK lists its sources.
-            setOnClickListener { if (item.live) play(item) else openDetails(item) }
+            // A channel has no title page to show: OK plays it, and holding OK lists its sources. Continue Watching goes
+            // on where it was; its title page is under holding OK.
+            setOnClickListener { if (item.live || continueRow) play(item) else openDetails(item) }
             if (grid && page == Page.LIBRARY) setOnLongClickListener { listMenu(item); true }
             else if (continueRow) setOnLongClickListener { continueMenu(item); true }
             else setOnLongClickListener { rowMenu(this@Row, item); true }

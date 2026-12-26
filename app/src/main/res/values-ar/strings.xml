@@ -189,10 +189,7 @@
     <string name="timing_reset">إعادة ضبط التوقيت (0.0 ث)</string>
     <string name="subtitle_appearance">مظهر الترجمة</string>
     <string name="subtitle_size">الحجم</string>
-    <string name="size_small">صغير</string>
-    <string name="size_medium">متوسط</string>
     <string name="size_large">كبير</string>
-    <string name="size_extra_large">كبير جدًا</string>
     <string name="color">اللون</string>
     <string name="background_box">مربّع خلفية</string>
     <string name="sleep_timer">مؤقت النوم</string>
@@ -273,6 +270,8 @@
     <string name="subs_always">تشغيل دائمًا</string>
     <string name="subs_foreign">للصوت بلغة أخرى فقط</string>
     <string name="subtitle_size_hint">حجم الترجمة على الشاشة.</string>
+    <string name="subtitle_position">الموضع</string>
+    <string name="subtitle_position_hint">ارتفاع الترجمة عن أسفل الصورة.</string>
     <string name="subtitle_color_hint">لون نص الترجمة.</string>
     <string name="subtitle_background">خلفية الترجمة</string>
     <string name="subtitle_background_hint">تحافظ الخلفية الداكنة على وضوح الترجمة في المشاهد الساطعة.</string>

@@ -185,10 +185,7 @@
     <string name="timing_reset">Azzera sincro (0.0s)</string>
     <string name="subtitle_appearance">Aspetto dei sottotitoli</string>
     <string name="subtitle_size">Dimensione</string>
-    <string name="size_small">Piccola</string>
-    <string name="size_medium">Media</string>
     <string name="size_large">Grande</string>
-    <string name="size_extra_large">Molto grande</string>
     <string name="color">Colore</string>
     <string name="background_box">Sfondo</string>
     <string name="sleep_timer">Timer di spegnimento</string>
@@ -269,6 +266,8 @@
     <string name="subs_always">Sempre attivi</string>
     <string name="subs_foreign">Solo con audio straniero</string>
     <string name="subtitle_size_hint">Quanto sono grandi i sottotitoli sullo schermo.</string>
+    <string name="subtitle_position">Posizione</string>
+    <string name="subtitle_position_hint">Quanto stanno in alto i sottotitoli rispetto al bordo inferiore dell’immagine.</string>
     <string name="subtitle_color_hint">Il colore del testo dei sottotitoli.</string>
     <string name="subtitle_background">Sfondo sottotitoli</string>
     <string name="subtitle_background_hint">Un riquadro scuro dietro i sottotitoli li mantiene leggibili nelle scene chiare.</string>

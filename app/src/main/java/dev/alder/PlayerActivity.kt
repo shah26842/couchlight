@@ -22,6 +22,7 @@ import android.widget.ScrollView
 import android.widget.TextClock
 import android.widget.TextView
 import androidx.media3.common.C
+import androidx.media3.common.text.Cue
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -55,9 +56,9 @@ import androidx.media3.extractor.ExtractorsFactory
 import androidx.media3.extractor.mp3.Mp3Extractor
 import androidx.media3.extractor.text.DefaultSubtitleParserFactory
 import androidx.media3.extractor.text.SubtitleExtractor
+import androidx.media3.common.text.CueGroup
 import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.PlayerView
-import androidx.media3.ui.SubtitleView
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
@@ -544,7 +545,7 @@ class PlayerActivity : Screen() {
             useController = false
             setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER)
             // Settings' size, color and background, with a shadow so text holds up on bright scenes either way.
-            subtitleView?.setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * Settings.subtitleSize(context) / 100f)
+            subtitleView?.setApplyEmbeddedFontSizes(false) // a file's own size would overrule the viewer's
             subtitleView?.setStyle(CaptionStyleCompat(Settings.subtitleColor(context),
                 if (Settings.subtitleBackground(context)) 0xB3000000.toInt() else Color.TRANSPARENT, Color.TRANSPARENT,
                 CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW, Color.BLACK, null))
@@ -607,6 +608,14 @@ class PlayerActivity : Screen() {
             nextCell.visibility = if (isTrailer || nextVideo() == null) View.GONE else View.VISIBLE
         }
 
+        placeSubtitles()
+        // Added after the view's own listener, so this has the last word on each new line.
+        player.addListener(object : Player.Listener {
+            override fun onCues(cueGroup: CueGroup) {
+                cues = cueGroup.cues
+                placeSubtitles()
+            }
+        })
         player.addListener(object : Player.Listener {
             override fun onPlayerError(e: PlaybackException) {
                 val format = (e as? ExoPlaybackException)?.rendererFormat
@@ -2508,12 +2517,24 @@ class PlayerActivity : Screen() {
         layoutParams = LinearLayout.LayoutParams(dp(if (primary) 70 else 62), dp(76))
     }
 
+    private var cues = emptyList<Cue>()
+
+    /** The current subtitles at the viewer's size and position. */
+    private fun placeSubtitles() {
+        val size = Settings.subtitleSize(this)
+        val room = SubtitleLayout.room(Settings.subtitleOffset(this), shown)
+        val subs = view.subtitleView ?: return
+        subs.setFractionalTextSize(SubtitleLayout.textFraction(size))
+        subs.setBottomPaddingFraction(room)
+        subs.setCues(cues.map { SubtitleLayout.place(it, size, room) })
+    }
+
     /** Brings the controls up with [focus] focused (null: leaves focus where it is) and restarts the time to hide. */
     private fun showControls(focus: View? = playPause) {
         main.removeCallbacks(hideTask)
         if (!shown) {
             shown = true
-            view.subtitleView?.setBottomPaddingFraction(0.28f) // keep captions above the seek bar and buttons
+            placeSubtitles() // above the seek bar and buttons
             controls.visibility = View.VISIBLE
             controls.enter(FOCUS_MS).alpha(1f).start()
             updateProgress()
@@ -2532,7 +2553,7 @@ class PlayerActivity : Screen() {
         controls.exit(ENTER_MS).alpha(0f).withEndAction {
             if (!shown) {
                 controls.visibility = View.GONE
-                view.subtitleView?.setBottomPaddingFraction(0.08f)
+                placeSubtitles()
             }
         }.start()
     }
@@ -3386,14 +3407,26 @@ class PlayerActivity : Screen() {
         })
         syncPanel.addView(caps(R.string.subtitle_appearance, TUNGSTEN), wrap().apply { bottomMargin = dp(8) })
 
-        syncPanel.addView(caps(R.string.subtitle_size, TEXT_3), wrap().apply { bottomMargin = dp(4) })
-        val sizes = listOf(80 to R.string.size_small, 100 to R.string.size_medium, 130 to R.string.size_large,
-            160 to R.string.size_extra_large).map { (size, words) -> size to getString(words) }
-        val sizeRow = pillRow(sizes, Settings.subtitleSize(this)) { sizeValue ->
-            Settings.setSubtitleSize(this@PlayerActivity, sizeValue)
-            view.subtitleView?.setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * sizeValue / 100f)
+        /** Less, the value now (OK: back to the default), more. */
+        fun stepper(words: Int, range: IntRange, step: Int, default: Int, get: () -> Int, set: (Int) -> Unit) {
+            syncPanel.addView(caps(words, TEXT_3), wrap().apply { bottomMargin = dp(4) })
+            lateinit var now: TextView
+            fun change(value: Int) {
+                set(value.coerceIn(range))
+                now.text = "${get()}%"
+                placeSubtitles()
+            }
+            now = timingPill("${get()}%") { change(default) }
+            syncPanel.addView(LinearLayout(this).apply {
+                addView(timingPill("− $step%") { change(get() - step) }, LinearLayout.LayoutParams(0, dp(30), 1f).apply { marginEnd = dp(6) })
+                addView(now, LinearLayout.LayoutParams(0, dp(30), 1.2f).apply { marginEnd = dp(6) })
+                addView(timingPill("+ $step%") { change(get() + step) }, LinearLayout.LayoutParams(0, dp(30), 1f))
+            }, LinearLayout.LayoutParams(-1, dp(30)).apply { bottomMargin = dp(10) })
         }
-        syncPanel.addView(sizeRow, LinearLayout.LayoutParams(-1, dp(30)).apply { bottomMargin = dp(10) })
+        stepper(R.string.subtitle_size, SubtitleLayout.SIZES, SubtitleLayout.SIZE_STEP, SubtitleLayout.SIZE,
+            { Settings.subtitleSize(this) }) { Settings.setSubtitleSize(this, it) }
+        stepper(R.string.subtitle_position, SubtitleLayout.OFFSETS, 1, SubtitleLayout.OFFSET,
+            { Settings.subtitleOffset(this) }) { Settings.setSubtitleOffset(this, it) }
 
         syncPanel.addView(caps(R.string.color, TEXT_3), wrap().apply { bottomMargin = dp(4) })
         syncPanel.addView(createColorRow("sync"), LinearLayout.LayoutParams(-1, dp(30)).apply { bottomMargin = dp(10) })

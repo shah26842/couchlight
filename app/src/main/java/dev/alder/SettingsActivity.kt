@@ -165,14 +165,17 @@ object Settings {
     /** Two-letter code of the subtitles to start with: the TV's language unless one is picked. */
     fun subtitleLanguage(c: Context): String = prefs(c).getString(profileKey(c, "subLang"), "")
         .orEmpty().ifEmpty { Languages.code(Locale.getDefault().toLanguageTag()) ?: "en" }
-    fun subtitleSize(c: Context) = prefs(c).getInt("subSize", 100) // percent of Media3's default size
+    fun subtitleSize(c: Context) = prefs(c).getInt("subPercent", SubtitleLayout.SIZE)
+    /** Room under the subtitles, in percent of the picture's height. */
+    fun subtitleOffset(c: Context) = prefs(c).getInt("subOffset", SubtitleLayout.OFFSET)
+    fun setSubtitleOffset(c: Context, offset: Int) = prefs(c).edit().putInt("subOffset", offset).apply()
     fun subtitleColorName(c: Context): String = prefs(c).getString("subColor", "white").orEmpty().ifEmpty { "white" }
     fun subtitleColor(c: Context) = subtitleColorValue(subtitleColorName(c))
     /** The player's picture: "fit" (whole picture, bars), "zoom" (fills the screen, crops) or "stretch". */
     fun pictureFit(c: Context) = prefs(c).getString("pictureFit", "fit").orEmpty().ifEmpty { "fit" }
     fun setPictureFit(c: Context, fit: String) = prefs(c).edit().putString("pictureFit", fit).apply()
     fun subtitleBackground(c: Context) = prefs(c).getBoolean("subBackground", true)
-    fun setSubtitleSize(c: Context, size: Int) = prefs(c).edit().putInt("subSize", size).apply()
+    fun setSubtitleSize(c: Context, size: Int) = prefs(c).edit().putInt("subPercent", size).apply()
     fun setSubtitleColor(c: Context, color: String) = prefs(c).edit().putString("subColor", color).apply()
     fun setSubtitleBackground(c: Context, on: Boolean) = prefs(c).edit().putBoolean("subBackground", on).apply()
 
@@ -328,10 +331,15 @@ class SettingsActivity : Screen() {
         Choice("subPref", getString(R.string.subs_default), getString(R.string.subs_default_hint),
             listOf("on" to getString(R.string.subs_always), "foreign" to getString(R.string.subs_foreign), "off" to off), true),
     ) }
+    /** Every step as a choice, from the default on (a list's first is its default) and round again: Left is less, Right is more. */
+    private fun percents(steps: IntProgression, default: Int): List<Pair<Any, String>> =
+        steps.partition { it >= default }.let { (up, down) -> up + down }.map { it to "$it%" }
+
     private val subtitleLooks by lazy { listOf(
-        Choice("subSize", getString(R.string.subtitle_size), getString(R.string.subtitle_size_hint),
-            listOf(100 to getString(R.string.size_medium), 130 to getString(R.string.size_large),
-                160 to getString(R.string.size_extra_large), 80 to getString(R.string.size_small))),
+        Choice("subPercent", getString(R.string.subtitle_size), getString(R.string.subtitle_size_hint),
+            percents(SubtitleLayout.SIZES step SubtitleLayout.SIZE_STEP, SubtitleLayout.SIZE)),
+        Choice("subOffset", getString(R.string.subtitle_position), getString(R.string.subtitle_position_hint),
+            percents(SubtitleLayout.OFFSETS, SubtitleLayout.OFFSET)),
         Choice("subColor", getString(R.string.subtitle_color), getString(R.string.subtitle_color_hint),
             listOf("white" to getString(R.string.color_white), "gray" to getString(R.string.color_gray),
                 "yellow" to getString(R.string.color_yellow),

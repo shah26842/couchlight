@@ -187,10 +187,7 @@
     <string name="timing_reset">Reset timing (0.0s)</string>
     <string name="subtitle_appearance">Subtitle appearance</string>
     <string name="subtitle_size">Size</string>
-    <string name="size_small">Small</string>
-    <string name="size_medium">Medium</string>
     <string name="size_large">Large</string>
-    <string name="size_extra_large">Extra large</string>
     <string name="color">Color</string>
     <string name="background_box">Background box</string>
     <string name="sleep_timer">Sleep timer</string>
@@ -271,6 +268,8 @@
     <string name="subs_always">Always on</string>
     <string name="subs_foreign">Foreign audio only</string>
     <string name="subtitle_size_hint">How big subtitles are on screen.</string>
+    <string name="subtitle_position">Position</string>
+    <string name="subtitle_position_hint">How far above the bottom of the picture subtitles stand.</string>
     <string name="subtitle_color_hint">The color of subtitle text.</string>
     <string name="subtitle_background">Subtitle background</string>
     <string name="subtitle_background_hint">A dark box behind subtitles keeps them readable in bright scenes.</string>

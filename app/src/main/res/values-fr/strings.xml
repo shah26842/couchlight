@@ -185,10 +185,7 @@
     <string name="timing_reset">Réinitialiser la synchro (0.0s)</string>
     <string name="subtitle_appearance">Apparence des sous-titres</string>
     <string name="subtitle_size">Taille</string>
-    <string name="size_small">Petite</string>
-    <string name="size_medium">Moyenne</string>
     <string name="size_large">Grande</string>
-    <string name="size_extra_large">Très grande</string>
     <string name="color">Couleur</string>
     <string name="background_box">Fond</string>
     <string name="sleep_timer">Minuterie de veille</string>
@@ -269,6 +266,8 @@
     <string name="subs_always">Toujours activés</string>
     <string name="subs_foreign">Audio étranger seulement</string>
     <string name="subtitle_size_hint">La taille des sous-titres à l’écran.</string>
+    <string name="subtitle_position">Position</string>
+    <string name="subtitle_position_hint">La hauteur des sous-titres au-dessus du bas de l’image.</string>
     <string name="subtitle_color_hint">La couleur du texte des sous-titres.</string>
     <string name="subtitle_background">Fond des sous-titres</string>
     <string name="subtitle_background_hint">Un fond sombre derrière les sous-titres les garde lisibles dans les scènes claires.</string>
