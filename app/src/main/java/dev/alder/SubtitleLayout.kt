@@ -36,42 +36,65 @@ internal object SubtitleLayout {
 
     val SCREEN = Box(0f, 0f, 1f, 1f)
 
-    /** From the top of an "h" to the bottom of a "p", as a part of the text size. */
-    private const val INK = 0.95f
+    /** The height of a capital in the app's own text, as a part of the text size. */
+    private const val CAPITAL = 0.71f
+
+    /** Whole lines of capitals look larger than other text of the same size, so they're drawn a little smaller. */
+    private const val ALL_CAPITALS = 0.9f
+
+    /** [height]: of a capital, in pixels. [capitals]: whether the line has nothing but capitals. */
+    class Letters(val height: Int, val capitals: Boolean)
 
     /**
-     * How tall a line of text is in a picture subtitle, in its pixels: the tallest band of rows with bright pixels. The
-     * dark outline doesn't count, so two lines never touch. 0 for an empty picture.
+     * The letters of the tallest line in a picture subtitle, or null for an empty one. A capital reaches from the line's top
+     * to where the letters stand. Tails, as in "p" or a comma, don't count: many lines have none, and would seem smaller.
      */
-    fun lineHeight(pixels: IntArray, width: Int): Int {
+    fun letters(pixels: IntArray, width: Int): Letters? {
         fun light(p: Int) = if (p ushr 24 < 128) -1 else ((p shr 16 and 255) * 3 + (p shr 8 and 255) * 6 + (p and 255)) / 10
-        val bright = pixels.maxOfOrNull(::light)?.takeIf { it >= 0 } ?: return 0
-        var tallest = 0
-        var run = 0
-        for (y in 0 until pixels.size / width) {
-            val inked = (0 until width).count { light(pixels[y * width + it]) > bright * 0.6f } >= 2
-            run = if (inked) run + 1 else 0
-            tallest = maxOf(tallest, run)
+        val bright = pixels.maxOfOrNull(::light)?.takeIf { it >= 0 } ?: return null
+        // How many bright pixels each row has. The dark outline doesn't count, so two lines don't touch.
+        val ink = IntArray(pixels.size / width) { y -> (0 until width).count { light(pixels[y * width + it]) > bright * 0.6f } }
+        var best: Letters? = null
+        var y = 0
+        while (y < ink.size) {
+            if (ink[y] < 2) { y++; continue }
+            var end = y
+            while (end < ink.size && ink[end] >= 2) end++
+            val line = ink.copyOfRange(y, end)
+            y = end
+            val full = line.sorted()[line.size * 7 / 10] // a row through the middle of the letters
+            val top = line.indexOfFirst { it >= full * 0.1f }
+            val foot = line.indexOfLast { it >= full * 0.5f }
+            val height = foot - top + 1
+            if (height <= (best?.height ?: 0)) continue
+            // Few letters of ordinary text reach the top. All capitals do.
+            fun rows(from: Float, to: Float) = line.slice(top + (height * from).toInt()..(top + (height * to).toInt()).coerceAtMost(foot)).average()
+            best = Letters(height, rows(0.08f, 0.18f) > 0.8f * rows(0.35f, 0.95f))
         }
-        return tallest
+        return best
     }
 
     /**
      * The text size of one track of picture subtitles, learned from its lines, so it can be shown at the viewer's size.
-     * A line like "no" is lower than one with an "h" and a "p", and a sign can be huge: most lines decide, not the last.
+     * A line can lack capitals, and a sign can be huge: the middle one of the last lines decides.
      */
     class PictureText {
-        private val seen = ArrayDeque<Float>()
+        private class Seen(val height: Float, val capitals: Boolean)
+        private val seen = ArrayDeque<Seen>()
 
-        /** The height of a line as a part of the disc's own picture, or null before the first one. */
-        val line: Float? get() = if (seen.isEmpty()) null else seen.sorted()[(seen.size - 1) * 3 / 4]
+        /** The height of a capital as a part of the disc's own picture, or null before the first line. */
+        val height: Float? get() {
+            if (seen.isEmpty()) return null
+            val middle = seen.map { it.height }.sorted()[seen.size / 2]
+            return if (seen.count { it.capitals } * 2 > seen.size) middle / ALL_CAPITALS else middle
+        }
 
         fun clear() = seen.clear()
 
-        fun see(height: Float) {
-            if (height !in 0.02f..0.1f) return
+        fun see(height: Float, capitals: Boolean = false) {
+            if (height !in 0.015f..0.08f) return
             if (seen.size == 30) seen.removeFirst()
-            seen.addLast(height)
+            seen.addLast(Seen(height, capitals))
         }
 
         fun see(cues: List<Cue>) = cues.forEach { cue ->
@@ -79,12 +102,14 @@ internal object SubtitleLayout {
             if (cue.bitmapHeight == Cue.DIMEN_UNSET || bitmap.width == 0 || bitmap.height == 0) return@forEach
             val pixels = IntArray(bitmap.width * bitmap.height)
             bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
-            see(lineHeight(pixels, bitmap.width) * cue.bitmapHeight / bitmap.height)
+            val letters = letters(pixels, bitmap.width) ?: return@forEach
+            see(letters.height * cue.bitmapHeight / bitmap.height, letters.capitals)
         }
     }
 
-    /** How much larger a picture has to be for its lines of [line] (a part of the screen's height) to match text at [percent]. */
-    fun pictureScale(line: Float?, percent: Int) = if (line == null) percent / 100f else (textFraction(percent) * INK / line).coerceIn(0.2f, 3f)
+    /** How much larger a picture has to be for its capitals of [height] (a part of the screen's) to match text at [percent]. */
+    fun pictureScale(height: Float?, percent: Int) =
+        if (height == null) percent / 100f else (textFraction(percent) * CAPITAL / height).coerceIn(0.2f, 3f)
 
     /** A picture subtitle at [wanted] times its own size, around the same middle. One in the lower half stands on [room]. */
     fun picture(box: Box, wanted: Float, room: Float): Box {
@@ -111,11 +136,11 @@ internal object SubtitleLayout {
     /**
      * The lines on screen now, each in its place. While the player's controls and title cover the lower half, the lines
      * that stand at the bottom go to [top] instead, in the same order; signs and lines at the top stay where they are.
-     * [frame] is where the film is on the screen, [line] what [PictureText] learned.
+     * [frame] is where the film is on the screen, [letters] what [PictureText] learned.
      */
-    fun place(cues: List<Cue>, percent: Int, room: Float, top: Float?, frame: Box = SCREEN, line: Float? = null): List<Cue> {
+    fun place(cues: List<Cue>, percent: Int, room: Float, top: Float?, frame: Box = SCREEN, letters: Float? = null): List<Cue> {
         val ordinary = cues.map { it.bitmap == null && textBottom(it.line, it.lineType, it.lineAnchor, percent, room) != null }
-        val placed = cues.map { place(it, percent, room, frame, line) }
+        val placed = cues.map { place(it, percent, room, frame, letters) }
         if (top == null) return placed
         val low = placed.filterIndexed { i, cue ->
             if (cue.bitmap != null) cue.lineType == Cue.LINE_TYPE_FRACTION && cue.bitmapHeight != Cue.DIMEN_UNSET && cue.line + cue.bitmapHeight / 2 > 0.5f
@@ -128,7 +153,7 @@ internal object SubtitleLayout {
         }
     }
 
-    private fun place(cue: Cue, percent: Int, room: Float, frame: Box, line: Float?): Cue {
+    private fun place(cue: Cue, percent: Int, room: Float, frame: Box, letters: Float?): Cue {
         val bitmap = cue.bitmap
         if (bitmap != null) {
             if (cue.size == Cue.DIMEN_UNSET || cue.bitmapHeight == Cue.DIMEN_UNSET || cue.size <= 0 || cue.bitmapHeight <= 0 ||
@@ -144,7 +169,7 @@ internal object SubtitleLayout {
             val drawnFor = if (shape in 1.7f..1.86f) SCREEN else frame
             val own = Box(start(cue.position, cue.size, cue.positionAnchor), start(cue.line, cue.bitmapHeight, cue.lineAnchor),
                 cue.size, cue.bitmapHeight).within(drawnFor)
-            val box = picture(own, pictureScale(line?.times(drawnFor.height), percent), room)
+            val box = picture(own, pictureScale(letters?.times(drawnFor.height), percent), room)
             return cue.buildUpon().setPosition(box.left).setPositionAnchor(Cue.ANCHOR_TYPE_START)
                 .setLine(box.top, Cue.LINE_TYPE_FRACTION).setLineAnchor(Cue.ANCHOR_TYPE_START)
                 .setSize(box.width).setBitmapHeight(box.height).build()

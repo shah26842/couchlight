@@ -16,6 +16,14 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
+## 2.18
+
+### Easier to use
+
+- **Picture subtitles closer to your size.** Blu-ray subtitles in capitals came out larger than text subtitles. They are now measured by their letters alone, without tails and brackets.
+- **A tidier clock in the menu.** It's as wide as the profile icon above it. When the menu opens, it lines up with the names.
+- **The trailer beside Play.** On info pages, **Trailer** and **Choose a source** traded places.
+
 ## 2.17
 
 ### Easier to use

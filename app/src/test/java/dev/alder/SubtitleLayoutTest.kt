@@ -3,7 +3,9 @@ package dev.alder
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.text.Cue
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SubtitleLayoutTest {
@@ -77,21 +79,34 @@ class SubtitleLayoutTest {
         assertEquals(0.15f, moved[1].line, 1e-5f)
     }
 
-    @Test fun theHeightOfALineComesFromItsBrightPixels() {
-        val white = 0xFFFFFFFF.toInt(); val black = 0xFF000000.toInt()
-        // Two lines of 3 and 4 rows, with their black outlines touching.
-        val rows = listOf(0, black, white, white, white, black, black, white, white, white, white, black, 0)
-        assertEquals(4, SubtitleLayout.lineHeight(rows.flatMap { c -> List(5) { c } }.toIntArray(), 5))
-        assertEquals(0, SubtitleLayout.lineHeight(IntArray(20), 5))
+    /** A picture of rows of "#" (white) and "." (its black outline). */
+    private fun picture(vararg rows: String) = rows.flatMap { r -> r.map { if (it == '#') 0xFFFFFFFF.toInt() else 0xFF000000.toInt() } }.toIntArray()
+
+    @Test fun lettersAreMeasuredFromTheTopToWhereTheyStand() {
+        val upper = List(10) { "########.." }
+        val capitals = SubtitleLayout.letters(picture(*upper.toTypedArray()), 10)!!
+        assertEquals(10, capitals.height)
+        assertTrue(capitals.capitals)
+        // The same with two tails, and a smaller line under it, whose outlines touch.
+        val tails = SubtitleLayout.letters(picture(*upper.toTypedArray(), "##........", "##........", "..........", "########..", "########.."), 10)!!
+        assertEquals(10, tails.height)
+        // Ordinary text: only a few letters reach the top.
+        val ordinary = SubtitleLayout.letters(picture(*Array(3) { "##........" }, *Array(7) { "########.." }), 10)!!
+        assertEquals(10, ordinary.height)
+        assertFalse(ordinary.capitals)
+        assertNull(SubtitleLayout.letters(IntArray(20), 5))
     }
 
     @Test fun pictureSubtitlesGetTheSizeOfText() {
         val text = SubtitleLayout.PictureText()
-        assertNull(text.line)
+        assertNull(text.height)
         assertEquals(0.6f, SubtitleLayout.pictureScale(null, 60), 1e-5f)
-        repeat(9) { text.see(0.05f) }
-        text.see(0.03f); text.see(0.09f); text.see(0.5f) // "no", a sign, and a whole drawing
-        assertEquals(0.05f, text.line!!, 1e-5f)
-        assertEquals(0.04f * 0.6f * 0.95f, 0.05f * SubtitleLayout.pictureScale(text.line, 60), 1e-5f)
+        repeat(9) { text.see(0.036f) }
+        text.see(0.028f); text.see(0.07f); text.see(0.5f) // "no", a sign, and a whole drawing
+        assertEquals(0.036f, text.height!!, 1e-5f)
+        assertEquals(0.04f * 0.6f * 0.71f, 0.036f * SubtitleLayout.pictureScale(text.height, 60), 1e-5f)
+        // All capitals: a little smaller.
+        text.clear(); repeat(3) { text.see(0.036f, capitals = true) }
+        assertEquals(0.04f * 0.6f * 0.71f * 0.9f, 0.036f * SubtitleLayout.pictureScale(text.height, 60), 1e-5f)
     }
 }

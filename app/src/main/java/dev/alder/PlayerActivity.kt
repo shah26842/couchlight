@@ -2399,7 +2399,7 @@ class PlayerActivity : Screen() {
         val subs = view.subtitleView ?: return
         subs.setFractionalTextSize(SubtitleLayout.textFraction(size))
         subs.setBottomPaddingFraction(room)
-        subs.setCues(SubtitleLayout.place(cues, size, room, top, filmFrame(), pictureText.line))
+        subs.setCues(SubtitleLayout.place(cues, size, room, top, filmFrame(), pictureText.height))
     }
 
     /** Brings the controls up with [focus] focused (null: leaves focus where it is) and restarts the time to hide. */
