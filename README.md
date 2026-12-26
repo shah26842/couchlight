@@ -137,14 +137,14 @@ This is where the two last met. Update it after each time:
 
 | Our commit | Alder's commit |
 | --- | --- |
-| `9449bd3` | [`ede3704`](https://github.com/aradhyas8/Alder/commit/ede3704afa51647c3652fe0db219c4caa24b01c8), 25 December 2026: version 1.4 and what came after it |
+| `93fdae0` | [`ede3704`](https://github.com/aradhyas8/Alder/commit/ede3704afa51647c3652fe0db219c4caa24b01c8), 25 December 2026: version 1.4 and what came after it |
 
 The two repositories share no history, so tell Git once per clone where they met. Then it can merge as usual, and only real conflicts are left:
 
     git remote add alder https://github.com/aradhyas8/Alder
     git fetch alder
     git log --oneline ede3704..alder/main          # what is new in Alder
-    git replace --graft 9449bd3 9449bd3^ ede3704   # our commit, the one before it, Alder's commit
+    git replace --graft 93fdae0 93fdae0^ ede3704   # our commit, the one before it, Alder's commit
     git switch -c alder-update
     git merge --squash alder/main                  # undo with: git reset --hard
 
