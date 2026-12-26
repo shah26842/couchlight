@@ -16,6 +16,19 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
+## 2.31
+
+### Easier to use
+
+- **Put your apps in any order.** Hold OK on an app and choose **Move left** or **Move right**. The menu stays until the app is where you want it.
+- **Close an app from Home.** Hold OK on it and choose **Close app**. On newer TVs this opens the app's page in the TV's settings, where you choose **Force stop**.
+- **Each app has its own background.** Its icon and its colour fill the screen behind the apps.
+- **More room around your apps.** They have the same space around them as **Continue Watching**.
+
+### Fixes
+
+- **No more setup wizard among your apps.**
+
 ## 2.30
 
 ### New

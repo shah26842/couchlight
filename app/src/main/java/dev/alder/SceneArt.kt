@@ -77,7 +77,7 @@ internal object SceneArt {
     // Behind the rows of Home, Shows and Movies. One straight, slightly slanted fade, in shares of the screen, keeps the
     // picture at the top and gives the words lower down more of the colour. A shape around the words showed as a bulge.
     // The bottom fades over a share of the picture's own height.
-    private const val CORNER_W = 0.72f // of the screen
+    const val CORNER_W = 0.72f // of the screen
     private const val CORNER_FADE_FROM = 0.25f // where it starts at the top of the screen
     private const val CORNER_FADE_W = 0.36f
     private const val CORNER_SLANT = 0.42f // how far it moves right on the way down

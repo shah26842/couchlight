@@ -309,6 +309,9 @@ class MainActivity : Screen() {
     // A chevron in the right margin while the row the remote is in has more cards past the screen's edge.
     private lateinit var moreHint: ImageView
     private lateinit var appsRow: AppsRow // above Home's first row, out of sight until Up from there
+    private lateinit var appsArtHost: FrameLayout // the app's own picture, over the last title's
+    private lateinit var appsArt: ImageView
+    private lateinit var appsArtBack: ImageView // the one before, while it crossfades
     private lateinit var heroHost: FrameLayout // the title block, hidden as a whole while the apps are up
     private var appsUp = false
     private lateinit var nextRowHint: TextView
@@ -519,10 +522,15 @@ class MainActivity : Screen() {
                 visibility = View.GONE
             }
             addView(listShade, FrameLayout.LayoutParams(-1, -1))
+            appsArt = ImageView(context)
+            appsArtBack = ImageView(context)
+            appsArtHost = FrameLayout(context).apply { visibility = View.GONE; addView(appsArtBack, FrameLayout.LayoutParams(-1, -1)); addView(appsArt, FrameLayout.LayoutParams(-1, -1)) }
+            addView(appsArtHost, FrameLayout.LayoutParams(-1, -1))
             addView(scroller, FrameLayout.LayoutParams(-1, browseRowH).apply { topMargin = browseRowTop })
             moreHint = ImageView(context).apply { setImageResource(R.drawable.ic_back); scaleX = -1f; alpha = 0f }
             appsRow = AppsRow(this@MainActivity).apply { visibility = View.INVISIBLE; alpha = 0f } // laid out, so it can come in at once
-            addView(appsRow, FrameLayout.LayoutParams(-1, -2).apply { topMargin = browseRowTop })
+            appsRow.onBackdrop = ::showAppArt
+            addView(appsRow, FrameLayout.LayoutParams(-1, -2).apply { topMargin = browseRowTop - dp(APPS_UP) })
             addView(moreHint, FrameLayout.LayoutParams(dp(32), dp(32), Gravity.END).apply {
                 rightMargin = (dp(PAD) - dp(32)) / 2; topMargin = browseRowTop + headingH + dp(ROW_TOP_ROOM + CARD_H / 2 - 16)
             })
@@ -911,10 +919,35 @@ class MainActivity : Screen() {
         appsRow.enter(PAGE_MS).alpha(if (on) 1f else 0f).translationY(if (on) 0f else -dp(APPS_RISE).toFloat())
             .withEndAction { if (!appsUp) appsRow.visibility = View.INVISIBLE }.start()
         // A row of wide cards already starts lower in the band than one of posters.
-        val room = appsRow.height - if (firstRow()?.wide == true) dp(CARD_H - WIDE_H) else 0
+        val room = appsRow.height - dp(APPS_UP) - if (firstRow()?.wide == true) dp(CARD_H - WIDE_H) else 0
         scroller.enter(PAGE_MS).translationY(if (on) room.toFloat() else 0f).start()
         heroHost.enter(PAGE_MS).alpha(if (on) 0f else 1f).start()
+        if (!on) {
+            header.clock.glow = SceneArt.colorOf(art)
+            appsArtHost.enter(PAGE_MS).alpha(0f).withEndAction { if (!appsUp) dropAppArt() }.start()
+        }
         updateNextRow()
+    }
+
+    /** The picture of the app the remote is on fades in over the last one. */
+    private fun showAppArt(picture: Bitmap) {
+        if (!appsUp) return
+        appsArtHost.animate().cancel()
+        appsArtHost.visibility = View.VISIBLE
+        appsArtHost.alpha = 1f
+        appsArt.animate().cancel()
+        if (appsArt.alpha > 0.5f) appsArtBack.setImageDrawable(appsArt.drawable)
+        appsArt.alpha = 0f
+        appsArt.setImageBitmap(picture)
+        header.clock.glow = SceneArt.colorOf(appsArt)
+        appsArt.enter(ART_MS).alpha(1f).withEndAction { appsArtBack.setImageDrawable(null) }.start()
+    }
+
+    private fun dropAppArt() {
+        appsArt.animate().cancel()
+        appsArtHost.visibility = View.GONE
+        appsArt.setImageDrawable(null)
+        appsArtBack.setImageDrawable(null)
     }
 
     /** Down or Back from the apps: to the title the remote came from. */
@@ -1093,7 +1126,7 @@ class MainActivity : Screen() {
             art.scaleY = 1f
             art.alpha = 0f
             Images.load(url, art, artW, urgent = true, look = look, failed = ready) {
-                header.clock.glow = SceneArt.colorOf(art)
+                if (!appsUp) header.clock.glow = SceneArt.colorOf(art)
                 // Once the new art covers it, the old one lets go: otherwise the GPU paints a hidden full screen every frame.
                 art.enter(if (settledBrowse) HOME_ART_MS else if (artBack.drawable == null) LIGHTS_MS else ART_MS).alpha(1f).withEndAction {
                     artBack.setImageDrawable(null)
@@ -1565,6 +1598,8 @@ class MainActivity : Screen() {
         appsRow.animate().cancel()
         appsRow.visibility = View.INVISIBLE
         appsRow.alpha = 0f
+        appsArtHost.animate().cancel()
+        dropAppArt()
         heroHost.animate().cancel()
         heroHost.alpha = 1f
         scroller.animate().cancel()
@@ -3290,7 +3325,7 @@ class MainActivity : Screen() {
         finish()
     }
 
-    private companion object {
+    internal companion object {
         val cacheReads = java.util.concurrent.Executors.newSingleThreadExecutor()
         // Title details, newest request first, so the cards on screen get theirs before the ones scrolled past.
         val metaPool = Images.newestFirst(6)
@@ -3331,6 +3366,7 @@ class MainActivity : Screen() {
         // dp between the focused title's block and the row heading below it. Under 24: with these tall posters a logo, the
         // facts and two lines of story then just clear the clock's line.
         const val HERO_GAP = 22
+        const val APPS_UP = 40 // dp the apps start above the first row, so more of that row stays in view
         const val APPS_RISE = 40 // dp the apps travel as they come in
         const val RISE = 200 // dp the rows travel when they come up from the cinema
         // Cards a row starts with (a screenful and a bit), then how many come at a time as the remote nears its end.

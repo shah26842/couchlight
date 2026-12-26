@@ -16,8 +16,14 @@ class LauncherTest {
         assertFalse(returns.allow(1_060))
     }
 
-    @Test fun appsMovedToTheFrontComeFirstAndTheRestKeepTheirOrder() {
-        assertEquals(listOf("d", "b", "a", "c"), frontFirst(listOf("a", "b", "c", "d"), listOf("d", "gone", "b")) { it })
-        assertEquals(listOf("a", "b"), frontFirst(listOf("a", "b"), emptyList()) { it })
+    @Test fun appsKeepTheViewersOrderAndNewOnesComeAfter() {
+        assertEquals(listOf("d", "b", "a", "c"), inOrder(listOf("a", "b", "c", "d"), listOf("d", "gone", "b")) { it })
+        assertEquals(listOf("a", "b"), inOrder(listOf("a", "b"), emptyList()) { it })
+    }
+
+    @Test fun theSetupWizardIsNoHomeScreen() {
+        assertTrue(isSetup("com.google.android.tungsten.setupwraith"))
+        assertTrue(isSetup("com.google.android.setupwizard"))
+        assertFalse(isSetup("com.google.android.apps.tv.launcherx"))
     }
 }

@@ -459,7 +459,7 @@ abstract class Screen : Activity() {
 
     internal fun toast(words: Int) = toast(getString(words))
 
-    protected fun toast(words: String) =
+    internal fun toast(words: String) =
         android.widget.Toast.makeText(this, words, android.widget.Toast.LENGTH_LONG).show()
 
     /** Why Gemini gave nothing, in words. */

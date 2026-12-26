@@ -90,12 +90,12 @@ internal object Launcher {
         c.startActivity(home.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
     }
 
-    /** The TV's own home screens. Android's stand-in while it starts up isn't one. */
+    /** The TV's own home screens. Android's stand-in while it starts up isn't one, nor is the setup wizard. */
     @Suppress("DEPRECATION")
     fun stockHomes(c: Context): List<ComponentName> = c.packageManager
         .queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY)
         .map { it.activityInfo }
-        .filter { it.packageName != c.packageName && !it.name.endsWith("FallbackHome") }
+        .filter { it.packageName != c.packageName && !it.name.endsWith("FallbackHome") && !isSetup(it.packageName) }
         .map { ComponentName(it.packageName, it.targetActivity ?: it.name) }
 
     /**
@@ -195,8 +195,11 @@ class HomeService : AccessibilityService() {
     }
 }
 
-/** [names] with the ones the viewer moved to the front first, latest first; the rest keep their order. */
-internal fun <T> frontFirst(names: List<T>, front: List<String>, id: (T) -> String): List<T> {
-    val place = front.withIndex().associate { it.value to it.index }
+/** The wizard of a new TV: it says it is a home screen too, so nothing else can open before it is done. */
+internal fun isSetup(name: String) = listOf("setup", "provision").any { name.contains(it, ignoreCase = true) }
+
+/** [names] in the viewer's own [order]; the ones that aren't in it yet come after, as they were. */
+internal fun <T> inOrder(names: List<T>, order: List<String>, id: (T) -> String): List<T> {
+    val place = order.withIndex().associate { it.value to it.index }
     return names.sortedBy { place[id(it)] ?: Int.MAX_VALUE }
 }

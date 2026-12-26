@@ -608,7 +608,11 @@
     <string name="marked_watched">Marcado como visto</string>
     <string name="marked_unwatched">Marcado como não visto</string>
     <string name="apps">Apps</string>
-    <string name="apps_move_front">Mover para o início</string>
+    <string name="apps_move_left">Mover para a esquerda</string>
+    <string name="apps_move_right">Mover para a direita</string>
+    <string name="apps_close">Fechar app</string>
+    <string name="apps_closed">%s foi fechado. Se ainda estiver reproduzindo ou conectado, continua ativo.</string>
+    <string name="apps_close_info">Escolha “Forçar parada” para fechar %s.</string>
     <string name="apps_info">Informações do app</string>
     <string name="apps_add">Adicionar apps</string>
     <string name="apps_settings">Configurações da TV</string>

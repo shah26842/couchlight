@@ -1,6 +1,7 @@
 package dev.alder
 
 import android.annotation.SuppressLint
+import android.app.ActivityManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -9,10 +10,12 @@ import android.content.pm.ResolveInfo
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.Shader
 import android.graphics.drawable.AdaptiveIconDrawable
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
@@ -20,6 +23,7 @@ import android.os.Build
 import android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS
 import android.provider.Settings.ACTION_SETTINGS
 import android.text.TextUtils
+import android.util.DisplayMetrics
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
@@ -48,14 +52,14 @@ internal class AppsRow(private val screen: Screen) : LinearLayout(screen) {
         isFocusable = false
         addView(strip)
     }
-    private var shown: List<String>? = null
+    private var shown: List<App> = emptyList()
     private var last: View? = null // where the remote last was in the row
 
     init {
         orientation = VERTICAL
         addView(screen.text(R.string.apps, Screen.BODY, bold = true).onArt(),
             LayoutParams(-2, -2).apply { marginStart = screen.dp(SideMenu.EDGE) })
-        strip.setPadding(screen.dp(ROOM), screen.dp(ROOM), screen.dp(Screen.PAD), screen.dp(ROOM))
+        strip.setPadding(screen.dp(ROOM), screen.dp(SPACE - (RING_D - CIRCLE) / 2), screen.dp(Screen.PAD), screen.dp(SPACE))
         // Circles that scroll away stop short of the menu.
         addView(rail, LayoutParams(-1, -2).apply { marginStart = screen.dp(SideMenu.EDGE - ROOM) - (screen.dp(TILE_W) - screen.dp(RING_D)) / 2 })
         draw(emptyList())
@@ -63,9 +67,8 @@ internal class AppsRow(private val screen: Screen) : LinearLayout(screen) {
 
     /** Lists the apps again: one may have been installed or removed since. */
     fun load() = screen.background({ installed() }) { r ->
-        val apps = frontFirst(r.getOrNull() ?: return@background, front()) { it.id }
-        val now = apps.map { it.screen.flattenToString() }
-        if (now != shown) { shown = now; draw(apps) }
+        val apps = inOrder(r.getOrNull() ?: return@background, order()) { it.id }
+        if (apps.map { it.screen } != shown.map { it.screen }) { shown = apps; draw(apps) }
     }
 
     /** Puts the remote where it last was in the row, first on the first circle. */
@@ -93,7 +96,7 @@ internal class AppsRow(private val screen: Screen) : LinearLayout(screen) {
             .map { App(it.loadLabel(pm).toString(), ComponentName(it.activityInfo.packageName, it.activityInfo.name)) }
             .sortedBy { it.name.lowercase() }
         val stock = Launcher.stockHomes(screen).distinctBy { it.packageName }.filter { home -> own.none { it.id == home.packageName } }.mapNotNull { home ->
-            runCatching { pm.getApplicationInfo(home.packageName, 0).loadLabel(pm).toString() }.getOrNull()?.let { App(it, home, stockHome = true) }
+            runCatching { pm.getApplicationInfo(home.packageName, 0).loadLabel(pm).toString() }.getOrNull()?.takeUnless(::isSetup)?.let { App(it, home, stockHome = true) }
         }
         return own + stock
     }
@@ -108,7 +111,8 @@ internal class AppsRow(private val screen: Screen) : LinearLayout(screen) {
         last = null
         apps.forEach { app ->
             val picture = ImageView(screen)
-            add(app.id, app.name, picture) { start(app) }.setOnLongClickListener { menu(app); true }
+            val tile = add(app.id, app.name, picture, { backdrop(app) }) { start(app) }
+            tile.setOnLongClickListener { menu(app, tile); true }
             screen.background({ circle(app) }) { r -> r.getOrNull()?.let(picture::setImageBitmap) }
         }
         action(R.string.apps_add, R.drawable.ic_add) { open(store()) }
@@ -130,11 +134,11 @@ internal class AppsRow(private val screen: Screen) : LinearLayout(screen) {
             setPadding(room, room, room, room)
             setImageDrawable(screen.getDrawable(icon)?.mutate()?.apply { setTint(Screen.TEXT) })
         }
-        add(words, screen.getString(words), picture, open)
+        add(words, screen.getString(words), picture, { backdrop(icon) }, open)
     }
 
     /** A circle with its name below; a thin ring and a brighter name follow the remote. */
-    private fun add(key: Any, title: String, picture: ImageView, open: () -> Unit): View {
+    private fun add(key: Any, title: String, picture: ImageView, backdrop: () -> Bitmap, open: () -> Unit): View {
         val name = screen.text(title, Screen.SMALL, color = Screen.TEXT_2).onArt().apply {
             gravity = Gravity.CENTER_HORIZONTAL
             maxLines = 2
@@ -155,7 +159,7 @@ internal class AppsRow(private val screen: Screen) : LinearLayout(screen) {
                 face.animate().scaleX(if (has) GROW else 1f).scaleY(if (has) GROW else 1f).setDuration(Screen.FOCUS_MS).start()
                 face.background = if (has) oval(0).apply { setStroke(screen.dp(2), Screen.TEXT) } else null
                 name.setTextColor(if (has) Screen.TEXT else Screen.TEXT_2)
-                if (has) { last = v; show(v) }
+                if (has) { last = v; show(v); ask(backdrop) }
             }
             setOnClickListener { open() }
         }
@@ -183,8 +187,7 @@ internal class AppsRow(private val screen: Screen) : LinearLayout(screen) {
 
     /** The app's icon to fill the circle: a modern one from edge to edge, an older one smaller, on the plain circle. */
     private fun circle(app: App): Bitmap {
-        val pm = screen.packageManager
-        val icon: Drawable = if (app.stockHome) pm.getApplicationIcon(app.id) else pm.getActivityIcon(app.screen)
+        val icon = icon(app)
         val size = screen.dp(CIRCLE)
         val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)
@@ -209,6 +212,56 @@ internal class AppsRow(private val screen: Screen) : LinearLayout(screen) {
         return cut
     }
 
+    private fun icon(app: App): Drawable = screen.packageManager.let { if (app.stockHome) it.getApplicationIcon(app.id) else it.getActivityIcon(app.screen) }
+
+    // ---------- behind the row ----------
+
+    /** Gets the picture that goes with the circle the remote rests on. */
+    var onBackdrop: (Bitmap) -> Unit = {}
+    private var asked = 0
+
+    private fun ask(paint: () -> Bitmap) {
+        val mine = ++asked
+        // Passing over a circle paints nothing.
+        postDelayed({ if (mine == asked) screen.background(paint) { r -> if (mine == asked) r.getOrNull()?.let(onBackdrop) } }, REST_MS)
+    }
+
+    /** The app's icon in place of a film's picture: its own background fills the corner, its sign stands large in it. */
+    private fun backdrop(app: App): Bitmap {
+        val pm = screen.packageManager
+        // The largest version the app has: the usual one is made for a small tile.
+        val icon = runCatching {
+            val info = pm.getActivityInfo(app.screen, 0)
+            val id = if (app.stockHome) info.applicationInfo.icon else info.iconResource
+            pm.getResourcesForApplication(info.applicationInfo).getDrawableForDensity(id, DisplayMetrics.DENSITY_XXXHIGH, null)
+        }.getOrNull() ?: icon(app)
+        return if (Build.VERSION.SDK_INT >= 26 && icon is AdaptiveIconDrawable) paint(icon.background, icon.foreground, LAYER)
+        else paint(null, icon, SIGN)
+    }
+
+    private fun backdrop(icon: Int): Bitmap =
+        paint(ColorDrawable(FACE), checkNotNull(screen.getDrawable(icon)).mutate().apply { setTint(Screen.TEXT); alpha = 0x40 }, SIGN)
+
+    private fun paint(back: Drawable?, sign: Drawable?, signDp: Int): Bitmap {
+        val metrics = screen.resources.displayMetrics
+        val w = (metrics.widthPixels * SceneArt.CORNER_W).toInt()
+        val h = w * 9 / 16
+        val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(out)
+        val x = (w * SIGN_X).toInt()
+        val y = (h * SIGN_Y).toInt()
+        fun Drawable.at(x: Int, y: Int, size: Int) { setBounds(x - size / 2, y - size / 2, x + size / 2, y + size / 2); draw(canvas) }
+        if (back != null) {
+            back.at(w / 2, h / 2, w)
+            // A white background would light up half the room.
+            val light = samplePixels(out, 16, 9)?.map { 0.3 * Color.red(it) + 0.59 * Color.green(it) + 0.11 * Color.blue(it) }?.average()?.div(255)?.toFloat() ?: 0f
+            canvas.drawColor(((0.15f + 0.45f * light) * 255).toInt() shl 24)
+        } else sign?.at(w / 2, h / 2, h) // an older icon has none: its colour, below, is taken from the icon itself
+        if (back == null) canvas.drawColor(lighter(samplePixels(out, 32, 18)?.let(::sceneColor) ?: Screen.BASE))
+        sign?.at(x, y, screen.dp(signDp))
+        return SceneArt.corner(metrics.widthPixels, metrics.heightPixels).paint(out)
+    }
+
     private fun start(app: App) {
         if (app.stockHome) HomeService.stockAllowed = true
         open(Intent(Intent.ACTION_MAIN).setComponent(app.screen))
@@ -221,14 +274,55 @@ internal class AppsRow(private val screen: Screen) : LinearLayout(screen) {
         if (runCatching { screen.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isFailure) screen.toast(R.string.apps_failed)
     }
 
-    private fun menu(app: App) = screen.choose(app.name, listOf(screen.getString(R.string.apps_move_front), screen.getString(R.string.apps_info))) { i ->
-        if (i == 0) {
-            prefs.edit().putString("front", (listOf(app.id) + front().filter { it != app.id }).joinToString("\n")).apply()
-            load()
-        } else open(Intent(ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${app.id}")))
+    /** Comes back after a move, on the same choice, until the app is where the viewer wants it. */
+    private fun menu(app: App, tile: View, focus: Int = R.string.apps_move_left) {
+        val at = shown.indexOf(app)
+        val choices = listOfNotNull(R.string.apps_move_left.takeIf { at > 0 }, R.string.apps_move_right.takeIf { at in 0 until shown.lastIndex },
+            R.string.apps_close.takeIf { !app.stockHome }, R.string.apps_info)
+        screen.choose(app.name, choices.map(screen::getString), focus = choices.indexOf(focus).coerceAtLeast(0)) { i ->
+            if (choices[i] == R.string.apps_info) return@choose info(app)
+            if (choices[i] == R.string.apps_close) return@choose close(app)
+            move(app, tile, if (choices[i] == R.string.apps_move_left) -1 else 1)
+            postDelayed({ if (tile.isFocused && !screen.isFinishing) menu(app, tile, choices[i]) }, MOVE_MS + 120)
+        }
     }
 
-    private fun front() = prefs.getString("front", null)?.split("\n").orEmpty()
+    private fun info(app: App) = open(Intent(ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${app.id}")))
+
+    /**
+     * Since Android 14 only the TV's settings can close another app: this then opens that page and names the button.
+     * Before, Android closes what the app does in the background, but not a service that it shows as running (a VPN).
+     */
+    private fun close(app: App) {
+        if (Build.VERSION.SDK_INT >= 34) {
+            info(app)
+            screen.toast(screen.getString(R.string.apps_close_info, app.name))
+        } else {
+            val asked = runCatching { screen.getSystemService(ActivityManager::class.java).killBackgroundProcesses(app.id) }.isSuccess
+            screen.toast(if (asked) screen.getString(R.string.apps_closed, app.name) else screen.getString(R.string.apps_failed))
+        }
+    }
+
+    /** Swaps the app with its neighbour. Only the neighbour leaves the row for a moment, so the remote stays on the app. */
+    private fun move(app: App, tile: View, by: Int) {
+        val at = shown.indexOf(app)
+        val other = strip.getChildAt(at + by) ?: return
+        if (at < 0 || at + by !in shown.indices || strip.getChildAt(at) !== tile) return
+        shown = shown.toMutableList().apply { add(at + by, removeAt(at)) }
+        prefs.edit().putString("front", shown.joinToString("\n") { it.id }).apply()
+        strip.removeView(other)
+        strip.addView(other, at)
+        val step = by * screen.dp(TILE_W + GAP).toFloat()
+        for ((view, from) in listOf(tile to -step, other to step)) {
+            view.translationX = from
+            view.animate().translationX(0f).setDuration(MOVE_MS).start()
+        }
+        show(tile)
+    }
+
+    private fun order() = prefs.getString("front", null)?.split("\n").orEmpty()
+
+    private fun lighter(color: Int) = Color.rgb(Color.red(color) * 2, Color.green(color) * 2, Color.blue(color) * 2)
 
     private companion object {
         const val STORE = "com.android.vending"
@@ -236,8 +330,16 @@ internal class AppsRow(private val screen: Screen) : LinearLayout(screen) {
         const val RING_D = CIRCLE + 8 // the ring's, around a little air
         const val TILE_W = 98 // eight across, as wide as the names need
         const val GAP = 10
+        const val SPACE = MainActivity.ROW_TOP_ROOM // above the circles and below their names, as between a row's name and its cards
         const val ROOM = 10 // for a circle's growth
         const val GROW = 1.08f
         const val FACE = 0xFF2C211B.toInt()
+        const val MOVE_MS = 200L
+        const val REST_MS = 120L
+        // The sign behind the row: where its middle is in the picture's corner, and how large.
+        const val SIGN_X = 0.62f
+        const val SIGN_Y = 0.29f
+        const val SIGN = 140 // dp
+        const val LAYER = 290 // a modern icon's layer has much air around the sign
     }
 }
