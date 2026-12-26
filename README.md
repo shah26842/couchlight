@@ -72,7 +72,7 @@ After that, Couchlight updates itself: **Settings › About › Updates**.
 - An Episodes button with pictures, and the episode's year.
 - The end time in 24-hour style when the TV's clock is.
 - Only two labels, after a dot: the resolution, and the video and audio format.
-- One row of buttons around Play, as many on the left as on the right, without separators.
+- Play in the middle between Start over (new) and Next, Like and Not for me at the left end, the other buttons at the right end, without separators.
 - In Audio & subtitles only the remote's place is filled in: a line marks the open tab, a dot the active choice. The remote stays in that window, and the controls stay hidden behind it.
 - Like and Not for me, instead of playback speed and info.
 - Playback pauses when the TV goes off.

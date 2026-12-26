@@ -16,11 +16,15 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
-## Unreleased
+## 2.26
+
+### New
+
+- **Start over from the player.** A new button beside **Play** takes you back to the beginning.
 
 ### Easier to use
 
-- **Centred buttons in the player.** **Play** is in the middle with the same number of buttons on each side, for shows and for films.
+- **Tidier buttons in the player.** **Play** is in the middle with **Next episode** beside it, the thumbs are at the left, and the rest is at the right.
 - **See at once where you are in Audio & subtitles.** Only the place of the remote is filled in. The open tab has a line under it, and the active choice has a dot.
 - **A dot before the video's quality.** The year and the labels for quality and format no longer run together in the player.
 

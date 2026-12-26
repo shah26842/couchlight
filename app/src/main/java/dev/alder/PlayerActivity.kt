@@ -598,7 +598,7 @@ class PlayerActivity : Screen() {
             pauseTitle.text = episode?.title?.takeIf { it.isNotBlank() } ?: m.name
             subtitle.text = if (isTrailer) getString(R.string.action_trailer) else episode?.let(::episodeLine) ?: m.year.orEmpty()
             if (!started) titleCard.load(m.logo ?: Images.logoFor(m.id))
-            nextCell.visibility = if (isTrailer || nextVideo() == null) View.GONE else View.VISIBLE
+            nextCell.visibility = if (isTrailer || nextVideo() == null) View.INVISIBLE else View.VISIBLE
             episodesCell.visibility = if (isTrailer || seasonEpisodes(m.videos, videoId).size < 2) View.GONE else View.VISIBLE
         }
 
@@ -2174,6 +2174,9 @@ class PlayerActivity : Screen() {
         playPause = button(getString(R.string.player_pause), R.drawable.ic_pause, primary = true) {
             if (player.playWhenReady) player.pause() else player.play()
         }
+        val startOverButton = button(getString(R.string.action_start_over), R.drawable.ic_start_over) {
+            if (canSeek()) { scrubTo = -1; player.seekTo(0); player.play() }
+        }
         val nextButton = button(getString(R.string.player_next_episode), R.drawable.ic_next_episode) { playNext() }
         episodesButton = button(getString(R.string.action_episodes), R.drawable.ic_episodes) { openEpisodes() }
         // Like and Not for me: a filled thumb shows which one is set.
@@ -2197,28 +2200,30 @@ class PlayerActivity : Screen() {
         }
         val likeButton = thumb(true, R.string.action_like, R.string.action_undo_like, R.drawable.ic_like, R.drawable.ic_like_on)
         val notForMeButton = thumb(false, R.string.action_not_for_me, R.string.action_undo_not_for_me, R.drawable.ic_not_for_me, R.drawable.ic_not_for_me_on)
-        nextCell = buttonCell(nextButton).apply { visibility = View.GONE }
+        nextCell = buttonCell(nextButton).apply { visibility = View.INVISIBLE } // keeps its place, so Play stays in the middle
         episodesCell = buttonCell(episodesButton).apply { visibility = View.GONE }
-        // Play is in the middle: three buttons on each side of it for a show, two for a film.
-        val buttons = LinearLayout(this).apply {
+        // Play is in the middle, between Start over and Next; the thumbs line up with the left end of the timeline, the rest with its right end.
+        fun side(edge: Int, vararg cells: View) = LinearLayout(this).apply {
             clipChildren = false // a focused button's label is wider than its cell
             clipToPadding = false
-            gravity = Gravity.CENTER_HORIZONTAL or Gravity.TOP
-            if (!isTrailer) {
-                addView(episodesCell)
-                addView(buttonCell(streamButton))
-                addView(buttonCell(audioButton))
-            }
-            addView(buttonCell(playPause, true))
-            if (!isTrailer) {
-                addView(nextCell)
-                if (profile != null) {
-                    addView(buttonCell(likeButton))
-                    addView(buttonCell(notForMeButton))
-                }
-            }
+            gravity = edge or Gravity.TOP
+            cells.forEach { addView(it) }
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
         }
-        for (button in listOf(streamButton, audioButton, playPause, nextButton, episodesButton, likeButton, notForMeButton))
+        val buttons = LinearLayout(this).apply {
+            clipChildren = false
+            clipToPadding = false
+            gravity = Gravity.CENTER_HORIZONTAL or Gravity.TOP
+            val inset = dp(PAD - 11) // a round button is 11 dp in from the edge of its cell
+            setPadding(inset, 0, inset, 0)
+            if (!isTrailer) addView(if (profile == null) side(Gravity.START) else
+                side(Gravity.START, buttonCell(likeButton), buttonCell(notForMeButton)))
+            if (!isTrailer) addView(buttonCell(startOverButton).apply { if (isLiveType(type)) visibility = View.INVISIBLE })
+            addView(buttonCell(playPause, true))
+            if (!isTrailer) addView(nextCell)
+            if (!isTrailer) addView(side(Gravity.END, episodesCell, buttonCell(audioButton), buttonCell(streamButton)))
+        }
+        for (button in listOf(streamButton, audioButton, startOverButton, playPause, nextButton, episodesButton, likeButton, notForMeButton))
             button.nextFocusUpId = bar.id
         playPause.id = View.generateViewId()
         bar.nextFocusDownId = playPause.id
@@ -2245,19 +2250,19 @@ class PlayerActivity : Screen() {
                 topMargin = dp(54); rightMargin = dp(PAD)
             })
             addView(pauseInfo, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.START).apply {
-                leftMargin = dp(PAD); bottomMargin = dp(168)
+                leftMargin = dp(PAD); bottomMargin = dp(178)
             })
             addView(chapterPill, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.START).apply {
-                leftMargin = dp(PAD); bottomMargin = dp(137)
+                leftMargin = dp(PAD); bottomMargin = dp(147)
             })
             addView(bar, FrameLayout.LayoutParams(-1, dp(24), Gravity.BOTTOM).apply {
-                leftMargin = dp(PAD); rightMargin = dp(PAD); bottomMargin = dp(111)
+                leftMargin = dp(PAD); rightMargin = dp(PAD); bottomMargin = dp(121)
             })
             addView(elapsed, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.START).apply {
-                leftMargin = dp(PAD); bottomMargin = dp(91)
+                leftMargin = dp(PAD); bottomMargin = dp(101)
             })
             addView(length, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END).apply {
-                rightMargin = dp(PAD); bottomMargin = dp(91)
+                rightMargin = dp(PAD); bottomMargin = dp(101)
             })
             addView(buttons, FrameLayout.LayoutParams(-1, dp(76), Gravity.BOTTOM).apply {
                 bottomMargin = dp(11)
