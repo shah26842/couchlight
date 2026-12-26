@@ -231,6 +231,8 @@
     <string name="source_list_hint">How each source reads. The add-on\'s text shows what your add-on wrote, in a wider list, as in Stremio.</string>
     <string name="source_list_clean">Clean</string>
     <string name="source_list_addon">As the add-on writes it</string>
+    <string name="source_sort">Sort sources</string>
+    <string name="source_sort_hint">The order of the source list: the largest file first, or the best match for this TV. Play still starts the best match.</string>
     <string name="max_quality">Highest quality</string>
     <string name="max_quality_hint">Releases above this are skipped when picking a source.</string>
     <string name="no_limit">No limit</string>

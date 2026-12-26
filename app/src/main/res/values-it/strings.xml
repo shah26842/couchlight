@@ -229,6 +229,8 @@
     <string name="source_list_hint">Come appare ogni fonte. Il testo del componente mostra ciò che scrive il tuo componente aggiuntivo, in un elenco più largo, come in Stremio.</string>
     <string name="source_list_clean">Pulito</string>
     <string name="source_list_addon">Come lo scrive il componente</string>
+    <string name="source_sort">Ordina le fonti</string>
+    <string name="source_sort_hint">L\'ordine dell\'elenco delle fonti: prima il file più grande o la migliore corrispondenza per questa TV. La riproduzione avvia sempre la migliore corrispondenza.</string>
     <string name="max_quality">Qualità massima</string>
     <string name="max_quality_hint">Le versioni sopra questa vengono saltate nella scelta della fonte.</string>
     <string name="no_limit">Nessun limite</string>

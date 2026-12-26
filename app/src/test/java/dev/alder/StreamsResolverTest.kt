@@ -26,6 +26,15 @@ class StreamsResolverTest {
     )
 
     @Test
+    fun largestFirstPutsUnknownSizesLastAndKeepsTies() {
+        val small = stream("small", size = 2_000_000_000L)
+        val unknown = stream("unknown", size = 0L)
+        val big = stream("big", size = 60_000_000_000L)
+        val alsoSmall = stream("also small", size = 2_000_000_000L)
+        assertEquals(listOf(big, small, alsoSmall, unknown), largestFirst(listOf(small, unknown, big, alsoSmall)))
+    }
+
+    @Test
     fun readyStreamsStopsAtNullWhenGapsDisallowed() {
         val s1 = stream("s1")
         val s2 = stream("s2")

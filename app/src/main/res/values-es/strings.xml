@@ -229,6 +229,8 @@
     <string name="source_list_hint">Cómo se muestra cada fuente. El texto del complemento muestra lo que escribe tu complemento, en una lista más ancha, como en Stremio.</string>
     <string name="source_list_clean">Limpia</string>
     <string name="source_list_addon">Como lo escribe el complemento</string>
+    <string name="source_sort">Ordenar fuentes</string>
+    <string name="source_sort_hint">El orden de la lista de fuentes: primero el archivo más grande o la mejor coincidencia para este televisor. Reproducir sigue usando la mejor coincidencia.</string>
     <string name="max_quality">Calidad máxima</string>
     <string name="max_quality_hint">Las versiones por encima de esta se omiten al elegir una fuente.</string>
     <string name="no_limit">Sin límite</string>

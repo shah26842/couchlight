@@ -21,6 +21,9 @@ import java.util.Locale
 internal fun readyStreams(answers: Array<List<Stream>?>, allowGaps: Boolean): List<Stream> =
     (if (allowGaps) answers.asList() else answers.takeWhile { it != null }).flatMap { it.orEmpty() }
 
+/** The source list by file size. Sources that name no size come last; equal sizes keep their order. */
+internal fun largestFirst(streams: List<Stream>): List<Stream> = streams.sortedByDescending { it.size }
+
 class StreamsActivity : Screen() {
     private val pick by lazy { intent.getBooleanExtra("pick", false) || Settings.alwaysList(this) }
     private val metaId by lazy { metadataId(intent.getStringExtra("id").orEmpty(), intent.getStringExtra("videoId")) }
@@ -257,7 +260,9 @@ class StreamsActivity : Screen() {
                 providers = available.toMap()
                 val ranked = rank(available.map { it.first }, videoId)
                 eligible = ranked.filter(::wanted)
-                ordered = eligible + ranked.filterNot(::wanted)
+                // Sources over Settings' limits stay under the others, or a file too big for this TV would lead the list.
+                val over = ranked.filterNot(::wanted)
+                ordered = if (Settings.sourcesBySize(this@StreamsActivity)) largestFirst(eligible) + largestFirst(over) else eligible + over
                 showLanguages(ordered) { drawRows(focusList = false) }
                 drawRows(focusList = true)
             }

@@ -16,6 +16,13 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
+## 2.5
+
+### New
+
+- **Largest files first.** The list under **Change stream** is now sorted by size. Prefer the old order? Change it in **Settings › Streams › Sort sources**.
+- **Bigger files allowed.** The size limit now also goes to 45 and 50 GB. Larger files move to the bottom of the list. **Settings › Streams › Largest file**
+
 ## 2.4
 
 ### New

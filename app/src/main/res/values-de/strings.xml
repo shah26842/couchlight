@@ -228,6 +228,8 @@
     <string name="source_list_hint">Wie jede Quelle angezeigt wird. Der Text des Add-ons zeigt, was dein Add-on schreibt, in einer breiteren Liste wie in Stremio.</string>
     <string name="source_list_clean">Übersichtlich</string>
     <string name="source_list_addon">Wie das Add-on schreibt</string>
+    <string name="source_sort">Quellen sortieren</string>
+    <string name="source_sort_hint">Die Reihenfolge der Quellenliste: die größte Datei zuerst oder die beste Übereinstimmung für diesen Fernseher. Die Wiedergabe startet weiterhin die beste Übereinstimmung.</string>
     <string name="max_quality">Höchste Qualität</string>
     <string name="max_quality_hint">Versionen darüber werden bei der Quellenwahl übersprungen.</string>
     <string name="no_limit">Keine Grenze</string>
