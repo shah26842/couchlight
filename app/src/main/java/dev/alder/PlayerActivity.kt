@@ -182,84 +182,65 @@ internal fun playerPauseFacts(subtitle: String, endClock: String?, isTrailer: Bo
         endClock?.takeIf { it.isNotBlank() && !isTrailer && !isLive }?.let { endsAt.format(it) },
     ).joinToString(Screen.DOT)
 
-internal enum class BadgeBrand { NONE, DOLBY, DTS, SUBTITLES, DEBRID }
-
-internal data class PlayerBadge(val brand: BadgeBrand, val label: String, val code: String? = null, val accent: Boolean = false)
-
+/**
+ * What the player shows beside the length: the resolution, then the video and audio format in one, each only when known
+ * ("2160p", "HEVC  ·  Dolby Atmos").
+ */
 internal fun playerBadges(
     stream: Stream?,
     videoHeight: Int = 0,
     videoWidth: Int = 0,
-    audioLanguage: String? = null,
+    videoMime: String? = null,
     audioMime: String? = null,
     audioLabel: String? = null,
-    audioChannels: Int = 0,
-    subtitleLanguage: String? = null,
-): List<PlayerBadge> {
-    if (stream == null && videoHeight <= 0 && audioMime == null && audioLanguage == null && subtitleLanguage == null) return emptyList()
-    val out = mutableListOf<PlayerBadge>()
+): List<String> {
     // Widescreen films are stored without black bars (4K scope is 3840 x 1608), so the width's 16:9 height counts too.
     val height = maxOf(videoHeight.takeIf { it > 0 } ?: stream?.height ?: 0, videoWidth * 9 / 16)
     // Midway between sizes: a file cropped a few pixels (3836 or 1916 wide) keeps its class.
-    when {
-        height >= 1800 -> out += PlayerBadge(BadgeBrand.NONE, "4K", accent = true)
-        height >= 1260 -> out += PlayerBadge(BadgeBrand.NONE, "1440p")
-        height >= 900 -> out += PlayerBadge(BadgeBrand.NONE, "1080p")
-        height >= 600 -> out += PlayerBadge(BadgeBrand.NONE, "720p")
-        height >= 480 -> out += PlayerBadge(BadgeBrand.NONE, "${height}p")
-    }
-    if (stream?.dolbyVision == true) out += PlayerBadge(BadgeBrand.DOLBY, "VISION", accent = true)
-    if (stream?.hdr == true && !stream.dolbyVision) out += PlayerBadge(BadgeBrand.NONE, "HDR", accent = true)
-
-    val words = "${stream?.filename.orEmpty()} ${stream?.title.orEmpty()} ${stream?.description.orEmpty()} ${audioLabel.orEmpty()}".lowercase()
-    // The file name describes the main audio track. Once the playing track is known, the name only refines its own
-    // codec family (Matroska reports Atmos as plain E-AC-3, DTS-HD MA as DTS), so an AAC commentary is not "ATMOS".
-    val unknown = audioMime == null
-    val dolbyTrack = unknown || audioMime == MimeTypes.AUDIO_E_AC3 || audioMime == MimeTypes.AUDIO_E_AC3_JOC ||
-        audioMime == MimeTypes.AUDIO_TRUEHD
-    val dtsTrack = audioMime?.startsWith("audio/vnd.dts") == true
-    val atmos = audioMime == MimeTypes.AUDIO_E_AC3_JOC || (dolbyTrack && "atmos" in words)
-    val trueHd = audioMime == MimeTypes.AUDIO_TRUEHD || (unknown && "truehd" in words)
-    val dolbyDigital = audioMime == MimeTypes.AUDIO_E_AC3 || audioMime == MimeTypes.AUDIO_AC3 ||
-        (unknown && Regex("\\b(ddp?|e-?ac-?3|ac-?3|dolby.?digital)(\\b|\\d)").containsMatchIn(words))
-    val dtsX = (unknown || dtsTrack) && Regex("dts[-_.: ]?x\\b").containsMatchIn(words)
-    val dtsHd = audioMime == MimeTypes.AUDIO_DTS_HD || ((unknown || dtsTrack) && Regex("dts[-_.: ]?hd").containsMatchIn(words))
-    val dts = dtsTrack || (unknown && Regex("\\bdts\\b").containsMatchIn(words))
-
-    when {
-        atmos -> out += PlayerBadge(BadgeBrand.DOLBY, "ATMOS", accent = true)
-        trueHd -> out += PlayerBadge(BadgeBrand.DOLBY, "TRUEHD")
-        dtsX -> out += PlayerBadge(BadgeBrand.DTS, "X", accent = true)
-        dtsHd -> out += PlayerBadge(BadgeBrand.DTS, "HD")
-        dts -> out += PlayerBadge(BadgeBrand.DTS, "")
-        dolbyDigital -> out += PlayerBadge(BadgeBrand.DOLBY, "AUDIO")
-    }
-
-    val langName = audioLanguage?.let { Languages.code(it)?.let(Languages::name) ?: it }
-        ?.trim()?.takeIf { it.isNotEmpty() }?.uppercase(Locale.ROOT)
-    val channels = when {
-        audioChannels == 8 -> "7.1"
-        audioChannels == 6 -> "5.1"
-        audioChannels == 2 -> "2.0"
-        audioChannels == 1 -> "1.0"
-        audioChannels > 0 -> null
-        Regex("(?<!\\d)7[ ._-]?1\\b").containsMatchIn(words) -> "7.1"
-        Regex("(?<!\\d)5[ ._-]?1\\b").containsMatchIn(words) -> "5.1"
+    val resolution = when {
+        height >= 1800 -> "2160p"
+        height >= 1260 -> "1440p"
+        height >= 900 -> "1080p"
+        height >= 600 -> "720p"
+        height > 0 -> "${height}p"
         else -> null
     }
-    val audioTag = listOfNotNull(langName, channels.takeIf { langName != null || (!atmos && !dtsX) })
-        .joinToString(" ").ifEmpty { null }
-    if (audioTag != null) out += PlayerBadge(BadgeBrand.NONE, audioTag)
-
-    val subName = subtitleLanguage?.let { Languages.code(it)?.let(Languages::name) ?: it }
-        ?.trim()?.takeIf { it.isNotEmpty() }?.uppercase(Locale.ROOT)
-    if (subName != null) out += PlayerBadge(BadgeBrand.SUBTITLES, subName)
-
-    if (stream?.remux == true) out += PlayerBadge(BadgeBrand.NONE, "REMUX")
-    stream?.debrid?.let { d ->
-        out += PlayerBadge(BadgeBrand.DEBRID, d.short, code = d.tag, accent = true)
+    val words = "${stream?.filename.orEmpty()} ${stream?.title.orEmpty()} ${stream?.description.orEmpty()} ${audioLabel.orEmpty()}".lowercase()
+    fun named(pattern: String) = Regex(pattern).containsMatchIn(words)
+    val video = when (videoMime) {
+        MimeTypes.VIDEO_DOLBY_VISION -> "Dolby Vision"
+        MimeTypes.VIDEO_H265 -> "HEVC"
+        MimeTypes.VIDEO_H264 -> "H.264"
+        MimeTypes.VIDEO_AV1 -> "AV1"
+        MimeTypes.VIDEO_VP9 -> "VP9"
+        null -> when {
+            named("hevc|[xh].?265") -> "HEVC"
+            named("\\bavc\\b|[xh].?264") -> "H.264"
+            named("\\bav1\\b") -> "AV1"
+            else -> null
+        }
+        else -> null
     }
-    return out
+    // The file name describes the main audio track. Once the playing track is known, the name only refines its own
+    // codec family (Matroska reports Atmos as plain E-AC-3, DTS-HD MA as DTS), so an AAC commentary is not Atmos.
+    val unknown = audioMime == null
+    val dolbyTrack = unknown || audioMime == MimeTypes.AUDIO_E_AC3 || audioMime == MimeTypes.AUDIO_TRUEHD
+    val dtsTrack = audioMime?.startsWith("audio/vnd.dts") == true
+    val audio = when {
+        audioMime == MimeTypes.AUDIO_E_AC3_JOC || (dolbyTrack && "atmos" in words) -> "Dolby Atmos"
+        audioMime == MimeTypes.AUDIO_TRUEHD || (unknown && "truehd" in words) -> "Dolby TrueHD"
+        (unknown || dtsTrack) && named("dts[-_.: ]?x\\b") -> "DTS:X"
+        audioMime == MimeTypes.AUDIO_DTS_HD || ((unknown || dtsTrack) && named("dts[-_.: ]?hd")) -> "DTS-HD"
+        dtsTrack || (unknown && named("\\bdts\\b")) -> "DTS"
+        audioMime == MimeTypes.AUDIO_E_AC3 || audioMime == MimeTypes.AUDIO_AC3 ||
+            (unknown && named("\\b(ddp?|e-?ac-?3|ac-?3|dolby.?digital)(\\b|\\d)")) -> "Dolby Digital"
+        audioMime == MimeTypes.AUDIO_AAC || (unknown && named("\\baac")) -> "AAC"
+        audioMime == MimeTypes.AUDIO_FLAC || (unknown && named("\\bflac")) -> "FLAC"
+        audioMime == MimeTypes.AUDIO_OPUS || (unknown && named("\\bopus")) -> "Opus"
+        audioMime == MimeTypes.AUDIO_MPEG -> "MP3"
+        else -> null
+    }
+    return listOfNotNull(resolution, listOfNotNull(video, audio).joinToString(Screen.DOT).ifEmpty { null })
 }
 
 internal class PlaybackCheckpoint {
@@ -2045,7 +2026,7 @@ class PlayerActivity : Screen() {
     private var chapterSnapMode = false
     private var markers = emptyList<Marker>()
     private var mkvChapters = emptyList<MkvChapter>()
-    private var shownBadges = emptyList<PlayerBadge>()
+    private var shownBadges = emptyList<String>()
     private val hideTask = Runnable { hideControls() }
     private val progressTask = Runnable { updateProgress() }
     private val seekTask = Runnable { if (scrubTo >= 0) { player.seekTo(scrubTo); scrubTo = -1 } }
@@ -2305,24 +2286,16 @@ class PlayerActivity : Screen() {
             pauseBadges.visibility = View.GONE
             return
         }
-        val audio = tracks.groups.firstOrNull { it.type == C.TRACK_TYPE_AUDIO && it.isSelected }?.getTrackFormat(0)
-        val textGroup = tracks.groups.firstOrNull { it.type == C.TRACK_TYPE_TEXT && it.isSelected }
-        val subLang = if (textGroup == null || C.TRACK_TYPE_TEXT in player.trackSelectionParameters.disabledTrackTypes) null
-        else (if (isAddonSub(textGroup)) chosenSub?.lang else textGroup.getTrackFormat(0).language)
-            ?.let(Languages::code)?.let(Languages::name) ?: getString(R.string.state_on)
-        val videoHeight = player.videoFormat?.height?.takeIf { it > 0 }
-            ?: tracks.groups.firstOrNull { it.type == C.TRACK_TYPE_VIDEO && it.isSelected }?.getTrackFormat(0)?.height ?: 0
-        val videoWidth = player.videoFormat?.width?.takeIf { it > 0 }
-            ?: tracks.groups.firstOrNull { it.type == C.TRACK_TYPE_VIDEO && it.isSelected }?.getTrackFormat(0)?.width ?: 0
+        fun playing(type: Int) = tracks.groups.firstOrNull { it.type == type && it.isSelected }?.getTrackFormat(0)
+        val video = playing(C.TRACK_TYPE_VIDEO)
+        val audio = playing(C.TRACK_TYPE_AUDIO)
         val badges = playerBadges(
             stream = currentSource?.stream,
-            videoHeight = videoHeight,
-            videoWidth = videoWidth,
-            audioLanguage = audio?.language,
+            videoHeight = player.videoFormat?.height?.takeIf { it > 0 } ?: video?.height ?: 0,
+            videoWidth = player.videoFormat?.width?.takeIf { it > 0 } ?: video?.width ?: 0,
+            videoMime = video?.sampleMimeType,
             audioMime = audio?.sampleMimeType,
             audioLabel = audio?.label,
-            audioChannels = audio?.channelCount?.takeIf { it > 0 } ?: 0,
-            subtitleLanguage = subLang,
         )
         if (badges == shownBadges && pauseBadges.childCount > 0) return
         shownBadges = badges
@@ -2335,142 +2308,16 @@ class PlayerActivity : Screen() {
         }
     }
 
-    /** Monochrome House Lights brand badge: custom vector marks for Dolby / DTS / Subtitles / Debrid, or crisp typographic lockups. */
-    private fun badgeView(b: PlayerBadge): View {
-        val rim = if (b.accent) 0x80F3D9B1.toInt() else 0x66FFF0DC
-        val frame = GradientDrawable().apply {
+    private fun badgeView(label: String) = text(label, 9.5f, bold = true, color = TEXT_2).apply {
+        gravity = Gravity.CENTER
+        includeFontPadding = false
+        letterSpacing = 0.05f
+        background = GradientDrawable().apply {
             setColor(0xEB0E0C0A.toInt())
             cornerRadius = dp(4).toFloat()
-            setStroke(dp(1), rim)
+            setStroke(dp(1), 0x66FFF0DC)
         }
-        return when (b.brand) {
-            BadgeBrand.DOLBY -> LinearLayout(this).apply {
-                gravity = Gravity.CENTER_VERTICAL
-                background = frame
-                setPadding(dp(6), 0, dp(6), 0)
-                addView(dolbyIcon(if (b.accent) TUNGSTEN else TEXT), LinearLayout.LayoutParams(dp(13), dp(9)).apply { marginEnd = dp(5) })
-                addView(text("DOLBY ${b.label}", 9.5f, bold = true, color = if (b.accent) TUNGSTEN else TEXT).apply {
-                    includeFontPadding = false
-                    letterSpacing = 0.06f
-                }, wrap())
-            }
-            BadgeBrand.DTS -> LinearLayout(this).apply {
-                gravity = Gravity.CENTER_VERTICAL
-                background = frame
-                setPadding(dp(6), 0, dp(6), 0)
-                addView(dtsIcon(if (b.accent) TUNGSTEN else TEXT), LinearLayout.LayoutParams(dp(9), dp(9)).apply { marginEnd = dp(4) })
-                val suffix = when (b.label) { "HD" -> "-HD"; "X" -> ":X"; else -> "" }
-                addView(text("DTS$suffix", 9.5f, bold = true, color = if (b.accent) TUNGSTEN else TEXT).apply {
-                    includeFontPadding = false
-                    letterSpacing = 0.06f
-                }, wrap())
-            }
-            BadgeBrand.SUBTITLES -> LinearLayout(this).apply {
-                gravity = Gravity.CENTER_VERTICAL
-                background = frame
-                setPadding(dp(5), 0, dp(6), 0)
-                addView(ImageView(context).apply {
-                    setImageDrawable(getDrawable(R.drawable.ic_subtitles)?.mutate()?.apply { setTint(TEXT_2) })
-                }, LinearLayout.LayoutParams(dp(12), dp(12)).apply { marginEnd = dp(4) })
-                addView(text(b.label, 9.5f, bold = true, color = TEXT_2).apply {
-                    includeFontPadding = false
-                    letterSpacing = 0.05f
-                }, wrap())
-            }
-            BadgeBrand.DEBRID -> if (b.label == "TB") {
-                FrameLayout(this).apply {
-                    background = frame
-                    setPadding(dp(5), 0, dp(5), 0)
-                    addView(torboxIcon(TUNGSTEN), FrameLayout.LayoutParams(dp(12), dp(12), Gravity.CENTER))
-                }
-            } else {
-                text(b.code ?: b.label, 9.5f, bold = true, color = TUNGSTEN).apply {
-                    gravity = Gravity.CENTER
-                    includeFontPadding = false
-                    letterSpacing = 0.04f
-                    background = frame
-                    setPadding(dp(6), 0, dp(6), 0)
-                }
-            }
-            BadgeBrand.NONE -> text(b.label, 9.5f, bold = true, color = if (b.accent) TUNGSTEN else TEXT_2).apply {
-                gravity = Gravity.CENTER
-                includeFontPadding = false
-                letterSpacing = 0.05f
-                background = frame
-                setPadding(dp(6), 0, dp(6), 0)
-            }
-        }
-    }
-
-    /** TorBox isometric 3D cube mark, drawn in [color]. */
-    private fun torboxIcon(color: Int) = object : View(this) {
-        private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            this.color = color
-            style = Paint.Style.STROKE
-            strokeWidth = resources.displayMetrics.density * 1.25f
-            strokeJoin = Paint.Join.ROUND
-            strokeCap = Paint.Cap.ROUND
-        }
-        private val path = android.graphics.Path()
-        override fun onDraw(canvas: Canvas) {
-            val w = width.toFloat()
-            val h = height.toFloat()
-            val cx = w / 2f
-            val topY = h * 0.08f
-            val midY = h * 0.32f
-            val botMidY = h * 0.68f
-            val botY = h * 0.92f
-            val leftX = w * 0.10f
-            val rightX = w * 0.90f
-            path.reset()
-            // Outer hexagon of the cube
-            path.moveTo(cx, topY)
-            path.lineTo(rightX, midY)
-            path.lineTo(rightX, botMidY)
-            path.lineTo(cx, botY)
-            path.lineTo(leftX, botMidY)
-            path.lineTo(leftX, midY)
-            path.close()
-            // Inner Y edges of the cube
-            path.moveTo(leftX, midY)
-            path.lineTo(cx, h * 0.52f)
-            path.lineTo(rightX, midY)
-            path.moveTo(cx, h * 0.52f)
-            path.lineTo(cx, botY)
-            canvas.drawPath(path, stroke)
-        }
-    }
-
-    /** The Dolby double-D mark (two opposing D shapes), drawn in [color]. */
-    private fun dolbyIcon(color: Int) = object : View(this) {
-        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
-        private val path = android.graphics.Path()
-        private val rect = android.graphics.RectF()
-        override fun onDraw(canvas: Canvas) {
-            val w = width.toFloat()
-            val h = height.toFloat()
-            val r = h / 2f
-            path.reset()
-            rect.set(0f, 0f, w * 0.44f, h)
-            path.addRoundRect(rect, floatArrayOf(0f, 0f, r, r, r, r, 0f, 0f), android.graphics.Path.Direction.CW)
-            rect.set(w * 0.56f, 0f, w, h)
-            path.addRoundRect(rect, floatArrayOf(r, r, 0f, 0f, 0f, 0f, r, r), android.graphics.Path.Direction.CW)
-            canvas.drawPath(path, paint)
-        }
-    }
-
-    /** A stylized three-bar DTS acoustic slash mark, drawn in [color]. */
-    private fun dtsIcon(color: Int) = object : View(this) {
-        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
-        override fun onDraw(canvas: Canvas) {
-            val w = width.toFloat()
-            val h = height.toFloat()
-            val barW = w * 0.22f
-            val r = barW / 2f
-            canvas.drawRoundRect(0f, h * 0.30f, barW, h * 0.70f, r, r, paint)
-            canvas.drawRoundRect(w * 0.39f, h * 0.14f, w * 0.39f + barW, h * 0.86f, r, r, paint)
-            canvas.drawRoundRect(w - barW, 0f, w, h, r, r, paint)
-        }
+        setPadding(dp(6), 0, dp(6), 0)
     }
 
     /** An icon of [size] dp in the middle of whatever it's drawn over (a button's circle). */

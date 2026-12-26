@@ -16,6 +16,12 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
+## Unreleased
+
+### Easier to use
+
+- **Only the facts you need while watching.** The player shows the resolution, like **2160p**, and the video and audio format. The other badges are gone.
+
 ## 2.13
 
 ### Easier to use

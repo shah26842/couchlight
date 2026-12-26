@@ -555,7 +555,7 @@ class ScreenDesignTest {
         assertEquals(null, Meta(org.json.JSONObject("""{"id":"tt1"}""")).certification)
     }
 
-    @Test fun playerPauseFactsAndBrandBadges() {
+    @Test fun playerPauseFactsAndFormats() {
         assertEquals("2025  ·  Ends 7:18 PM", playerPauseFacts("2025", "7:18 PM", isTrailer = false, isLive = false))
         assertEquals("S5 E2  ·  Ends 8:56 PM", playerPauseFacts("S5 E2", "8:56 PM", isTrailer = false, isLive = false))
         assertEquals("Trailer", playerPauseFacts("Trailer", "7:18 PM", isTrailer = true, isLive = false))
@@ -570,17 +570,7 @@ class ScreenDesignTest {
             "Dune.Part.Two.2024.2160p.WEB-DL.DV.HDR.DDP5.1.Atmos.H265.mkv",
             null,
         )
-        assertEquals(
-            listOf(
-                PlayerBadge(BadgeBrand.NONE, "4K", accent = true),
-                PlayerBadge(BadgeBrand.DOLBY, "VISION", accent = true),
-                PlayerBadge(BadgeBrand.DOLBY, "ATMOS", accent = true),
-                PlayerBadge(BadgeBrand.NONE, "ENGLISH 5.1"),
-                PlayerBadge(BadgeBrand.SUBTITLES, "ENGLISH"),
-                PlayerBadge(BadgeBrand.DEBRID, "RD", code = "RD ⚡", accent = true),
-            ),
-            playerBadges(dvAtmosRd, audioLanguage = "en", subtitleLanguage = "en"),
-        )
+        assertEquals(listOf("2160p", "HEVC  ·  Dolby Atmos"), playerBadges(dvAtmosRd))
 
         val dtsRemuxTb = Stream(
             "[TB⚡] Comet 1080p",
@@ -591,23 +581,14 @@ class ScreenDesignTest {
             "The.Raid.2011.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1.mkv",
             null,
         )
-        assertEquals(
-            listOf(
-                PlayerBadge(BadgeBrand.NONE, "1080p"),
-                PlayerBadge(BadgeBrand.DTS, "HD"),
-                PlayerBadge(BadgeBrand.NONE, "INDONESIAN 5.1"),
-                PlayerBadge(BadgeBrand.SUBTITLES, "ENGLISH"),
-                PlayerBadge(BadgeBrand.NONE, "REMUX"),
-                PlayerBadge(BadgeBrand.DEBRID, "TB", code = "TB ⚡", accent = true),
-            ),
-            playerBadges(dtsRemuxTb, audioLanguage = "id", audioChannels = 6, subtitleLanguage = "eng"),
-        )
+        assertEquals(listOf("1080p", "H.264  ·  DTS-HD"), playerBadges(dtsRemuxTb))
+        assertEquals(listOf("1080p", "Dolby Vision  ·  AAC"), playerBadges(dtsRemuxTb, videoMime = MimeTypes.VIDEO_DOLBY_VISION, audioMime = MimeTypes.AUDIO_AAC))
     }
 
     @Test fun playerBadgesReadWidescreenAndPlayingTrack() {
-        fun res(w: Int, h: Int) = playerBadges(null, videoHeight = h, videoWidth = w).first().label
-        assertEquals("4K", res(3840, 1608))
-        assertEquals("4K", res(3836, 1600))
+        fun res(w: Int, h: Int) = playerBadges(null, videoHeight = h, videoWidth = w).first()
+        assertEquals("2160p", res(3840, 1608))
+        assertEquals("2160p", res(3836, 1600))
         assertEquals("1080p", res(1920, 800))
         assertEquals("1080p", res(1916, 1036))
         assertEquals("720p", res(1280, 536))
@@ -615,17 +596,17 @@ class ScreenDesignTest {
 
         val atmos = Stream("Torrentio 2160p", "Film.2160p.WEB-DL.DDP5.1.Atmos.mkv", "https://example.invalid/a.mkv",
             emptyMap(), 0L, "Film.2160p.WEB-DL.DDP5.1.Atmos.mkv", null)
-        fun audio(s: Stream, mime: String?) = playerBadges(s, audioMime = mime).map { it.brand to it.label }
-        assertTrue(BadgeBrand.DOLBY to "ATMOS" in audio(atmos, MimeTypes.AUDIO_E_AC3))
-        assertTrue(audio(atmos, MimeTypes.AUDIO_AAC).none { it.first == BadgeBrand.DOLBY && it.second != "VISION" })
+        fun audio(s: Stream, mime: String?) = playerBadges(s, audioMime = mime).last()
+        assertEquals("Dolby Atmos", audio(atmos, MimeTypes.AUDIO_E_AC3))
+        assertEquals("AAC", audio(atmos, MimeTypes.AUDIO_AAC))
 
         val dtsX = Stream("Comet 2160p", "Film.2160p.BluRay.REMUX.DTS:X.7.1.mkv", "https://example.invalid/x.mkv",
             emptyMap(), 0L, "Film.2160p.BluRay.REMUX.DTS:X.7.1.mkv", null)
-        assertTrue(BadgeBrand.DTS to "X" in audio(dtsX, MimeTypes.AUDIO_DTS_HD))
+        assertEquals("DTS:X", audio(dtsX, MimeTypes.AUDIO_DTS_HD))
     }
 
     @Test fun playerBadgesEmptyWhenNoStreamOrTracks() {
-        assertEquals(emptyList<PlayerBadge>(), playerBadges(null))
+        assertEquals(emptyList<String>(), playerBadges(null))
     }
 
     @Test fun playerPauseFactsHandlesLoadingStates() {

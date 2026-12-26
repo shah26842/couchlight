@@ -66,6 +66,7 @@ After that, Couchlight updates itself: **Settings › About › Updates**.
 - Intros skip by themselves, with Undo, except in a season's first episode.
 - Subtitle size and position in percent. Subtitles move to the top while the controls show.
 - An Episodes button with pictures, and the episode's year.
+- Only two labels beside the length: the resolution, and the video and audio format.
 - Like and Not for me, instead of playback speed and info.
 - Playback pauses when the TV goes off.
 
