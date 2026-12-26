@@ -49,7 +49,6 @@
     <string name="tab_live">लाइव</string>
     <string name="tab_anime">एनीमे</string>
     <string name="tab_my_list">My Couchlight</string>
-    <string name="nav_profile">प्रोफ़ाइल</string>
     <string name="nav_search">खोजें</string>
     <string name="updates_ready">Couchlight %1$s तैयार है</string>
     <string name="updates_ready_desc">अभी इंस्टॉल करें? इसमें एक मिनट लगता है, और आपकी प्रोफ़ाइलें और सेटिंग बनी रहती हैं।</string>
@@ -156,8 +155,6 @@
     <string name="recap_skipped">रीकैप छोड़ा गया  ·  पूर्ववत करें</string>
     <string name="player_seek">आगे-पीछे करें</string>
     <string name="player_audio_subtitles">ऑडियो और सबटाइटल</string>
-    <string name="player_speed">प्लेबैक स्पीड</string>
-    <string name="player_speed_passthrough_note">1× पर या उससे बदलने पर ऑडियो थोड़ी देर रुकता है।</string>
     <string name="player_change_stream">स्रोत बदलें</string>
     <string name="player_pause">रोकें</string>
     <string name="player_info">जानकारी</string>
@@ -311,13 +308,13 @@
     <string name="default_tab">शुरुआती टैब</string>
     <string name="default_tab_hint">ऐप शुरू होने पर कौन सा टैब खुले।</string>
     <string name="tabs">टैब</string>
-    <string name="tabs_hint">चुनें कि ऊपर की बार में कौन-से टैब दिखें और किस क्रम में। होम हमेशा पहले रहता है।</string>
-    <string name="tabs_desc">ऊपर की बार की तरह बाएँ से दाएँ। किसी टैब को दिखाने, छिपाने या खिसकाने के लिए उसे चुनें।</string>
+    <string name="tabs_hint">चुनें कि मेन्यू में कौन-से टैब दिखें और किस क्रम में। होम हमेशा पहले रहता है।</string>
+    <string name="tabs_desc">मेन्यू की तरह ऊपर से नीचे। किसी टैब को दिखाने, छिपाने या खिसकाने के लिए उसे चुनें।</string>
     <string name="tabs_count">%2$d में से %1$d दिख रहे हैं</string>
     <string name="tab_show">दिखाएँ</string>
     <string name="tab_hide">छिपाएँ</string>
-    <string name="tab_move_left">बाएँ ले जाएँ</string>
-    <string name="tab_move_right">दाएँ ले जाएँ</string>
+    <string name="tab_move_up">ऊपर ले जाएँ</string>
+    <string name="tab_move_down">नीचे ले जाएँ</string>
     <string name="featured_home">होम पर खास</string>
     <string name="featured_home_hint">देखना जारी रखें के नीचे टॉप सुझाव और ट्रेंडिंग पंक्तियाँ दिखाएँ।</string>
     <string name="continue_cards">देखना जारी रखें के कार्ड</string>
@@ -595,6 +592,12 @@
     <string name="for_you">आपके लिए</string>
     <string name="for_you_movies">आपके लिए फ़िल्में</string>
     <string name="for_you_shows">आपके लिए शो</string>
+    <string name="action_like">पसंद है</string>
+    <string name="action_undo_like">पसंद हटाएँ</string>
+    <string name="like_saved">पसंद में जोड़ा गया</string>
+    <string name="like_undone">पसंद हटाई गई</string>
+    <string name="mark_show_watched">पूरे शो को देखा गया मार्क करें</string>
+    <string name="mark_show_unwatched">पूरे शो को बिना देखा मार्क करें</string>
     <string name="action_not_for_me">मेरे लिए नहीं</string>
     <string name="action_undo_not_for_me">“मेरे लिए नहीं” हटाएँ</string>
     <string name="not_for_me_saved">समझ गए। यह आपकी सूचियों से हट जाएगा।</string>

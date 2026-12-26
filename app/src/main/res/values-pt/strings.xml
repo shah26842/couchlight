@@ -49,7 +49,6 @@
     <string name="tab_live">Ao vivo</string>
     <string name="tab_anime">Animes</string>
     <string name="tab_my_list">My Couchlight</string>
-    <string name="nav_profile">Perfil</string>
     <string name="nav_search">Buscar</string>
     <string name="updates_ready">O Couchlight %1$s está pronto</string>
     <string name="updates_ready_desc">Instalar agora? Leva um minuto, e seus perfis e configurações continuam.</string>
@@ -157,8 +156,6 @@
     <string name="recap_skipped">Resumo pulado  ·  Desfazer</string>
     <string name="player_seek">Avançar ou voltar</string>
     <string name="player_audio_subtitles">Áudio e legendas</string>
-    <string name="player_speed">Velocidade de reprodução</string>
-    <string name="player_speed_passthrough_note">O áudio pausa brevemente ao mudar para ou de 1×.</string>
     <string name="player_change_stream">Trocar fonte</string>
     <string name="player_pause">Pausar</string>
     <string name="player_info">Info</string>
@@ -312,13 +309,13 @@
     <string name="default_tab">Aba inicial</string>
     <string name="default_tab_hint">Qual aba abre ao iniciar o app.</string>
     <string name="tabs">Abas</string>
-    <string name="tabs_hint">Escolha quais abas a barra superior mostra e em que ordem. Início fica sempre em primeiro.</string>
-    <string name="tabs_desc">Da esquerda para a direita, como na barra superior. Escolha uma aba para mostrar, ocultar ou mover.</string>
+    <string name="tabs_hint">Escolha quais abas o menu mostra e em que ordem. Início fica sempre em primeiro.</string>
+    <string name="tabs_desc">De cima para baixo, como no menu. Escolha uma aba para mostrar, ocultar ou mover.</string>
     <string name="tabs_count">%1$d de %2$d visíveis</string>
     <string name="tab_show">Mostrar</string>
     <string name="tab_hide">Ocultar</string>
-    <string name="tab_move_left">Mover para a esquerda</string>
-    <string name="tab_move_right">Mover para a direita</string>
+    <string name="tab_move_up">Mover para cima</string>
+    <string name="tab_move_down">Mover para baixo</string>
     <string name="featured_home">Destaques no Início</string>
     <string name="featured_home_hint">Mostra as principais recomendações e tendências abaixo de Continuar assistindo.</string>
     <string name="continue_cards">Cartões de Continuar assistindo</string>
@@ -599,6 +596,12 @@
     <string name="for_you">Para você</string>
     <string name="for_you_movies">Filmes para você</string>
     <string name="for_you_shows">Séries para você</string>
+    <string name="action_like">Gostei</string>
+    <string name="action_undo_like">Desfazer “Gostei”</string>
+    <string name="like_saved">Você gostou</string>
+    <string name="like_undone">“Gostei” removido</string>
+    <string name="mark_show_watched">Marcar a série toda como assistida</string>
+    <string name="mark_show_unwatched">Marcar a série toda como não assistida</string>
     <string name="action_not_for_me">Não é para mim</string>
     <string name="action_undo_not_for_me">Desfazer “Não é para mim”</string>
     <string name="not_for_me_saved">Entendido. Vai sair das suas listas.</string>

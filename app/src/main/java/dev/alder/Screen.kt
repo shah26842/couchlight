@@ -31,6 +31,7 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
+import kotlin.concurrent.thread
 
 /**
  * A title's art, sharp, fading out into the glass on its left (under the text) and towards the bottom, from
@@ -463,24 +464,38 @@ abstract class Screen : Activity() {
         else -> getString(R.string.gemini_refused, reason)
     }
 
-    /** Marks a title "Not for me" in the account, or takes the mark away, and says so on screen. */
-    internal fun saveNotForMe(profile: Profile, type: String, id: String, name: String, poster: String?, on: Boolean, done: () -> Unit) {
-        val mark = Library.notForMeId(type, id)
+    /**
+     * Likes a title, or marks it "Not for me" (![like]), in the account, or takes that mark away, and says so on screen.
+     * A title has one of the two at most, so setting one takes the other away.
+     */
+    internal fun saveMark(profile: Profile, type: String, id: String, name: String, poster: String?, like: Boolean, on: Boolean, done: () -> Unit) {
+        val liked = Library.savedLiked(this, profile.id)
+        val notForMe = Library.savedNotForMe(this, profile.id)
+        fun mark(like: Boolean, on: Boolean) {
+            val mark = if (like) Library.likedId(type, id) else Library.notForMeId(type, id)
+            Stremio.editLibrary(profile.authKey, mark, Library.newItem(mark, "other", name, poster)) { Library.setMark(it, on) }
+        }
         background({
-            Stremio.editLibrary(profile.authKey, mark, Library.newItem(mark, "other", name, poster)) { Library.setNotForMe(it, on) }
+            if (on && id in (if (like) notForMe else liked)) mark(!like, false)
+            mark(like, on)
         }) { result ->
             result.fold({
-                val saved = Library.savedNotForMe(this, profile.id)
-                Library.saveNotForMe(this, profile.id, if (on) saved + id else saved - id)
+                Library.saveLiked(this, profile.id, if (like && on) liked + id else if (like || on) liked - id else liked)
+                Library.saveNotForMe(this, profile.id, if (!like && on) notForMe + id else if (!like || on) notForMe - id else notForMe)
+                // Stremio keeps likes on a server that often doesn't answer. Ours is saved, so theirs may fail.
+                if (like || id in liked) thread { runCatching { Stremio.rate(profile.authKey, type, id, like && on) } }
                 if (isFinishing) return@background
-                toast(if (on) R.string.not_for_me_saved else R.string.not_for_me_undone)
+                toast(when {
+                    like -> if (on) R.string.like_saved else R.string.like_undone
+                    else -> if (on) R.string.not_for_me_saved else R.string.not_for_me_undone
+                })
                 done()
             }) { error ->
                 val reason = failureOf(error)
                 FailureLog.record(FailureLog.Operation.LIBRARY_EDIT, reason)
                 if (!isFinishing) choose(getString(R.string.list_update_failed),
                     listOf(getString(R.string.action_try_again), getString(R.string.action_cancel)), getString(reason.message)) {
-                    if (it == 0) saveNotForMe(profile, type, id, name, poster, on, done)
+                    if (it == 0) saveMark(profile, type, id, name, poster, like, on, done)
                 }
             }
         }

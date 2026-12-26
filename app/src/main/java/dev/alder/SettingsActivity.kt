@@ -69,7 +69,7 @@ object Settings {
         prefs(c).edit().putStringSet(profileKey(c, "hiddenRows"), current).apply()
     }
     fun startTab(c: Context) = prefs(c).getString(profileKey(c, "startTab"), "home").orEmpty()
-    /** Whether a tab after Home shows in the top bar, by its id in [tabsFor]; hiding an add-on's tab keeps the add-on. */
+    /** Whether a tab after Home shows in the menu, by its id in [tabsFor]; hiding an add-on's tab keeps the add-on. */
     fun tabShown(c: Context, id: String) = prefs(c).getBoolean(profileKey(c, tabKey(id)), true)
     fun setTabShown(c: Context, id: String, shown: Boolean) = prefs(c).edit().putBoolean(profileKey(c, tabKey(id)), shown).apply()
     // Movies, Shows and Live keep the keys of the switches they had before Settings › Tabs, so those choices carry over.
@@ -109,25 +109,24 @@ object Settings {
     }.apply()
 
     /**
-     * What the viewer picked in the player's Audio & subtitles and speed for one title (a series' episodes share it), so the next
+     * What the viewer picked in the player's Audio & subtitles for one title (a series' episodes share it), so the next
      * episode and a resume start the same way. Language codes; subtitles "" is Off; null where nothing was picked.
      * [subtitle]: the exact subtitle picked for video [subtitleVideo] ("addon:<url>" or "file:<track id>"), as Stremio
-     * keeps it per video. [speed] is the playback speed, 1 when never changed.
+     * keeps it per video.
      */
-    class TitleChoice(val audio: String?, val subtitles: String?, val subtitleVideo: String? = null, val subtitle: String? = null, val speed: Float = 1f)
+    class TitleChoice(val audio: String?, val subtitles: String?, val subtitleVideo: String? = null, val subtitle: String? = null)
 
     fun titleChoice(c: Context, metaId: String): TitleChoice? = prefs(c).getString(profileKey(c, "title:$metaId"), null)
         ?.let { runCatching { org.json.JSONObject(it) }.getOrNull() }
         ?.let { TitleChoice(it.text("audio"), if (it.has("subtitles")) it.optString("subtitles") else null,
-            it.text("subtitleVideo"), it.text("subtitle"), it.optDouble("speed", 1.0).toFloat()) }
+            it.text("subtitleVideo"), it.text("subtitle")) }
 
     fun pickedInPlayer(c: Context, metaId: String, audio: String? = null, subtitles: String? = null,
-                       video: String? = null, subtitle: String? = null, speed: Float? = null) {
+                       video: String? = null, subtitle: String? = null) {
         val key = profileKey(c, "title:$metaId")
         val json = prefs(c).getString(key, null)?.let { runCatching { org.json.JSONObject(it) }.getOrNull() } ?: org.json.JSONObject()
         audio?.let { json.put("audio", it) }
         subtitles?.let { json.put("subtitles", it) }
-        speed?.let { json.put("speed", it.toDouble()) }
         video?.let { json.put("subtitleVideo", it).put("subtitle", subtitle.orEmpty()) }
         prefs(c).edit().putString(key, json.toString()).apply()
     }
@@ -876,7 +875,7 @@ class SettingsActivity : Screen() {
     }
 
     /**
-     * Settings › Tabs: the tabs after Home, left to right as in the top bar. OK on one shows or hides it, or moves it a
+     * Settings › Tabs: the tabs after Home, top to bottom as in the menu. OK on one shows or hides it, or moves it a
      * place; the list then opens again on that tab, so moving it several places is OK, OK, OK.
      */
     private fun tabsMenu(focus: Int = 0, done: (List<String>) -> Unit): Unit = withTabs { tabs ->
@@ -890,8 +889,8 @@ class SettingsActivity : Screen() {
             }
             val actions = listOfNotNull(
                 getString(if (shown) R.string.tab_hide else R.string.tab_show) to { Settings.setTabShown(this, id, !shown); i },
-                if (i > 0) getString(R.string.tab_move_left) to { move(i - 1); i - 1 } else null,
-                if (i < tabs.lastIndex) getString(R.string.tab_move_right) to { move(i + 1); i + 1 } else null,
+                if (i > 0) getString(R.string.tab_move_up) to { move(i - 1); i - 1 } else null,
+                if (i < tabs.lastIndex) getString(R.string.tab_move_down) to { move(i + 1); i + 1 } else null,
             )
             choose(tabName(id), actions.map { it.first }) { a ->
                 val at = actions[a].second()

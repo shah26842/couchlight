@@ -76,36 +76,94 @@ object Library {
         item.put("_mtime", now())
     }
 
+    /** Marks one episode, and moves the show on to the next. A show in Continue Watching stays there, at that next episode. */
+    fun markEpisode(item: JSONObject, videos: List<Video>, video: Video, on: Boolean) {
+        val s = item.state
+        if (on) {
+            markWatched(item, videos, video.id)
+            s.put("timesWatched", maxOf(1, s.optInt("timesWatched")))
+            val next = nextEpisode(videos, video)
+            s.put("timeOffset", if (next != null && s.optLong("timeOffset") > 0) 1L else 0L)
+            s.put("video_id", (next ?: video).id).put("flaggedWatched", if (next == null) 1 else 0)
+        } else {
+            markUnwatched(item, videos, video.id)
+            s.put("video_id", video.id).put("timeOffset", 0L).put("flaggedWatched", 0)
+        }
+        item.put("_mtime", now())
+    }
+
+    /** Every episode that's out, specials aside. */
+    fun airedEpisodes(videos: List<Video>, isAired: (String?) -> Boolean): List<Video> =
+        videos.filter { it.season > 0 && isAired(it.released) }.sortedWith(compareBy({ it.season }, { it.episode }))
+
+    /** Marks a whole show: every episode that's out. It leaves Continue Watching, and waits at the next episode to come. */
+    fun markShow(item: JSONObject, videos: List<Video>, on: Boolean, isAired: (String?) -> Boolean) {
+        val aired = airedEpisodes(videos, isAired)
+        val last = aired.lastOrNull() ?: return
+        val next = if (on) nextEpisode(videos, last) else null
+        setWatched(item, videos, if (on) watched(item, videos) + aired.map { it.id } else emptySet())
+        val s = item.state
+        s.put("timesWatched", if (on) maxOf(1, s.optInt("timesWatched")) else 0)
+        s.put("flaggedWatched", if (on && next == null) 1 else 0)
+        s.put("video_id", (if (on) next ?: last else aired.first()).id).put("timeOffset", 0L)
+        item.put("_mtime", now())
+    }
+
     /**
-     * "Not for me" has no place in Stremio's own library, so each mark is a hidden item of its own beside the title's:
-     * its id is this, the type and the title's id, and flaggedWatched says whether the mark is on. Type "other" keeps it
-     * out of every list in Stremio's apps, and it syncs like the rest, so the picks can leave the title out.
+     * Likes and "Not for me" have no place in Stremio's own library, so each mark is a hidden item of its own beside the
+     * title's: its id is one of these, the type and the title's id, and flaggedWatched says whether the mark is on. Type
+     * "other" keeps it out of every list in Stremio's apps, and it syncs like the rest, so the picks can use it.
      */
     private const val NOT_FOR_ME = "couchlight:not-for-me:"
+    private const val LIKED = "couchlight:liked:"
 
     fun notForMeId(type: String, id: String) = "$NOT_FOR_ME$type:$id"
+    fun likedId(type: String, id: String) = "$LIKED$type:$id"
 
     /** The type and id of the title that this "Not for me" item is about, or null for any other item. */
-    fun notForMeTitle(id: String): Pair<String, String>? = id.takeIf { it.startsWith(NOT_FOR_ME) }
-        ?.removePrefix(NOT_FOR_ME)?.let { it.substringBefore(':') to it.substringAfter(':') }
+    fun notForMeTitle(id: String): Pair<String, String>? = markedTitle(NOT_FOR_ME, id)
 
-    fun setNotForMe(mark: JSONObject, on: Boolean) {
+    /** The same for a like. */
+    fun likedTitle(id: String): Pair<String, String>? = markedTitle(LIKED, id)
+
+    private fun markedTitle(kind: String, id: String) = id.takeIf { it.startsWith(kind) }
+        ?.removePrefix(kind)?.let { it.substringBefore(':') to it.substringAfter(':') }
+
+    fun setMark(mark: JSONObject, on: Boolean) {
         mark.put("type", "other").put("removed", true).put("temp", true)
         mark.state.put("flaggedWatched", if (on) 1 else 0).put("timeOffset", 0)
         mark.put("_mtime", now())
     }
 
     /** The titles marked "Not for me" in the account's library. */
-    fun notForMe(items: List<JSONObject>): Set<String> = items
-        .filter { it.optString("_id").startsWith(NOT_FOR_ME) && it.state.optInt("flaggedWatched") > 0 }
-        .map { it.optString("_id").removePrefix(NOT_FOR_ME).substringAfter(':') }.toSet()
+    fun notForMe(items: List<JSONObject>): Set<String> = marks(items, NOT_FOR_ME).filterValues { it }.keys
 
-    // Kept on the TV too, so rows can leave these titles out before the library has loaded.
-    internal fun savedNotForMe(context: Context, profileId: String): Set<String> =
-        context.getSharedPreferences("not_for_me", Context.MODE_PRIVATE).getStringSet(profileId, null).orEmpty().toSet()
+    /**
+     * The titles liked here, or with a heart or thumbs up in Stremio's own apps ([inStremio]). A like taken away here
+     * counts over Stremio's, and so does "Not for me".
+     */
+    fun liked(items: List<JSONObject>, inStremio: Set<String>): Set<String> {
+        val here = marks(items, LIKED)
+        return here.filterValues { it }.keys + (inStremio - here.keys) - notForMe(items)
+    }
 
-    internal fun saveNotForMe(context: Context, profileId: String, ids: Set<String>) =
-        context.getSharedPreferences("not_for_me", Context.MODE_PRIVATE).edit().putStringSet(profileId, ids).apply()
+    /** The titles whose mark here says more than Stremio's: likes, on or taken away, and "Not for me". */
+    fun markedHere(items: List<JSONObject>): Set<String> = marks(items, LIKED).keys + notForMe(items)
+
+    private fun marks(items: List<JSONObject>, kind: String): Map<String, Boolean> = items
+        .mapNotNull { item -> markedTitle(kind, item.optString("_id"))?.let { it.second to (item.state.optInt("flaggedWatched") > 0) } }.toMap()
+
+    // Kept on the TV too, so rows and buttons know them before the library has loaded.
+    internal fun savedNotForMe(context: Context, profileId: String): Set<String> = savedMarks(context, "not_for_me", profileId)
+    internal fun saveNotForMe(context: Context, profileId: String, ids: Set<String>) = saveMarks(context, "not_for_me", profileId, ids)
+    internal fun savedLiked(context: Context, profileId: String): Set<String> = savedMarks(context, "liked", profileId)
+    internal fun saveLiked(context: Context, profileId: String, ids: Set<String>) = saveMarks(context, "liked", profileId, ids)
+
+    private fun savedMarks(context: Context, kind: String, profileId: String): Set<String> =
+        context.getSharedPreferences(kind, Context.MODE_PRIVATE).getStringSet(profileId, null).orEmpty().toSet()
+
+    private fun saveMarks(context: Context, kind: String, profileId: String, ids: Set<String>) =
+        context.getSharedPreferences(kind, Context.MODE_PRIVATE).edit().putStringSet(profileId, ids).apply()
 
     /**
      * Off Continue Watching, as Stremio's own dismiss does (stremio-core's RewindLibraryItem): the resume point goes;

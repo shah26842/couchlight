@@ -342,6 +342,7 @@ internal class HorizontalCardRail(
     paddingBottomPx: Int = paddingTopPx,
     private val wideMotion: Boolean = false,
     rightFadePx: Int = 0,
+    leftFadePx: Int = 0, // at most [rightFadePx]; only once the row has moved
     private val stopAtStart: Boolean = true,
     private val cullLeft: Boolean = true,
 ) {
@@ -366,7 +367,8 @@ internal class HorizontalCardRail(
 
     val scroller: HorizontalScrollView = object : HorizontalScrollView(screen) {
         override fun computeScrollDeltaToGetChildRectOnScreen(rect: Rect) = 0
-        override fun getLeftFadingEdgeStrength() = if (rightFadePx > 0) 0f else super.getLeftFadingEdgeStrength()
+        override fun getLeftFadingEdgeStrength() = if (rightFadePx <= 0) super.getLeftFadingEdgeStrength()
+            else if (scrollX > 0) leftFadePx.toFloat() / rightFadePx else 0f
 
         override fun dispatchKeyEvent(event: KeyEvent): Boolean {
             val left = event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT

@@ -64,10 +64,6 @@ class PlaybackAudioTest {
 
     private fun format(mime: String) = Format.Builder().setSampleMimeType(mime).setChannelCount(6).build()
 
-    @Test fun speedsLabelPlainly() {
-        assertEquals(listOf("0.75×", "1×", "1.25×", "1.5×", "1.75×", "2×"), SPEEDS.map(::speedLabel))
-    }
-
     @Test fun pauseCheckpointCommitsInOrderAndSkipsDuplicates() {
         val item = Library.newItem("tt1", "series", "Show", null)
         val events = mutableListOf<String>()
@@ -153,43 +149,10 @@ class PlaybackAudioTest {
         assertEquals(2, selectedSubtitleTrackIndex(disabled = false, addonSelected = false, embeddedCount = 2, embeddedSelectedIndex = 1, addonSubUrls = addonList.map { it.url }, chosenSubUrl = firstInstance.url))
     }
 
-    @Test fun speedIsUnavailableOnLiveAndTrailersAndSafeOnUnseekableStreams() {
-        assertTrue(isSpeedAvailable(isTrailer = false, isLive = false))
-        assertFalse(isSpeedAvailable(isTrailer = true, isLive = false))
-        assertFalse(isSpeedAvailable(isTrailer = false, isLive = true))
-
+    @Test fun anAudioRetrySeeksOnlyWhereItCan() {
         assertTrue(shouldSeekOnAudioRetry(isLive = false, seekable = true))
         assertFalse(shouldSeekOnAudioRetry(isLive = false, seekable = false))
         assertFalse(shouldSeekOnAudioRetry(isLive = true, seekable = true))
-
-        assertEquals(
-            SpeedChangeAction.UNAVAILABLE,
-            resolveSpeedChange(isTrailer = false, isLive = true, seekable = true, currentSpeed = 1f, targetSpeed = 1.5f, passthroughOut = false, trackPassesAudio = false)
-        )
-        assertEquals(
-            SpeedChangeAction.UNAVAILABLE,
-            resolveSpeedChange(isTrailer = true, isLive = false, seekable = true, currentSpeed = 1f, targetSpeed = 1.5f, passthroughOut = false, trackPassesAudio = false)
-        )
-        assertEquals(
-            SpeedChangeAction.REOPEN_AUDIO_AND_APPLY,
-            resolveSpeedChange(isTrailer = false, isLive = false, seekable = true, currentSpeed = 1f, targetSpeed = 1.5f, passthroughOut = true, trackPassesAudio = true)
-        )
-        assertEquals(
-            SpeedChangeAction.BLOCKED_UNSEEKABLE_PASSTHROUGH,
-            resolveSpeedChange(isTrailer = false, isLive = false, seekable = false, currentSpeed = 1f, targetSpeed = 1.5f, passthroughOut = true, trackPassesAudio = true)
-        )
-        assertEquals(
-            SpeedChangeAction.APPLY_IN_PLACE,
-            resolveSpeedChange(isTrailer = false, isLive = false, seekable = false, currentSpeed = 1f, targetSpeed = 1.5f, passthroughOut = false, trackPassesAudio = false)
-        )
-        assertEquals(
-            SpeedChangeAction.APPLY_IN_PLACE,
-            resolveSpeedChange(isTrailer = false, isLive = false, seekable = false, currentSpeed = 1.5f, targetSpeed = 1f, passthroughOut = false, trackPassesAudio = true)
-        )
-        assertEquals(
-            SpeedChangeAction.REOPEN_AUDIO_AND_APPLY,
-            resolveSpeedChange(isTrailer = false, isLive = false, seekable = true, currentSpeed = 1.5f, targetSpeed = 1f, passthroughOut = false, trackPassesAudio = true)
-        )
     }
 
     @Test fun resumeOnReturnRestoresOnlyWhenPlayingAndNotPausedOrHandedOffOrFinishing() {

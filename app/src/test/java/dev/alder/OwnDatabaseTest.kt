@@ -88,15 +88,17 @@ class OwnDatabaseTest {
     @Test
     fun writesTitlesAndMarksAsTheSignedInUser() {
         OwnDatabase.signIn("mine", "me@example.com", "secret")
-        val mark = Library.newItem(Library.notForMeId("series", "tt2"), "other", "A Show", null).also { Library.setNotForMe(it, true) }
-        OwnDatabase.queue("mine", listOf(film(), mark))
+        val mark = Library.newItem(Library.notForMeId("series", "tt2"), "other", "A Show", null).also { Library.setMark(it, true) }
+        val like = Library.newItem(Library.likedId("movie", "tt3"), "other", "A Film", null).also { Library.setMark(it, true) }
+        OwnDatabase.queue("mine", listOf(film(), mark, like))
         OwnDatabase.send("mine")
         val request = commits().single()
         assertEquals("Bearer id-1", request.signedAs)
         val writes = written(request)
-        assertEquals(setOf("titles/tt1", "marks/tt2"), writes.keys)
+        assertEquals(setOf("titles/tt1", "marks/tt2", "marks/tt3"), writes.keys)
         assertEquals("2", writes.getValue("titles/tt1").getJSONObject("timesWatched").getString("integerValue"))
         assertEquals("tt1", JSONObject(writes.getValue("titles/tt1").getJSONObject("item").getString("stringValue")).getString("_id"))
+        assertEquals("liked", writes.getValue("marks/tt3").getJSONObject("mark").getString("stringValue"))
         assertEquals("disliked", writes.getValue("marks/tt2").getJSONObject("mark").getString("stringValue"))
         assertEquals("series", writes.getValue("marks/tt2").getJSONObject("type").getString("stringValue"))
         assertEquals(0, OwnDatabase.waiting("mine"))
@@ -170,10 +172,10 @@ class OwnDatabaseTest {
 
     @Test
     fun onlyChangedHeartsAndThumbsAreWritten() {
-        fun like(id: String, mark: String) = id to Stremio.Like(id, "Name", "movie", mark)
-        val before = JSONObject("""{"same":"loved","up":"liked","gone":"liked","nowDisliked":"liked"}""")
-        val changes = OwnDatabase.likeChanges(before, mapOf(like("same", "loved"), like("up", "loved"), like("new", "liked")), setOf("nowDisliked"), "now")
-        assertEquals(mapOf("marks/up" to "loved", "marks/new" to "liked", "marks/gone" to "none"),
+        fun like(id: String) = id to Stremio.Like(id, "Name", "movie")
+        val before = JSONObject("""{"same":"liked","gone":"liked","markedHere":"liked"}""")
+        val changes = OwnDatabase.likeChanges(before, mapOf(like("same"), like("new"), like("takenAway")), setOf("markedHere", "takenAway"), "now")
+        assertEquals(mapOf("marks/new" to "liked", "marks/gone" to "none"),
             changes.associate { (path, fields) -> path to fields.getJSONObject("mark").getString("stringValue") })
     }
 

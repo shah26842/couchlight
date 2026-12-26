@@ -187,8 +187,8 @@ object Stremio {
         ProgressSaves.complete(pending)
     }
 
-    /** A title with a heart ("loved") or thumbs up ("liked"). */
-    class Like(val id: String, val name: String, val type: String, val mark: String)
+    /** A title with a heart or thumbs up; the two count the same here. */
+    class Like(val id: String, val name: String, val type: String)
 
     /** Every heart and thumbs up. They live on a server of their own, which answers as an add-on. */
     fun likes(authKey: String): List<Like> {
@@ -202,11 +202,17 @@ object Stremio {
                     val skip = if (found.isEmpty()) "" else "/skip=${found.size}"
                     val titles = JSONObject(Http.get("$base/catalog/$type/${catalog.getString("id")}$skip.json", strict = true))
                         .optJSONArray("metas")?.objects().orEmpty().filter { it.getString("id") !in found }
-                    titles.forEach { found[it.getString("id")] = Like(it.getString("id"), it.optString("name"), type, mark) }
+                    titles.forEach { found[it.getString("id")] = Like(it.getString("id"), it.optString("name"), type) }
                 } while (titles.isNotEmpty())
                 found.values
             }
         }
+    }
+
+    /** Gives a title a thumbs up in Stremio's own apps too, or takes its heart or thumbs up away. */
+    fun rate(authKey: String, type: String, id: String, liked: Boolean) {
+        Http.post("https://likes.stremio.com/api/send", JSONObject().put("authToken", authKey).put("mediaId", id)
+            .put("mediaType", type).put("status", if (liked) "liked" else JSONObject.NULL).toString())
     }
 
     /** The account behind a sign-in: each sign-in has its own auth key, so two keys can be the same account. */

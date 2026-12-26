@@ -16,16 +16,24 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
-## Unreleased
+## 2.12
 
 ### New
 
+- **A slim menu on the left.** It replaces the bar at the top. Press **Left** from the first title in a row to open it and see the names, and **Right** to go back to where you were.
 - **Choose a source from the title's page.** A new button next to **Play** lists every source. For a show, it's for the episode that **Play** would start.
 - **Wide pictures or posters in Continue Watching.** Choose the look you like. **Settings › Profile › Continue Watching cards**
 - **See the episode you stopped at.** A series in **Continue Watching** shows a picture of that episode instead of the show.
+- **Know how long an episode is.** A show's details at the top now include its usual episode length.
+- **Like a title.** Press the thumbs up on a title's page, while it plays, or after holding **OK** on its poster. It also gets a thumbs up in Stremio when Stremio's server answers. A heart from Stremio counts as a like too.
+- **Mark an episode or a whole show as watched.** Use the eye on a show's page, or hold **OK**: in **Continue Watching** it marks the episode, on a poster the whole show.
 
 ### Easier to use
 
+- **See what each button does.** On a title's page, the button you select shows its name below it.
+- **Icons that don't look alike.** **My Couchlight** is now a bookmark. The tick only means watched.
+- **Like and Not for me while watching.** They replace **Playback speed** and **Info** in the player.
+- **A calmer wait after skipping.** When a video has to load again, a small version of its title breathes on the screen instead of the loading ring.
 - **See the picture above the posters.** On **Home**, **Shows** and **Movies**, the picture behind the rows is now smaller, at the top right, and fades into a colour of its own.
 - **Cleaner rows on Shows and Movies.** The length or number of seasons is now under the title at the top, as on **Home**, instead of under the posters.
 - **Skip intro goes away in time.** The button hides at the earliest end that's known, or after 5 seconds when Couchlight is only guessing.

@@ -95,6 +95,7 @@ internal enum class HeroControlFocus {
     START_OVER,
     LIST,
     WATCHED,
+    LIKE,
     NOT_FOR_ME,
     INFO,
     CAST,
@@ -150,7 +151,8 @@ internal fun resolveHeroFocusTarget(
     } else {
         HeroFocusState(HeroControlFocus.PLAY)
     }
-    HeroControlFocus.PLAY, HeroControlFocus.SOURCES, HeroControlFocus.LIST, HeroControlFocus.WATCHED, HeroControlFocus.NOT_FOR_ME,
+    HeroControlFocus.PLAY, HeroControlFocus.SOURCES, HeroControlFocus.LIST, HeroControlFocus.WATCHED, HeroControlFocus.LIKE,
+    HeroControlFocus.NOT_FOR_ME,
     HeroControlFocus.INFO -> saved
 }
 
@@ -204,7 +206,8 @@ class DetailsActivity : Screen() {
     private var filmographyFirst: View? = null
     private var lastFocusedActor: View? = null
     private lateinit var listButton: TextView
-    private var watchedButton: TextView? = null // films only: shows mark episodes and seasons in the guide
+    private var watchedButton: TextView? = null
+    private var likeButton: TextView? = null
     private var notForMeButton: TextView? = null
     private lateinit var playButton: TextView
     private lateinit var infoButton: TextView
@@ -379,6 +382,8 @@ class DetailsActivity : Screen() {
                 HeroFocusState(HeroControlFocus.LIST)
             watchedButton?.let { focused === it || isInside(focused, it) } == true ->
                 HeroFocusState(HeroControlFocus.WATCHED)
+            likeButton?.let { focused === it || isInside(focused, it) } == true ->
+                HeroFocusState(HeroControlFocus.LIKE)
             notForMeButton?.let { focused === it || isInside(focused, it) } == true ->
                 HeroFocusState(HeroControlFocus.NOT_FOR_ME)
             ::infoButton.isInitialized && (focused === infoButton || isInside(focused, infoButton)) ->
@@ -394,6 +399,7 @@ class DetailsActivity : Screen() {
         HeroControlFocus.START_OVER -> startOverButton ?: if (::playButton.isInitialized) playButton else null
         HeroControlFocus.LIST -> if (::listButton.isInitialized) listButton else null
         HeroControlFocus.WATCHED -> watchedButton ?: if (::playButton.isInitialized) playButton else null
+        HeroControlFocus.LIKE -> likeButton ?: if (::playButton.isInitialized) playButton else null
         HeroControlFocus.NOT_FOR_ME -> notForMeButton ?: if (::playButton.isInitialized) playButton else null
         HeroControlFocus.INFO -> if (::infoButton.isInitialized) infoButton else null
         HeroControlFocus.CAST -> castChips.getOrNull(target.castIndex) ?: if (::playButton.isInitialized) playButton else null
@@ -497,6 +503,7 @@ class DetailsActivity : Screen() {
         hero.addView(stack, FrameLayout.LayoutParams(dp(HERO_W), -2, Gravity.BOTTOM or Gravity.START).apply {
             leftMargin = dp(PAD); bottomMargin = dp(92)
         })
+        if (m != null) nameButtons()
         val hasEpisodes = hasEpisodes(type, m?.videos) && m?.videos?.isNotEmpty() == true
         if (hasEpisodes || ::similarOverlay.isInitialized) {
             hero.addView(caps(if (hasEpisodes) R.string.details_episodes_below else R.string.details_more_below, TEXT_2).onArt().apply {
@@ -515,6 +522,26 @@ class DetailsActivity : Screen() {
                 castCount = castChips.size,
             )
             restoreHeroFocus(heroFocusView(resolved))
+        }
+    }
+
+    /** The name of the selected icon, just below it: icons alone are easy to forget. */
+    private fun nameButtons() {
+        val name = text("", SMALL, color = TEXT_2).onArt().apply { maxLines = 1; visibility = View.INVISIBLE }
+        hero.addView(name, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.START).apply { bottomMargin = dp(66) })
+        (0 until buttonRow.childCount).map(buttonRow::getChildAt).filter { it !== playButton }.forEach { button ->
+            val look = button.onFocusChangeListener
+            button.setOnFocusChangeListener { v, has ->
+                look?.onFocusChange(v, has)
+                name.visibility = if (has) View.VISIBLE else View.INVISIBLE
+                if (has) {
+                    name.text = v.contentDescription
+                    name.post { // once both have their places
+                        val at = IntArray(2).also(v::getLocationInWindow)[0] - IntArray(2).also(hero::getLocationInWindow)[0]
+                        name.translationX = (at + (v.width - name.width) / 2f).coerceAtLeast(dp(PAD).toFloat())
+                    }
+                }
+            }
         }
     }
 
@@ -566,7 +593,7 @@ class DetailsActivity : Screen() {
                 clipToPadding = false
                 addView(playButton, wrap().apply { marginEnd = dp(14) })
                 trailer?.let { addView(it, LinearLayout.LayoutParams(dp(ICON_BUTTON_H), dp(ICON_BUTTON_H)).apply { marginEnd = dp(8) }) }
-                listOfNotNull(listButton, watchedButton, notForMeButton).forEach {
+                listOfNotNull(listButton, watchedButton, likeButton, notForMeButton).forEach {
                     addView(it, LinearLayout.LayoutParams(dp(ICON_BUTTON_H), dp(ICON_BUTTON_H)).apply { marginEnd = dp(8) })
                 }
                 addView(infoButton, LinearLayout.LayoutParams(dp(ICON_BUTTON_H), dp(ICON_BUTTON_H)))
@@ -611,7 +638,7 @@ class DetailsActivity : Screen() {
             sources?.let { addView(it, LinearLayout.LayoutParams(dp(ICON_BUTTON_H), dp(ICON_BUTTON_H)).apply { marginEnd = dp(8) }) }
             trailer?.let { addView(it, LinearLayout.LayoutParams(dp(ICON_BUTTON_H), dp(ICON_BUTTON_H)).apply { marginEnd = dp(8) }) }
             startOver?.let { addView(it, LinearLayout.LayoutParams(dp(ICON_BUTTON_H), dp(ICON_BUTTON_H)).apply { marginEnd = dp(8) }) }
-            listOfNotNull(listButton, watchedButton, notForMeButton).forEach {
+            listOfNotNull(listButton, watchedButton, likeButton, notForMeButton).forEach {
                 addView(it, LinearLayout.LayoutParams(dp(ICON_BUTTON_H), dp(ICON_BUTTON_H)).apply { marginEnd = dp(8) })
             }
             addView(infoButton, LinearLayout.LayoutParams(dp(ICON_BUTTON_H), dp(ICON_BUTTON_H)))
@@ -681,27 +708,47 @@ class DetailsActivity : Screen() {
     private fun buildListButton(): TextView {
         val inList = Library.inList(item)
         val desc = getString(if (inList) R.string.action_remove_from_list else R.string.action_add_to_list)
-        return iconButton(if (inList) "✓" else "+", desc, action = ::toggleList)
+        return iconButton("", desc, iconRes = if (inList) R.drawable.ic_bookmark_on else R.drawable.ic_bookmark, action = ::toggleList)
     }
 
-    /** Films get "Mark as watched"; films and shows get "Not for me". Each icon shows the state it's in. */
+    /** Watched, Like and "Not for me", for films and shows. Each icon shows the state it's in. */
     private fun buildMarkButtons() {
-        val watched = (item?.optJSONObject("state")?.optInt("timesWatched") ?: 0) > 0
-        watchedButton = if (type != "movie") null else iconButton("",
+        val aired = Library.airedEpisodes(meta?.videos.orEmpty(), ::isEpisodeAired)
+        val watched = if (type == "movie") (item?.optJSONObject("state")?.optInt("timesWatched") ?: 0) > 0
+            else aired.isNotEmpty() && Library.watched(item, meta?.videos.orEmpty()).containsAll(aired.map { it.id })
+        watchedButton = if (type != "movie" && aired.isEmpty()) null else iconButton("",
             getString(if (watched) R.string.action_mark_unwatched else R.string.action_mark_watched),
             iconRes = if (watched) R.drawable.ic_watched_on else R.drawable.ic_watched) {
-            editLibrary({ if (watched) Library.markTitleUnwatched(it) else Library.markTitleWatched(it) }) {
-                refreshAfterEdit()
-                toast(if (watched) R.string.marked_unwatched else R.string.marked_watched)
-            }
+            if (type == "movie") markWatched(!watched) { if (watched) Library.markTitleUnwatched(it) else Library.markTitleWatched(it) }
+            else showWatchedMenu(watched)
         }
         val profile = Profiles.active(this)?.takeIf { it.authKey == key && (type == "movie" || type == "series") }
-        val marked = profile != null && libraryId in Library.savedNotForMe(this, profile.id)
-        notForMeButton = profile?.let {
-            iconButton("", getString(if (marked) R.string.action_undo_not_for_me else R.string.action_not_for_me),
-                iconRes = if (marked) R.drawable.ic_not_for_me_on else R.drawable.ic_not_for_me) {
-                saveNotForMe(it, type, libraryId, meta?.name ?: name, meta?.poster ?: poster, !marked) { meta?.let(::showHero) }
+        fun button(like: Boolean, words: Int, undo: Int, icon: Int, iconOn: Int) = profile?.let {
+            val on = libraryId in if (like) Library.savedLiked(this, it.id) else Library.savedNotForMe(this, it.id)
+            iconButton("", getString(if (on) undo else words), iconRes = if (on) iconOn else icon) {
+                saveMark(it, type, libraryId, meta?.name ?: name, meta?.poster ?: poster, like, !on) { meta?.let(::showHero) }
             }
+        }
+        likeButton = button(true, R.string.action_like, R.string.action_undo_like, R.drawable.ic_like, R.drawable.ic_like_on)
+        notForMeButton = button(false, R.string.action_not_for_me, R.string.action_undo_not_for_me, R.drawable.ic_not_for_me, R.drawable.ic_not_for_me_on)
+    }
+
+    private fun markWatched(on: Boolean, change: (JSONObject) -> Unit) = editLibrary(change) {
+        refreshAfterEdit()
+        toast(if (on) R.string.marked_watched else R.string.marked_unwatched)
+    }
+
+    /** A show's page is about one episode and the whole show at once, so it asks which of the two was watched. */
+    private fun showWatchedMenu(allWatched: Boolean) {
+        val videos = meta?.videos.orEmpty()
+        val episode = playTarget(meta)?.second?.takeIf { isEpisodeAired(it.released) }
+        val seen = episode != null && episode.id in Library.watched(item, videos)
+        val options = listOfNotNull(
+            episode?.let { "S${it.season} E${it.episode}$DOT${getString(if (seen) R.string.action_mark_unwatched else R.string.action_mark_watched)}" },
+            getString(if (allWatched) R.string.mark_show_unwatched else R.string.mark_show_watched))
+        choose(meta?.name ?: name, options) { selected ->
+            if (episode != null && selected == 0) markWatched(!seen) { Library.markEpisode(it, videos, episode, !seen) }
+            else markWatched(!allWatched) { Library.markShow(it, videos, !allWatched, ::isEpisodeAired) }
         }
     }
 
@@ -710,9 +757,7 @@ class DetailsActivity : Screen() {
         val dates = Library.listDates(this, profile.id)
         val add = !Library.inList(item)
         editLibrary({ Library.setInList(it, add) }, R.string.list_update_failed, listDates = dates) {
-            listButton.text = if (add) "✓" else "+"
-            val desc = getString(if (add) R.string.action_remove_from_list else R.string.action_add_to_list)
-            listButton.contentDescription = desc
+            meta?.let(::showHero)
         }
     }
 
@@ -953,7 +998,7 @@ class DetailsActivity : Screen() {
     }
 
     private fun refreshAfterEdit(focusEpisodeId: String? = null, focusSeason: Int? = null) {
-        fillGuide()
+        if (::seasonStrip.isInitialized) fillGuide() // a film has no episode guide
         if (anyOverlayOpen()) heroNeedsRefresh = true else meta?.let(::showHero)
         if (focusEpisodeId != null) {
             val target = (0 until guideRows.childCount).map { guideRows.getChildAt(it) }
@@ -996,29 +1041,7 @@ class DetailsActivity : Screen() {
 
     private fun markEpisodeWatched(video: Video, watched: Boolean) {
         val videos = meta?.videos.orEmpty()
-        editLibrary({ entry ->
-            val s = entry.state
-            if (watched) {
-                Library.markWatched(entry, videos, video.id)
-                s.put("timesWatched", maxOf(1, s.optInt("timesWatched")))
-                val nextEp = Library.nextEpisode(videos, video)
-                if (nextEp != null) {
-                    s.put("video_id", nextEp.id)
-                    s.put("timeOffset", 0L)
-                    s.put("flaggedWatched", 0)
-                } else {
-                    s.put("video_id", video.id)
-                    s.put("timeOffset", 0L)
-                    s.put("flaggedWatched", 1)
-                }
-            } else {
-                Library.markUnwatched(entry, videos, video.id)
-                s.put("video_id", video.id)
-                s.put("timeOffset", 0L)
-                s.put("flaggedWatched", 0)
-            }
-            entry.put("_mtime", Library.now())
-        }) { refreshAfterEdit(focusEpisodeId = video.id) }
+        editLibrary({ Library.markEpisode(it, videos, video, watched) }) { refreshAfterEdit(focusEpisodeId = video.id) }
     }
 
     private fun markPreviousEpisodesWatched(video: Video, prior: List<Video>) {

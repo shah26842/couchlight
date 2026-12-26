@@ -50,7 +50,6 @@
     <string name="tab_live">Live</string>
     <string name="tab_anime">Anime</string>
     <string name="tab_my_list">My Couchlight</string>
-    <string name="nav_profile">Profile</string>
     <string name="nav_search">Search</string>
     <string name="updates_ready">Couchlight %1$s is ready</string>
     <string name="updates_ready_desc">Install it now? It takes a minute, and your profiles and settings stay.</string>
@@ -159,8 +158,6 @@
     <string name="recap_skipped">Recap skipped  ·  Undo</string>
     <string name="player_seek">Seek</string>
     <string name="player_audio_subtitles">Audio &amp; subtitles</string>
-    <string name="player_speed">Playback speed</string>
-    <string name="player_speed_passthrough_note">Audio pauses briefly when switching to or from 1×.</string>
     <string name="player_change_stream">Change stream</string>
     <string name="player_pause">Pause</string>
     <string name="player_info">Info</string>
@@ -316,13 +313,13 @@
     <string name="default_tab">Default tab</string>
     <string name="default_tab_hint">Which tab opens when starting the app.</string>
     <string name="tabs">Tabs</string>
-    <string name="tabs_hint">Choose which tabs the top bar shows, and in what order. Home always comes first.</string>
-    <string name="tabs_desc">Left to right, as in the top bar. Select a tab to show, hide or move it.</string>
+    <string name="tabs_hint">Choose which tabs the menu shows, and in what order. Home always comes first.</string>
+    <string name="tabs_desc">Top to bottom, as in the menu. Select a tab to show, hide or move it.</string>
     <string name="tabs_count">%1$d of %2$d shown</string>
     <string name="tab_show">Show</string>
     <string name="tab_hide">Hide</string>
-    <string name="tab_move_left">Move left</string>
-    <string name="tab_move_right">Move right</string>
+    <string name="tab_move_up">Move up</string>
+    <string name="tab_move_down">Move down</string>
     <string name="featured_home">Featured on Home</string>
     <string name="featured_home_hint">Show top recommendations and trending rows below Continue Watching.</string>
     <string name="continue_cards">Continue Watching cards</string>
@@ -597,6 +594,12 @@
     <string name="for_you">For you</string>
     <string name="for_you_movies">Movies for you</string>
     <string name="for_you_shows">Shows for you</string>
+    <string name="action_like">Like</string>
+    <string name="action_undo_like">Undo like</string>
+    <string name="like_saved">Liked</string>
+    <string name="like_undone">Like removed</string>
+    <string name="mark_show_watched">Mark the whole show as watched</string>
+    <string name="mark_show_unwatched">Mark the whole show as unwatched</string>
     <string name="action_not_for_me">Not for me</string>
     <string name="action_undo_not_for_me">Undo “Not for me”</string>
     <string name="not_for_me_saved">Got it, not for you. It will leave your lists.</string>

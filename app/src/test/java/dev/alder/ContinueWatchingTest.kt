@@ -94,12 +94,44 @@ class ContinueWatchingTest {
     @Test fun `not for me is a hidden mark beside the title`() {
         val id = Library.notForMeId("movie", "tt0111161")
         val mark = Library.newItem(id, "other", "A film", null)
-        Library.setNotForMe(mark, true)
+        Library.setMark(mark, true)
         org.junit.Assert.assertEquals(setOf("tt0111161"), Library.notForMe(listOf(mark, Library.newItem("tt1", "movie", "Another", null))))
         org.junit.Assert.assertFalse(Library.inList(mark))
         org.junit.Assert.assertTrue(Library.continueWatching(listOf(mark)).isEmpty())
-        Library.setNotForMe(mark, false)
+        Library.setMark(mark, false)
         org.junit.Assert.assertTrue(Library.notForMe(listOf(mark)).isEmpty())
+    }
+
+    @Test fun `a like here counts over Stremio's own, and not for me over both`() {
+        fun like(id: String, on: Boolean) = Library.newItem(Library.likedId("movie", id), "other", "A film", null).also { Library.setMark(it, on) }
+        val not = Library.newItem(Library.notForMeId("series", "tt4"), "other", "A show", null).also { Library.setMark(it, true) }
+        val items = listOf(like("tt1", true), like("tt2", false), not)
+        org.junit.Assert.assertEquals(setOf("tt1", "tt3"), Library.liked(items, setOf("tt2", "tt3", "tt4")))
+        org.junit.Assert.assertEquals(setOf("tt1", "tt2", "tt4"), Library.markedHere(items))
+        org.junit.Assert.assertEquals("movie" to "tt1", Library.likedTitle(items[0].getString("_id")))
+    }
+
+    @Test fun `an episode or the whole show can be marked`() {
+        val out = "2020-01-01"
+        val videos = listOf(1 to 1, 1 to 2, 2 to 1, 2 to 2).map { (s, e) -> Video("tt9:$s:$e", "E", s, e, null, null, if (s == 2 && e == 2) "2099-01-01" else out) } +
+            Video("tt9:0:1", "Special", 0, 1, null, null, out)
+        val aired = { released: String? -> released == out }
+        val item = entry("tt9", "series", 600_000, 1_200_000)
+        Library.markEpisode(item, videos, videos[1], true)
+        org.junit.Assert.assertEquals(setOf("tt9:1:2"), Library.watched(item, videos))
+        org.junit.Assert.assertEquals("tt9:2:1", Library.savedVideoId(item))
+        org.junit.Assert.assertTrue(Library.nextEpisodePending(item)) // it was in Continue Watching, so the next one is
+        Library.markShow(item, videos, true, aired)
+        org.junit.Assert.assertEquals(setOf("tt9:1:1", "tt9:1:2", "tt9:2:1"), Library.watched(item, videos))
+        org.junit.Assert.assertEquals("tt9:2:2", Library.savedVideoId(item)) // still to come
+        org.junit.Assert.assertTrue(Library.continueWatching(listOf(item)).isEmpty())
+        Library.markShow(item, videos, false, aired)
+        org.junit.Assert.assertTrue(Library.watched(item, videos).isEmpty())
+        org.junit.Assert.assertEquals(0, item.state.getInt("timesWatched"))
+        org.junit.Assert.assertEquals("tt9:1:1", Library.savedVideoId(item))
+        Library.markShow(item, videos.take(3), true, aired) // an ended show
+        org.junit.Assert.assertEquals(1, item.state.getInt("flaggedWatched"))
+        org.junit.Assert.assertEquals("tt9:2:1", Library.savedVideoId(item))
     }
 
     @Test fun `a film can be marked watched and unwatched`() {

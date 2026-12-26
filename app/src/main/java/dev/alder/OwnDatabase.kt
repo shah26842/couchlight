@@ -17,7 +17,7 @@ import java.util.concurrent.Executors
  * The first sync copies the whole library; each later one, every save and every library load send what is newer. Saves
  * wait on the TV until the database takes them, and never hold up or fail Stremio's. Nothing is ever deleted there.
  *
- * users/{uid}/titles/{id} is a title with its whole library item; users/{uid}/marks/{id} is liked, loved, disliked or none.
+ * users/{uid}/titles/{id} is a title with its whole library item; users/{uid}/marks/{id} is liked, disliked or none.
  */
 internal object OwnDatabase {
     private const val OURS = "couchlight:" // our own hidden library items: not titles
@@ -243,25 +243,28 @@ internal object OwnDatabase {
         return found
     }
 
+    /** The titles with a heart or thumbs up in Stremio, as last read. */
+    fun stremioLikes(authKey: String): Set<String> = JSONObject(read("likes", authKey) ?: "{}").keys().asSequence().toSet()
+
     /** Hearts and thumbs, which Stremio keeps outside the library: twice a day, only the ones that changed. */
     private fun syncLikes(authKey: String, library: List<JSONObject>, asked: Boolean) {
         val last = read("likesAt", authKey)?.toLongOrNull() ?: 0
         if (!asked && System.currentTimeMillis() - last < LIKES_EVERY_MS) return
-        val disliked = Library.notForMe(library)
+        val markedHere = Library.markedHere(library)
         fun askAgainIn(ms: Long) = prefs?.edit()
             ?.putString("likesAt/${account(authKey)}", (System.currentTimeMillis() - LIKES_EVERY_MS + ms).toString())?.apply()
         askAgainIn(3_600_000) // that server is often slow: a failure waits an hour, not until the next library load
-        val now = Stremio.likes(authKey).filter { it.id !in disliked }.associateBy { it.id }
+        val now = Stremio.likes(authKey).associateBy { it.id }
         val before = JSONObject(read("likes", authKey) ?: "{}")
-        keepWaiting(authKey, likeChanges(before, now, disliked, Library.now()))
-        prefs?.edit()?.putString("likes/${account(authKey)}", JSONObject(now.mapValues { it.value.mark }).toString())
+        keepWaiting(authKey, likeChanges(before, now, markedHere, Library.now()))
+        prefs?.edit()?.putString("likes/${account(authKey)}", JSONObject(now.mapValues { "liked" }).toString())
             ?.apply()
         askAgainIn(LIKES_EVERY_MS)
     }
 
-    internal fun likeChanges(before: JSONObject, now: Map<String, Stremio.Like>, disliked: Set<String>, at: String): List<Pair<String, JSONObject>> =
-        now.values.filter { before.optString(it.id) != it.mark }.map { mark(it.id, it.name, it.type, it.mark, at) } +
-            before.keys().asSequence().filter { it !in now && it !in disliked }.map { mark(it, "", "", "none", at) }
+    internal fun likeChanges(before: JSONObject, now: Map<String, Stremio.Like>, markedHere: Set<String>, at: String): List<Pair<String, JSONObject>> =
+        now.values.filter { !before.has(it.id) && it.id !in markedHere }.map { mark(it.id, it.name, it.type, "liked", at) } +
+            before.keys().asSequence().filter { it !in now && it !in markedHere }.map { mark(it, "", "", "none", at) }
 
     // ---------- documents ----------
 
@@ -271,8 +274,12 @@ internal object OwnDatabase {
     /** Where [item] goes, and as what; null for our own hidden items that aren't about a title. */
     internal fun document(item: JSONObject): Pair<String, JSONObject>? {
         val id = item.optString("_id")
+        val on = item.state.optInt("flaggedWatched") > 0
         Library.notForMeTitle(id)?.let { (type, title) ->
-            return mark(title, item.optString("name"), type, if (item.state.optInt("flaggedWatched") > 0) "disliked" else "none", item.optString("_mtime"))
+            return mark(title, item.optString("name"), type, if (on) "disliked" else "none", item.optString("_mtime"))
+        }
+        Library.likedTitle(id)?.let { (type, title) ->
+            return mark(title, item.optString("name"), type, if (on) "liked" else "none", item.optString("_mtime"))
         }
         if (id.isEmpty() || id.startsWith(OURS)) return null
         return "titles/" + documentId(id) to JSONObject()

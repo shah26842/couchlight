@@ -2,7 +2,6 @@ package dev.alder
 
 import android.content.Context
 import android.content.Intent
-import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Rect
 import android.os.Bundle
@@ -28,7 +27,6 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
-import androidx.media3.common.util.Util
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.HttpDataSource
@@ -432,8 +430,6 @@ class PlayerActivity : Screen() {
     private var startWait = START_WAIT
     // Stremio's resume point when it differs from the TV's copy; used once the picture shows and the file can seek.
     private var lateResume: Long? = null
-    private lateinit var status: android.widget.TextView
-    private lateinit var loading: FrameLayout
     private lateinit var titleCard: TitleCard
     private lateinit var stallPanel: FrameLayout
     private lateinit var screen: FrameLayout
@@ -457,8 +453,6 @@ class PlayerActivity : Screen() {
     private val dialogueProcessor = DialogueAudioProcessor()
     @Volatile private var decodeAudio = false
     @Volatile private var retryWithPcm = false
-    @Volatile private var speed = 1f // playback speed: the audio sink decodes to PCM for any but 1x
-    @Volatile private var passthroughOut = false // the audio track takes the stream as it is, not decoded PCM
     private var pickedSub: String? = null // the exact subtitle picked for this video before: "addon:<url>" or "file:<track id>"
     // Timing for subtitles (in the file or from add-ons): offset is applied directly to the TextRenderer live.
     private var subDelay = 0L
@@ -485,7 +479,7 @@ class PlayerActivity : Screen() {
     private var seekedAt = 0L
     private val loadingTask = object : Runnable {
         override fun run() {
-            if (loading.visibility != View.VISIBLE || player.playbackState != Player.STATE_BUFFERING) return
+            if (!titleCard.up || player.playbackState != Player.STATE_BUFFERING) return
             showLoading(if (started) getString(R.string.player_loading) else startMessage
                 ?: getString(R.string.player_starting, currentSource?.stream?.label.orEmpty()))
         }
@@ -508,11 +502,10 @@ class PlayerActivity : Screen() {
             LastSource.of(getSharedPreferences("sources", MODE_PRIVATE), videoId)?.takeIf { StreamsResolver.wanted(this, it.source.stream) } else null
         if (last != null) { sources = listOf(last.source); rememberedMs = last.durationMs }
         decodeAudio = Settings.decodeAudio(this)
-        speed = if (isTrailer || isLiveType(type)) 1f else Settings.titleChoice(this, metaId)?.speed?.takeIf { it in SPEEDS } ?: 1f // kept per title, like audio and subtitles
         dialogueProcessor.enabled = Settings.clearDialogue(this)
         val renderers = object : DefaultRenderersFactory(this) {
             override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): AudioSink =
-                playbackAudioSink(context, dialogueProcessor) { decodeAudio || retryWithPcm || speed != 1f }
+                playbackAudioSink(context, dialogueProcessor) { decodeAudio || retryWithPcm }
 
             override fun buildTextRenderers(
                 context: Context,
@@ -539,10 +532,8 @@ class PlayerActivity : Screen() {
             setParameters(buildUponParameters().setAllowInvalidateSelectionsOnRendererCapabilitiesChange(true))
         }
         player = ExoPlayer.Builder(this, renderers).setLoadControl(load).setTrackSelector(selector).build()
-        player.setPlaybackSpeed(speed)
         player.addAnalyticsListener(object : AnalyticsListener {
             override fun onAudioTrackInitialized(eventTime: AnalyticsListener.EventTime, audioTrackConfig: AudioSink.AudioTrackConfig) {
-                passthroughOut = !Util.isEncodingLinearPcm(audioTrackConfig.encoding)
                 android.util.Log.i("Alder", "Audio output: encoding=${audioTrackConfig.encoding}, sample rate=${audioTrackConfig.sampleRate}, channel mask=${audioTrackConfig.channelConfig}")
             }
         })
@@ -570,12 +561,6 @@ class PlayerActivity : Screen() {
             setBackgroundColor(Color.BLACK)
         }
         applyPictureFit()
-        status = text("", BODY).onArt().apply {
-            gravity = Gravity.CENTER
-            maxWidth = dp(440)
-            maxLines = 2
-            ellipsize = TextUtils.TruncateAt.END
-        }
         pausedShade = View(this).apply { setBackgroundColor(0x4D000000); visibility = View.GONE }
         upNextPanel = FrameLayout(this).apply { visibility = View.GONE }
         stillPanel = FrameLayout(this).apply { visibility = View.GONE }
@@ -583,7 +568,6 @@ class PlayerActivity : Screen() {
         sleepAt = intent.getLongExtra("sleepAt", 0L)
         stopAfter = intent.getBooleanExtra("stopAfter", false) // another source of this video; the next episode gets a fresh intent
         controls = buildControls()
-        loading = buildLoading()
         titleCard = TitleCard(this, intent.getStringExtra("name").orEmpty())
         titleCard.load(intent.getStringExtra("logo") ?: Images.logoFor(metaId))
         stallPanel = FrameLayout(this).apply { visibility = View.GONE }
@@ -610,7 +594,6 @@ class PlayerActivity : Screen() {
             addView(controls, FrameLayout.LayoutParams(-1, -1))
             addView(titleCard, FrameLayout.LayoutParams(-1, -1))
             addView(options, FrameLayout.LayoutParams(-1, -1))
-            addView(loading, FrameLayout.LayoutParams(-1, -1))
             addView(stallPanel, FrameLayout.LayoutParams(-1, -1))
             addView(upNextPanel, FrameLayout.LayoutParams(-1, -1))
             addView(stillPanel, FrameLayout.LayoutParams(-1, -1))
@@ -737,7 +720,6 @@ class PlayerActivity : Screen() {
                 if (state == Player.STATE_BUFFERING) showLoading(if (started) getString(R.string.player_loading) else startMessage
                     ?: getString(R.string.player_starting, currentSource?.stream?.label.orEmpty()))
                 if (state == Player.STATE_READY) {
-                    updateSpeedAvailability()
                     if (started) {
                         retries = 0 // the source recovered: the next network drop gets its own two retries
                         hideLoading()
@@ -770,7 +752,6 @@ class PlayerActivity : Screen() {
             }
 
             override fun onTracksChanged(tracks: Tracks) {
-                updateSpeedAvailability()
                 trackStatus.text = trackStatus(tracks)
                 refreshBadges(tracks)
                 if (selectAddonSub) tracks.groups.firstOrNull(::isAddonSub)?.let { g ->
@@ -1050,26 +1031,15 @@ class PlayerActivity : Screen() {
         }
     }
 
-    private fun buildLoading() = FrameLayout(this).apply {
-        visibility = View.GONE
-        addView(View(context).apply { setBackgroundColor(0x800E0C0A.toInt()) }, FrameLayout.LayoutParams(-1, -1))
-        val center = column(Gravity.CENTER_HORIZONTAL).apply {
-            addView(ring(), LinearLayout.LayoutParams(dp(40), dp(40)))
-            addView(status, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(12) })
-        }
-        addView(center, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
-    }
-
-    /** Before the first picture this is the title card; [still]: nothing is loading, so the message shows at once. */
+    /** The breathing title: large before the first picture, small after it. [still]: nothing is loading, so the message shows at once. */
     private fun showLoading(message: String, still: Boolean = false) {
         if (started) {
-            status.text = if (message == getString(R.string.player_loading) && player.bufferedPercentage in 1..99)
+            val words = if (message == getString(R.string.player_loading) && player.bufferedPercentage in 1..99)
                 getString(R.string.player_loading_percent, player.bufferedPercentage) else message
-            loading.visibility = View.VISIBLE
+            titleCard.show(words, still, small = true)
             main.removeCallbacks(loadingTask)
             if (player.playbackState == Player.STATE_BUFFERING) main.postDelayed(loadingTask, 500)
         } else {
-            loading.visibility = View.GONE
             bar.isIndeterminate = true
             if (shown) hideControls(force = true)
             titleCard.show(message, still)
@@ -1078,9 +1048,7 @@ class PlayerActivity : Screen() {
 
     private fun hideLoading() {
         main.removeCallbacks(loadingTask)
-        loading.visibility = View.GONE
         titleCard.hide()
-        status.text = ""
         bar.isIndeterminate = false
     }
 
@@ -1454,92 +1422,7 @@ class PlayerActivity : Screen() {
         android.util.Log.i("Alder", reason)
     }
 
-    private fun selectedTrackPassesAudio(): Boolean =
-        !decodeAudio && !retryWithPcm && player.currentTracks.groups
-            .firstOrNull { it.type == C.TRACK_TYPE_AUDIO && it.isSelected }
-            ?.let { passthroughOutput(this, player.audioAttributes)(it.getTrackFormat(0)) } == true
-
     private fun isLive() = isLiveType(type) || player.isCurrentMediaItemLive
-
-    private fun updateSpeedAvailability() {
-        val live = isLive()
-        val available = isSpeedAvailable(isTrailer = isTrailer, isLive = live)
-        if (::speedCell.isInitialized) {
-            if (!available && speedButton.isFocused) playPause.requestFocus()
-            speedCell.visibility = if (available) View.VISIBLE else View.GONE
-            speedButton.isEnabled = available
-            speedButton.isFocusable = available
-        }
-        if (!available && (speed != 1f || player.playbackParameters.speed != 1f)) {
-            val reopen = speed != 1f && selectedTrackPassesAudio() && player.isCurrentMediaItemSeekable && !live
-            speed = 1f
-            player.setPlaybackSpeed(1f)
-            if (::speedButton.isInitialized) {
-                speedButton.text = speedLabel(1f)
-                speedButton.setTextColor(TEXT)
-            }
-            if (reopen) {
-                player.stop()
-                retryAudio(null, "Audio reopened for 1× playback")
-            }
-        }
-    }
-
-    /** The speeds in the shared glass list, the one in use ticked and focused; picking one plays at it. */
-    private fun openSpeedMenu() {
-        if (!isSpeedAvailable(isTrailer = isTrailer, isLive = isLive())) return
-        val note = if (passthroughOut || (speed != 1f && selectedTrackPassesAudio()))
-            getString(R.string.player_speed_passthrough_note) else null
-        choose(getString(R.string.player_speed), SPEEDS.map(::speedLabel), message = note,
-            checked = SPEEDS.indexOf(speed), widthDp = 260) { i ->
-            applySpeed(SPEEDS[i])
-            showControls(speedButton) // focus back on the button, and the controls' hide timer starts again
-        }
-    }
-
-    /**
-     * Plays at [to]. Away from 1x a passthrough stream is reopened as PCM, since the sink can only time-stretch PCM;
-     * back at 1x a stream the route can pass is reopened as it is again.
-     */
-    private fun applySpeed(to: Float) {
-        when (resolveSpeedChange(
-            isTrailer = isTrailer,
-            isLive = isLive(),
-            seekable = player.isCurrentMediaItemSeekable,
-            currentSpeed = speed,
-            targetSpeed = to,
-            passthroughOut = passthroughOut,
-            trackPassesAudio = selectedTrackPassesAudio(),
-        )) {
-            SpeedChangeAction.UNAVAILABLE -> {
-                updateSpeedAvailability()
-                return
-            }
-            SpeedChangeAction.BLOCKED_UNSEEKABLE_PASSTHROUGH -> {
-                canSeek()
-                speedButton.text = speedLabel(speed)
-                speedButton.setTextColor(if (speed != 1f) TUNGSTEN else TEXT)
-                return
-            }
-            SpeedChangeAction.APPLY_IN_PLACE -> {
-                speedButton.text = speedLabel(to)
-                speedButton.setTextColor(if (to != 1f) TUNGSTEN else TEXT)
-                if (to == speed) return
-                speed = to
-                Settings.pickedInPlayer(this, metaId, speed = to)
-                player.setPlaybackSpeed(speed)
-            }
-            SpeedChangeAction.REOPEN_AUDIO_AND_APPLY -> {
-                speedButton.text = speedLabel(to)
-                speedButton.setTextColor(if (to != 1f) TUNGSTEN else TEXT)
-                speed = to
-                Settings.pickedInPlayer(this, metaId, speed = to)
-                player.stop()
-                retryAudio(null, "Audio reopened for ${speedLabel(speed)} playback")
-                player.setPlaybackSpeed(speed)
-            }
-        }
-    }
 
     private val tickTask = Runnable { tick() }
 
@@ -1563,7 +1446,7 @@ class PlayerActivity : Screen() {
     private fun tvWentOff(agoMs: Long) {
         wentOff = true
         checkpoint.stayPaused()
-        if (!::status.isInitialized || handedOff || !player.playWhenReady) return
+        if (!::titleCard.isInitialized || handedOff || !player.playWhenReady) return
         player.pause()
         view.keepScreenOn = false // so a box whose TV is off can go to sleep
         if (agoMs > 0 && prepared && player.isCurrentMediaItemSeekable && !player.isCurrentMediaItemLive)
@@ -1575,7 +1458,7 @@ class PlayerActivity : Screen() {
         paused = false
         stopped = false
         val shouldResume = checkpoint.consumeResumeOnReturn(isFinishing, isDestroyed, prepared)
-        if (!::status.isInitialized || isFinishing || isDestroyed || handedOff) return
+        if (!::titleCard.isInitialized || isFinishing || isDestroyed || handedOff) return
         checkpoint.onResume(isFinishing)
         pendingForegroundAction?.let { action ->
             pendingForegroundAction = null
@@ -1601,7 +1484,7 @@ class PlayerActivity : Screen() {
                 main.removeCallbacks(skipTask)
                 main.post(skipTask)
             }
-            if (loading.visibility == View.VISIBLE && player.playbackState == Player.STATE_BUFFERING) {
+            if (started && titleCard.up && player.playbackState == Player.STATE_BUFFERING) {
                 main.removeCallbacks(loadingTask)
                 main.post(loadingTask)
             }
@@ -2144,8 +2027,6 @@ class PlayerActivity : Screen() {
     private lateinit var length: TextView
     private lateinit var playPause: TextView
     private lateinit var audioButton: TextView
-    private lateinit var speedButton: TextView
-    private lateinit var speedCell: FrameLayout
     private lateinit var trackStatus: TextView // "English  ·  Spanish subtitles", under the bar whenever the controls are up
     private lateinit var nextCell: FrameLayout
     private lateinit var episodesCell: FrameLayout
@@ -2312,37 +2193,34 @@ class PlayerActivity : Screen() {
 
         audioButton = button(getString(R.string.player_audio_subtitles), R.drawable.ic_subtitles) { openOptions() }
         val streamButton = button(getString(R.string.player_change_stream), R.drawable.ic_layers) { changeStream() }
-        // Shows the speed itself rather than an icon; OK opens the list of speeds above it.
-        speedButton = button(getString(R.string.player_speed), 0) { openSpeedMenu() }.apply {
-            text = speedLabel(speed)
-            textSize = SMALL
-            typeface = text("", SMALL, bold = true).typeface // Screen.fonts is private
-            setTextColor(if (speed != 1f) TUNGSTEN else TEXT)
-            maxLines = 1
-            includeFontPadding = false
-            setPadding(dp(2), 0, dp(2), 0)
-            if (android.os.Build.VERSION.SDK_INT >= 26) {
-                setAutoSizeTextTypeUniformWithConfiguration(9, 13, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
-            }
-        }
         playPause = button(getString(R.string.player_pause), R.drawable.ic_pause, primary = true) {
             if (player.playWhenReady) player.pause() else player.play()
         }
         val nextButton = button(getString(R.string.player_next_episode), R.drawable.ic_next_episode) { playNext() }
         episodesButton = button(getString(R.string.action_episodes), R.drawable.ic_episodes) { openEpisodes() }
-        val infoButton = button(getString(R.string.player_info), R.drawable.ic_info) {
-            startActivity(Intent(this, DetailsActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                .putExtra("type", type).putExtra("id", metaId).putExtra("libraryId", libraryId)
-                .putExtra("videoId", videoId)
-                .putExtra("name", intent.getStringExtra("name"))
-                .putExtra("poster", intent.getStringExtra("poster"))
-                .putExtra("background", intent.getStringExtra("background")))
-            finish()
+        // Like and Not for me: a filled thumb shows which one is set.
+        val profile = Profiles.active(this)?.takeIf { it.authKey == authKey && (type == "movie" || type == "series") }
+        val thumbs = mutableListOf<Pair<TextView, () -> Unit>>()
+        fun thumb(like: Boolean, words: Int, undo: Int, icon: Int, iconOn: Int): TextView {
+            fun on() = profile != null && libraryId in
+                if (like) Library.savedLiked(this, profile.id) else Library.savedNotForMe(this, profile.id)
+            val button = button(getString(words), icon) {
+                val name = intent.getStringExtra("name").orEmpty()
+                if (profile != null) saveMark(profile, type, libraryId, name, intent.getStringExtra("poster"), like, !on()) { thumbs.forEach { it.second() } }
+            }
+            fun paint() {
+                button.foreground = centred(if (on()) iconOn else icon, 20, if (on()) TUNGSTEN else TEXT)
+                button.contentDescription = getString(if (on()) undo else words)
+                buttonLabels.getValue(button).text = button.contentDescription
+            }
+            paint()
+            thumbs += button to ::paint
+            return button
         }
+        val likeButton = thumb(true, R.string.action_like, R.string.action_undo_like, R.drawable.ic_like, R.drawable.ic_like_on)
+        val notForMeButton = thumb(false, R.string.action_not_for_me, R.string.action_undo_not_for_me, R.drawable.ic_not_for_me, R.drawable.ic_not_for_me_on)
         nextCell = buttonCell(nextButton).apply { visibility = View.GONE }
         episodesCell = buttonCell(episodesButton).apply { visibility = View.GONE }
-        speedCell = buttonCell(speedButton)
         val buttons = LinearLayout(this).apply {
             clipChildren = false // a focused button's label is wider than its cell
             clipToPadding = false
@@ -2364,18 +2242,19 @@ class PlayerActivity : Screen() {
                     gravity = Gravity.START or Gravity.TOP
                     addView(View(context).apply { setBackgroundColor(GLASS_EDGE) },
                         LinearLayout.LayoutParams(dp(1), dp(22)).apply { topMargin = dp(14); marginStart = dp(10) })
-                    addView(speedCell)
                     addView(nextCell)
                     addView(episodesCell)
-                    addView(buttonCell(infoButton))
+                    if (profile != null) {
+                        addView(buttonCell(likeButton))
+                        addView(buttonCell(notForMeButton))
+                    }
                 }, LinearLayout.LayoutParams(0, -2, 1f))
             }
         }
-        for (button in listOf(streamButton, audioButton, speedButton, playPause, nextButton, episodesButton, infoButton))
+        for (button in listOf(streamButton, audioButton, playPause, nextButton, episodesButton, likeButton, notForMeButton))
             button.nextFocusUpId = bar.id
         playPause.id = View.generateViewId()
         bar.nextFocusDownId = playPause.id
-        updateSpeedAvailability()
         return FrameLayout(this).apply {
             visibility = View.GONE
             alpha = 0f
@@ -2421,7 +2300,6 @@ class PlayerActivity : Screen() {
     }
 
     private fun refreshBadges(tracks: Tracks = player.currentTracks) {
-        updateSpeedAvailability()
         if (!::pauseBadges.isInitialized) return
         if (isTrailer) {
             pauseBadges.visibility = View.GONE
@@ -2731,7 +2609,7 @@ class PlayerActivity : Screen() {
             optionsLeft.text = if (live || duration <= 0) "" else "−${clock((duration - position).coerceAtLeast(0))}"
         }
         val remaining = (duration - position).coerceAtLeast(0)
-        val end = if (duration > 0) SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(System.currentTimeMillis() + (remaining / player.playbackParameters.speed).toLong())) else null
+        val end = if (duration > 0) SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(System.currentTimeMillis() + remaining)) else null
         if (started) {
             pauseFacts.text = playerPauseFacts(subtitle.text.toString(), end, isTrailer, live, getString(R.string.player_ends_at))
             pauseFacts.visibility = if (pauseFacts.text.isEmpty()) View.GONE else View.VISIBLE
@@ -3705,7 +3583,7 @@ class PlayerActivity : Screen() {
 
     override fun onPause() {
         paused = true
-        if (::status.isInitialized) {
+        if (::titleCard.isInitialized) {
             main.removeCallbacks(tickTask)
             main.removeCallbacks(progressTask)
             main.removeCallbacks(skipTask)
@@ -3730,7 +3608,7 @@ class PlayerActivity : Screen() {
         stopped = true
         if (tvOff.asleep) { wentOff = true; checkpoint.stayPaused() }
         tvOff.stop()
-        if (!::status.isInitialized) return
+        if (!::titleCard.isInitialized) return
         main.removeCallbacks(tickTask)
         main.removeCallbacks(progressTask)
         main.removeCallbacks(skipTask)
@@ -3757,7 +3635,7 @@ class PlayerActivity : Screen() {
         opened?.close()
         opened = null
         main.removeCallbacks(loadingTask)
-        if (::status.isInitialized) player.release()
+        if (::titleCard.isInitialized) player.release()
         super.onDestroy()
     }
 

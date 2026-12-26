@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.RadialGradient
@@ -219,8 +218,8 @@ internal fun logoTint(pixels: IntArray): Int? {
 //    where you are and Resume, moving on to the next every ADVANCE. OK resumes; any other key returns to where you were.
 //    The TV's own screensaver takes over later (10 min on the test TV), so nothing stays still for hours.
 class MainActivity : Screen() {
-    /** [label] names a page in intents and saved answers; [words] is what the top bar shows. */
-    /** A page in the top bar: the five fixed ones, then one per other catalog type the add-ons list ([Page.of]). */
+    /** [label] names a page in intents and saved answers; [words] is what the menu shows. */
+    /** A page in the menu: the five fixed ones, then one per other catalog type the add-ons list ([Page.of]). */
     private class Page private constructor(val label: String, val words: Int, val type: String? = null) {
         companion object {
             val HOME = Page("Home", R.string.tab_home)
@@ -246,7 +245,7 @@ class MainActivity : Screen() {
     override val backdrop get() = art
     private lateinit var scroller: ScrollView
     private lateinit var content: LinearLayout
-    private lateinit var header: FrameLayout
+    private lateinit var header: SideMenu
     private var updateDot: View? = null
     private lateinit var genreStrip: HorizontalScrollView
     private val listFilterChips = mutableMapOf<ListFilter, TextView>()
@@ -286,7 +285,6 @@ class MainActivity : Screen() {
     private var listBuild = 0
     private lateinit var listShade: View
     private var listPosterWidth = 0
-    private var search: ImageView? = null
     private val rows = mutableListOf<Row>()
     private var focusedSomething = false
     private val fillingListDetails = mutableSetOf<String>()
@@ -301,7 +299,7 @@ class MainActivity : Screen() {
     // The art, at full strength and full bleed, over the previous title's art while it crossfades in.
     private lateinit var art: ImageView
     private lateinit var artBack: ImageView
-    // Not glass: a light darkening of the art's top edge while the top bar shows. The left and bottom shades are painted
+    // Not glass: a light darkening of the art's top edge while the clock shows. The left and bottom shades are painted
     // into the art itself ([shaded]).
     private lateinit var topShade: View
 
@@ -371,7 +369,7 @@ class MainActivity : Screen() {
         out.toGpu()
     }
 
-    /** The left darkening behind the words, the long one down to the cards, and a light one under the top bar. */
+    /** The left darkening behind the words, the long one down to the cards, and a light one under the clock. */
     private fun shade(canvas: Canvas, w: Int, h: Int, bright: Boolean) {
         val shade = Paint().apply {
             shader = LinearGradient(0f, 0f, w * 0.66f, 0f,
@@ -411,7 +409,7 @@ class MainActivity : Screen() {
     private lateinit var cinemaInfo: LinearLayout
     private lateinit var cinemaName: TextView
     private lateinit var cinemaLogo: ImageView
-    private lateinit var cinemaClock: TextClock // the cinema's own large clock; the top bar has the browsing one
+    private lateinit var cinemaClock: TextClock // the cinema's own large clock; the menu has the browsing one
     private lateinit var cinemaLine: TextView
     private lateinit var cinemaPlay: TextView
     private lateinit var dots: LinearLayout
@@ -485,14 +483,14 @@ class MainActivity : Screen() {
             // last row scrolled it away into the empty space below.
             override fun executeKeyEvent(event: KeyEvent) = false
 
-            // Coming down from the top bar, the remote returns to where it was.
+            // Coming down from the chips, the remote returns to where it was.
             override fun addFocusables(views: ArrayList<View>, direction: Int, focusableMode: Int) {
                 val back = last?.takeIf { it.isAttachedToWindow && !hasFocus() && direction == View.FOCUS_DOWN }
                 if (back != null) views.add(back) else super.addFocusables(views, direction, focusableMode)
             }
         }.apply {
             isVerticalScrollBarEnabled = false
-            // Grid rows scrolled up drew over the chips and the top bar: clip to the scroller's own box.
+            // Grid rows scrolled up drew over the chips: clip to the scroller's own box.
             outlineProvider = android.view.ViewOutlineProvider.BOUNDS
             clipToOutline = true
             addView(content)
@@ -522,7 +520,7 @@ class MainActivity : Screen() {
             })
             cardCaption = caption("", keepPrevious = false).apply { visibility = View.GONE }
             addView(cardCaption, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.START).apply {
-                leftMargin = dp(PAD); bottomMargin = dp(CAPTION_BOTTOM)
+                leftMargin = dp(EDGE); bottomMargin = dp(CAPTION_BOTTOM)
             })
             cardUnderline = View(context).apply {
                 background = rounded(TUNGSTEN, 2)
@@ -546,7 +544,7 @@ class MainActivity : Screen() {
             // Sits on the row band, so a larger font size grows it upwards into the art, never down into the rows.
             addView(browseInfo(), FrameLayout.LayoutParams(dp(HERO_W + 2 * FOCUS_ROOM), -2, Gravity.BOTTOM).apply {
                 // Room inside the block for the focused Resume to grow into (it was cut flat on the left).
-                leftMargin = dp(PAD - FOCUS_ROOM); bottomMargin = heroBottom
+                leftMargin = dp(EDGE - FOCUS_ROOM); bottomMargin = heroBottom
             })
             addView(stage(), FrameLayout.LayoutParams(-1, -1))
             genreStrip = HorizontalScrollView(context).apply {
@@ -554,9 +552,9 @@ class MainActivity : Screen() {
                 visibility = View.GONE
             }
             addView(genreStrip, FrameLayout.LayoutParams(-1, dp(44), Gravity.TOP).apply {
-                topMargin = dp(HEADER_H + 6)
+                topMargin = dp(HEADER_H + 6); leftMargin = dp(EDGE - CARD_ROOM) // chips that scroll away stop short of the menu
             })
-            addView(header().apply { alpha = 0f }, FrameLayout.LayoutParams(-1, dp(HEADER_H))) // fades in if the page wants it
+            addView(header().apply { alpha = 0f }, FrameLayout.LayoutParams(-1, -1)) // fades in if the page wants it
             val (loading, loadingText) = loadingOverlay()
             loadingView = loading
             loadingStatus = loadingText
@@ -565,8 +563,9 @@ class MainActivity : Screen() {
 
         window.decorView.viewTreeObserver.addOnGlobalFocusChangeListener { _, now ->
             rows.filter { it.active && (now == null || !isInside(now, it.view)) }.forEach { it.light(false) }
-            if (mode == Mode.CINEMA) chrome() // the top bar shows only while the remote is on it
-            // The caption names the focused card: none while the remote is up in the top bar.
+            if (mode == Mode.CINEMA) chrome() // the menu shows only while the remote is on it
+            header.style()
+            // The caption names the focused card: none while the remote is in the menu.
             if (now !is MediaCardView) {
                 cardCaption.visibility = View.GONE
                 cardUnderline.visibility = View.INVISIBLE
@@ -617,7 +616,7 @@ class MainActivity : Screen() {
 
     /**
      * Once Home has settled: the top rows' first posters on Shows and Movies, from last time's catalogs, so opening those
-     * pages from the top bar draws them at once instead of as blank tiles.
+     * pages from the menu draws them at once instead of as blank tiles.
      */
     /**
      * A page's rows: catalogs with the same purpose share a row, and Shows and Movies end with a row per main genre (the
@@ -818,16 +817,12 @@ class MainActivity : Screen() {
         if (event.keyCode == KeyEvent.KEYCODE_BACK && mode == Mode.BROWSE && scroller.hasFocus()) {
             if (event.action == KeyEvent.ACTION_UP) {
                 val chip = pageChip()
+                menuFrom = currentFocus
                 if (chip?.isShown != true || !chip.requestFocus()) navItems[page]?.requestFocus()
             }
             return true
         }
         if (event.action == KeyEvent.ACTION_DOWN && (page.isCatalog || page.isGrid) && mode == Mode.BROWSE) {
-            if (event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN && header.hasFocus()) {
-                if (warning()?.requestFocus() == true) return true
-                pageChip()?.requestFocus()?.let { if (it) return true }
-                if (page.isCatalog && firstRow()?.focusFirst() == true) return true
-            }
             if (event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN && genreStrip.hasFocus()) {
                 (last?.takeIf { it.isAttachedToWindow && it.isShown } ?: firstRow()?.cards?.firstOrNull()
                     ?: librarySlot?.findViewWithTag<View>("clear_filters"))
@@ -838,14 +833,12 @@ class MainActivity : Screen() {
             }
             if (event.keyCode == KeyEvent.KEYCODE_DPAD_UP && heroResume.isFocused) {
                 pageChip()?.requestFocus()?.let { if (it) return true }
-                if (navItems[page]?.requestFocus() == true) return true
             }
             if (event.keyCode == KeyEvent.KEYCODE_DPAD_UP && currentFocus?.let { focused ->
                     firstRow()?.view?.let { isInside(focused, it) }
                 } == true) {
                 if (heroActions.visibility == View.VISIBLE && heroResume.requestFocus()) return true
                 pageChip()?.requestFocus()?.let { if (it) return true }
-                if (page.isCatalog && navItems[page]?.requestFocus() == true) return true
             }
         }
         if (event.action == KeyEvent.ACTION_DOWN && scroller.hasFocus() && mode == Mode.BROWSE &&
@@ -861,17 +854,10 @@ class MainActivity : Screen() {
                 }
             }
         }
-        // Up from Home's row goes to the top bar by hand: while the row slides after fast Right presses, the focus
-        // search measures the moving card and sometimes finds nothing above it.
-        if (event.keyCode == KeyEvent.KEYCODE_DPAD_UP && event.action == KeyEvent.ACTION_DOWN && page == Page.HOME &&
-            mode == Mode.BROWSE && currentFocus?.let { f -> firstRow()?.view?.let { isInside(f, it) } } == true) {
-            if (navItems[page]?.requestFocus() == true) return true
-        }
-        // Down from the top bar goes to the titles, past Resume (one Up from the cards), to where the remote last was.
-        if (event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN && event.action == KeyEvent.ACTION_DOWN && header.hasFocus()) {
-            if (warning()?.requestFocus() == true) return true
-            val to = last?.takeIf { it.isAttachedToWindow && it.isShown } ?: firstRow()?.let { it.cards[it.selected] }
-            if (to != null) { to.requestFocus(); return true }
+        if (event.action == KeyEvent.ACTION_DOWN && mode == Mode.BROWSE) {
+            if (header.onKey(event, leave = ::menuToPage)) return true
+            // A held Left stops at a row's first card; the menu takes a press of its own.
+            if (event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT && event.repeatCount == 0 && !header.hasFocus() && leftToMenu()) return true
         }
         return super.dispatchKeyEvent(event)
     }
@@ -903,114 +889,53 @@ class MainActivity : Screen() {
         finish()
     }
 
-    // ---------- top bar ----------
+    // ---------- the menu on the left ----------
 
     private fun header(): View {
-        header = object : FrameLayout(this) {
-            // Coming up from below, the remote lands on the page you're on.
-            override fun addFocusables(views: ArrayList<View>, direction: Int, focusableMode: Int) {
-                val current = navItems[page]
-                if (hasFocus() || direction != View.FOCUS_UP || current == null) super.addFocusables(views, direction, focusableMode)
-                else views.add(current)
-            }
-        }.apply { setPadding(dp(PAD), dp(16), dp(PAD), dp(8)) }
-
-        // The profile: a small round avatar on the margin. OK opens a small menu (switch profile, settings).
-        val avatar = text(profile.name.take(1).uppercase(), SMALL, bold = true, color = TUNGSTEN).apply {
-            gravity = Gravity.CENTER
-            contentDescription = getString(R.string.nav_profile)
-            val rest = glassOver(this, 20)
-            fun style(focused: Boolean) {
-                background = if (focused) glass(20, true) else rest
-                setTextColor(TUNGSTEN)
-                grow(focused).start()
-            }
-            style(false)
-            isFocusable = true
-            setOnFocusChangeListener { _, has -> style(has) }
+        header = SideMenu(this, profile.name.take(1).uppercase(),
             // Straight to Settings; Switch profile is under Profile there, and Home itself offers a new version.
-            setOnClickListener { startActivity(Intent(this@MainActivity, SettingsActivity::class.java)) }
-        }
-        val dot = View(this).apply {
-            background = rounded(TUNGSTEN, 4)
-            elevation = dp(4).toFloat()
-            visibility = if (Updates.hasUpdate(this@MainActivity)) View.VISIBLE else View.GONE
-        }
-        updateDot = dot
-        val avatarBox = FrameLayout(this).apply {
-            clipChildren = false
-            clipToPadding = false
-            addView(avatar, FrameLayout.LayoutParams(dp(30), dp(30)))
-            addView(dot, FrameLayout.LayoutParams(dp(8), dp(8), Gravity.TOP or Gravity.END).apply {
-                topMargin = dp(1)
-                marginEnd = dp(1)
-            })
-        }
-        // Every destination in one dark capsule, Search first as an icon (Left from Home), like Google TV's top bar.
-        val nav = LinearLayout(this).apply {
-            navBar = this
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(4), dp(4), dp(4), dp(4))
-        }
-        // A gap between pills, so the open page's and the focused one never touch.
-        fun <V : View> V.inNav(width: Int = -2, height: Int = -2) = apply {
-            isFocusable = true
-            nav.addView(this, LinearLayout.LayoutParams(width, height).apply { if (nav.childCount > 0) marginStart = dp(NAV_GAP) })
-        }
-        // As tall as the words' pills (match parent), the glyph 18 dp inside it.
-        search = ImageView(this).apply {
-            setImageResource(R.drawable.ic_search)
-            contentDescription = getString(R.string.nav_search)
-            setPadding(dp(13), dp(7), dp(13), dp(7))
-            setOnFocusChangeListener { _, _ -> styleNav() }
+            onSettings = { startActivity(Intent(this, SettingsActivity::class.java)) },
+            onApps = { startActivity(Intent(this, AppsActivity::class.java)) })
+        updateDot = header.updateDot.apply { visibility = if (Updates.hasUpdate(this@MainActivity)) View.VISIBLE else View.GONE }
+        header.add(header.item(getString(R.string.nav_search), R.drawable.ic_search).apply {
             setOnClickListener { startActivity(Intent(this@MainActivity, SearchActivity::class.java)) }
-        }.inNav(width = dp(44), height = -1)
-        // A page opens as soon as the remote rests on its name. OK on Shows or Movies goes to its genres. Live shows only
-        // once the profile's add-ons have a live catalog; order and hidden tabs come from Settings › Tabs ([arrangeTabs]).
-        Page.fixed.forEach { p -> navItem(p).inNav() }
+        })
+        // A page opens as soon as the remote rests on its name. Live shows only once the profile's add-ons have a live
+        // catalog; order and hidden tabs come from Settings › Tabs ([arrangeTabs]).
+        Page.fixed.forEach { p -> header.add(navItem(p)) }
         arrangeTabs()
-        nav.background = glassOver(nav, NAV_R + 4, shade = 0.22f, keepPrevious = false)
-        header.addView(avatarBox, FrameLayout.LayoutParams(dp(30), dp(30), Gravity.START or Gravity.CENTER_VERTICAL))
-        header.addView(nav, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
-        // Right from the last page: the TV's other apps.
-        val apps = ImageView(this).apply {
-            setImageResource(R.drawable.ic_apps)
-            contentDescription = getString(R.string.apps)
-            setPadding(dp(7), dp(7), dp(7), dp(7))
-            fun style(focused: Boolean) {
-                background = if (focused) glass(NAV_R, true) else null
-                imageTintList = android.content.res.ColorStateList.valueOf(if (focused) TEXT else TEXT_2)
-            }
-            style(false)
-            isFocusable = true
-            setOnFocusChangeListener { _, has -> style(has) }
-            setOnClickListener { startActivity(Intent(this@MainActivity, AppsActivity::class.java)) }
-        }
-        header.addView(LinearLayout(this).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            addView(apps, LinearLayout.LayoutParams(dp(32), dp(32)).apply { marginEnd = dp(12) })
-            addView(TextClock(this@MainActivity).apply {
-                format12Hour = "h:mm a"
-                format24Hour = "HH:mm"
-                typeface = text("", SMALL).typeface
-                textSize = SMALL
-                setTextColor(TEXT_2)
-            })
-        }, FrameLayout.LayoutParams(-2, -2, Gravity.END or Gravity.CENTER_VERTICAL))
         styleNav()
         return header
     }
 
-    private var lastAddons: List<Addon> = emptyList()
-    private lateinit var navBar: LinearLayout
+    private var menuFrom: View? = null // where the remote was when it went to the menu: Right goes back there
 
-    /** A page's name in the top bar; OK on it opens it, or goes down into it when it's already open. */
-    private fun navItem(p: Page) = text(pageName(p), BODY).apply {
-        id = View.generateViewId()
+    /** Left, from whatever stands at the page's left edge, goes to the menu, onto the open page's name. */
+    private fun leftToMenu(): Boolean {
+        val from = currentFocus ?: return false
+        val row = rows.firstOrNull { isInside(from, it.view) }
+        val atEdge = when {
+            row != null -> row.selected == 0
+            isInside(from, genreStrip) -> from === (genreStrip.getChildAt(0) as? android.view.ViewGroup)?.getChildAt(0)
+            else -> from.focusSearch(View.FOCUS_LEFT).let { it == null || it === from || isInside(it, header) }
+        }
+        if (!atEdge) return false
+        menuFrom = from
+        return navItems[page]?.requestFocus() == true
+    }
+
+    /** Right, from the menu: back to where the remote was, or on a page just opened to its chips or its first title. */
+    private fun menuToPage() {
+        val back = menuFrom?.takeIf { it.isAttachedToWindow && it.isShown }
+        val to = back ?: warning() ?: pageChip() ?: last?.takeIf { it.isAttachedToWindow && it.isShown }
+        if (to?.requestFocus() != true) firstRow()?.focusFirst()
+    }
+
+    private var lastAddons: List<Addon> = emptyList()
+
+    /** A page's name in the menu; OK on it opens it, or goes into it when it's already open. */
+    private fun navItem(p: Page) = header.item(pageName(p), SideMenu.icon(p.tabId)).apply {
         navItems[p] = this
-        gravity = Gravity.CENTER
-        compoundDrawablePadding = dp(2)
-        setPadding(dp(12), dp(4), dp(12), dp(2))
         setOnFocusChangeListener { _, has ->
             styleNav()
             main.removeCallbacks(switchPage)
@@ -1047,17 +972,17 @@ class MainActivity : Screen() {
         val types = lastAddons.flatMap { a -> a.catalogs.map { it.type } }
         val added = extraPageTypes(types).map(Page::of).filter { it !in navItems }
         added.forEach { p ->
-            navBar.addView(navItem(p).apply { isFocusable = true }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(NAV_GAP) })
+            header.add(navItem(p))
         }
-        // A tab added once the add-ons answer gets the others' colour and empty dot too; without the dot it sat lower.
+        // A tab added once the add-ons answer gets the others' colour too.
         if (added.isNotEmpty()) styleNav()
         val order = orderTabs(Settings.tabOrder(this), tabsFor(types))
-        var at = navBar.indexOfChild(navItems[Page.HOME]) + 1
+        var at = header.pages.indexOfChild(navItems[Page.HOME]) + 1
         order.mapNotNull { id -> navItems.entries.firstOrNull { it.key.tabId == id }?.value }.forEach { item ->
-            if (navBar.indexOfChild(item) != at) {
+            if (header.pages.indexOfChild(item) != at) {
                 val focused = item.isFocused
-                navBar.removeView(item)
-                navBar.addView(item, at)
+                header.pages.removeView(item)
+                header.add(item, at)
                 if (focused) item.requestFocus()
             }
             at++
@@ -1076,27 +1001,7 @@ class MainActivity : Screen() {
     private var jump = false // OK on a page's name: go down into its rows once they're in
     private val switchPage = Runnable { if (pending != page && navItems[pending]?.isFocused == true) { jump = false; showPage(pending) } }
 
-    /**
-     * A lit pill follows the remote (as on Search); a tungsten dot marks the open page.
-     */
-    private fun styleNav() {
-        navItems.forEach { (p, item) ->
-            val focused = item.isFocused
-            item.background = if (focused) glass(NAV_R, true) else null
-            item.setTextColor(if (p == page || focused) TEXT else TEXT_2)
-            item.text = pageName(p)
-            // The open page's dot hangs under its name; the others keep an empty one, so every name sits on one line.
-            item.setCompoundDrawablesRelative(null, null, null, GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(if (p == page) TUNGSTEN else Color.TRANSPARENT)
-                setBounds(0, 0, dp(4), dp(4))
-            })
-        }
-        search?.let {
-            it.background = if (it.isFocused) glass(NAV_R, true) else null
-            it.setColorFilter(if (it.isFocused) TEXT else TEXT_2)
-        }
-    }
+    private fun styleNav() { header.here = navItems[page] }
 
     // ---------- the art, and what shows over it ----------
 
@@ -1292,7 +1197,7 @@ class MainActivity : Screen() {
         val back = beforeCinema?.takeIf { it.isAttachedToWindow && it.isShown } ?: firstRow()?.let { it.cards[it.selected] }
         stage.isFocusable = false
         back?.requestFocus()
-        heroItem?.let(::showHero) // a card taking focus does this itself; the top bar doesn't
+        heroItem?.let(::showHero) // a card taking focus does this itself; the menu doesn't
     }
 
     // ---------- browse: the focused title, top left ----------
@@ -1334,7 +1239,7 @@ class MainActivity : Screen() {
             alpha = 0f
             setPadding(dp(FOCUS_ROOM), 0, dp(FOCUS_ROOM), 0)
             // Too tall for the art above the rows (a large font size, a two-line name): the description gives up lines
-            // until the block clears the top bar's words (they end well above its 76 dp). showHero gives them back for
+            // until the block clears the clock's line. showHero gives them back for
             // the next title.
             addOnLayoutChangeListener { _, _, top, _, _, _, _, _, _ ->
                 if (page.isGrid) return@addOnLayoutChangeListener
@@ -1460,12 +1365,11 @@ class MainActivity : Screen() {
         val meta = metas[item.id]
         val year = meta?.year ?: item.facts.firstOrNull { it.firstOrNull()?.isDigit() == true }
         val genre = meta?.genres?.firstOrNull() ?: item.facts.firstOrNull { it.firstOrNull()?.isDigit() == false && !it.startsWith("IMDb") }?.substringBefore(",")
-        val length = if (hasEpisodes(item.type, meta?.videos)) seasonCount(item, meta) else meta?.runtime
         // A show in progress describes its next episode, so the line names that episode rather than the show.
         val code = episodeLabel(item)
         val factsList = mutableListOf<String>()
-        if (code != null) factsList += listOfNotNull(code, episode(item)?.title?.takeIf { it.isNotEmpty() })
-        else factsList += listOfNotNull(year, genre, length)
+        if (code != null) factsList += listOfNotNull(code, episode(item)?.title?.takeIf { it.isNotEmpty() }, meta?.runtime)
+        else factsList += listOfNotNull(year, genre, seasonCount(item, meta), meta?.runtime) // a show's runtime is its usual episode's
         heroFacts.text = factsList.joinToString(DOT)
         val rating = meta?.rating ?: item.facts.firstOrNull { it.startsWith("IMDb") }?.removePrefix("IMDb ")
         renderHeroRatings(item, rating)
@@ -1545,7 +1449,7 @@ class MainActivity : Screen() {
         }
         if (cardCaption.visibility != View.VISIBLE) return
         cardCaption.translationX = (captionAnchor.left - cardCaption.left)
-            .coerceIn(0, (parent.width - 2 * dp(PAD) - cardCaption.width).coerceAtLeast(0)).toFloat()
+            .coerceIn(0, (parent.width - dp(EDGE + PAD) - cardCaption.width).coerceAtLeast(0)).toFloat()
         cardCaption.translationY = (captionAnchor.bottom + dp(12) - cardCaption.top).toFloat()
         clearHint()
     }
@@ -1608,7 +1512,7 @@ class MainActivity : Screen() {
             gravity = if (grid) Gravity.TOP else Gravity.BOTTOM
             topMargin = if (grid) dp(GRID_HERO_TOP + 12) else 0
             bottomMargin = if (grid) 0 else heroBottom
-            width = if (grid) artW - dp(2 * (PAD - FOCUS_ROOM)) else dp(HERO_W + 2 * FOCUS_ROOM)
+            width = if (grid) artW - dp(EDGE + PAD - 2 * FOCUS_ROOM) else dp(HERO_W + 2 * FOCUS_ROOM)
         }
         val titleSize = if (grid) SERIF_TITLE else SERIF_HERO
         heroName.textSize = titleSize
@@ -1682,7 +1586,7 @@ class MainActivity : Screen() {
             val view = failed(failureMessage(if (p == Page.HOME || grid) R.string.library_load_failed else R.string.home_unreachable,
                 failureOf(error))) { showPage(page) }
             failure = view
-            content.addView(view, 0, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(PAD) })
+            content.addView(view, 0, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(EDGE) })
             view.post { if (view.isAttachedToWindow && !focusedSomething && !header.hasFocus()) view.getChildAt(1).requestFocus() }
         }
         fun clearFailure() {
@@ -1764,6 +1668,7 @@ class MainActivity : Screen() {
                         fresh = true
                         clearFailure()
                         Library.saveNotForMe(this, profile.id, Library.notForMe(it.list))
+                        Library.saveLiked(this, profile.id, Library.liked(it.list, OwnDatabase.stremioLikes(key)))
                         show(it, force = true)
                     }) { failedToLoad(it) }
                 }
@@ -1846,7 +1751,7 @@ class MainActivity : Screen() {
                 }
                 // Home holds only Continue and Watchly's picks, so a new account sees nothing there without a word.
                 noCatalogs = text(none, BODY, color = TEXT_2).apply {
-                    setPadding(dp(PAD), 0, dp(PAD), 0)
+                    setPadding(dp(EDGE), 0, dp(PAD), 0)
                     content.addView(this)
                 }
             }
@@ -2102,12 +2007,12 @@ class MainActivity : Screen() {
     ) {
         genreStrip.removeAllViews()
         val chips = mutableListOf<TextView>()
-        val line = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(PAD), dp(2), dp(PAD), dp(2)) }
+        val line = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(CARD_ROOM), dp(2), dp(PAD), dp(2)) }
         fun add(key: String, label: String, selected: Boolean, margin: Int = 6, list: Boolean = false, click: () -> Unit): TextView =
             (if (list) dropdown(label) else chip(label, selected)).apply {
                 tag = key
                 id = View.generateViewId()
-                nextFocusUpId = navItems[tab]?.id ?: View.NO_ID
+                nextFocusUpId = id
                 setOnFocusChangeListener { v, has ->
                     v.background = listChipBackground(has)
                     v.grow(has, CHIP_GROW).start()
@@ -2243,15 +2148,15 @@ class MainActivity : Screen() {
         }
     }
 
-    /** The open page's "Some catalogs couldn't load" Try again, while it shows: Down from the top bar goes there first. */
+    /** The open page's "Some catalogs couldn't load" Try again, while it shows: Right from the menu goes there. */
     private fun warning() = pageWarning?.takeIf { it.isAttachedToWindow && it.isShown }
 
-    /** Where Up from a page's first row, Down from the top bar and Back from the rows go: the page's chips. */
+    /** Where Up from a page's first row, Right from the menu and Back from the rows go: the page's chips. */
     private fun pageChip(): View? = when (page) {
         Page.LIBRARY -> lastListChip ?: listFilterChips[listFilter]
         Page.DISCOVER -> discoverChipIndex(discoverChips.map { it.tag as String },
             lastListChip?.takeIf { it in discoverChips }?.tag as? String, discover.type)?.let(discoverChips::get)
-        else -> null // rows: straight between the top bar and the first one
+        else -> null // rows: straight to the first one
     }
 
     // ---------- Discover ----------
@@ -2294,7 +2199,7 @@ class MainActivity : Screen() {
                 FailureLog.record(FailureLog.Operation.CATALOG, failureOf(e))
                 content.removeAllViews()
                 val retry = failed(failureMessage(R.string.catalog_incomplete, failureOf(e))) { showDiscover(++generation) }
-                content.addView(retry, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(PAD) })
+                content.addView(retry, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(EDGE) })
                 retry.post { if (retry.isAttachedToWindow && currentFocus == null) retry.getChildAt(1).requestFocus() }
             }
         }
@@ -2400,7 +2305,7 @@ class MainActivity : Screen() {
         var loading = false
         var done = false
         fun current() = g == generation && build == listBuild && page == Page.DISCOVER
-        fun note(words: Int) = content.addView(text(words, BODY, color = TEXT_2).apply { setPadding(dp(PAD), dp(30), dp(PAD), 0) })
+        fun note(words: Int) = content.addView(text(words, BODY, color = TEXT_2).apply { setPadding(dp(EDGE), dp(30), dp(PAD), 0) })
         fun more() {
             if (loading || done || !current()) return
             loading = true
@@ -2432,7 +2337,7 @@ class MainActivity : Screen() {
                     if (rows.isEmpty()) {
                         content.removeAllViews()
                         content.addView(failed(failureMessage(R.string.catalog_incomplete, reason)) { discoverGrid(g, genres, services, languages) },
-                            LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(PAD) })
+                            LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(EDGE) })
                     }
                 }
             }
@@ -2550,7 +2455,7 @@ class MainActivity : Screen() {
                 listFilter == ListFilter.SHOWS -> R.string.list_empty_shows
                 else -> R.string.list_empty_unwatched
             }
-            val emptyBox = column(Gravity.START).apply { setPadding(dp(PAD), dp(30), dp(PAD), 0) }
+            val emptyBox = column(Gravity.START).apply { setPadding(dp(EDGE), dp(30), dp(PAD), 0) }
             emptyBox.addView(text(message, BODY, color = TEXT_2))
             if (listFilter != ListFilter.ALL || listGenre != null || listDecade != null || listYear != null) {
                 val clear = chip(getString(R.string.list_clear_filters), false).apply {
@@ -2660,12 +2565,19 @@ class MainActivity : Screen() {
         }
     }
 
-    /** Hold OK on a Continue Watching title: open its page, choose a source yourself, or take the title off the row. */
+    /** Hold OK on a Continue Watching title: its page, its sources, mark this film or episode as watched, or take it off the row. */
     private fun continueMenu(item: Item) {
+        val number = item.videoId?.takeIf { item.type != "movie" }?.split(":")?.takeLast(2)?.mapNotNull { it.toIntOrNull() }
+        val watched = getString(R.string.action_mark_watched)
         choose(item.name, listOf(getString(R.string.player_info), getString(R.string.action_choose_source),
+            if (number?.size == 2) "S${number[0]} E${number[1]}$DOT$watched" else watched,
             getString(R.string.action_remove_from_continue))) { selected ->
             if (selected == 0) return@choose openDetails(item)
             if (selected == 1) return@choose play(item, pick = true)
+            if (selected == 2) return@choose markWatched(item) { entry, videos ->
+                val episode = videos.firstOrNull { it.id == item.videoId }
+                if (episode != null) Library.markEpisode(entry, videos, episode, true) else Library.markTitleWatched(entry)
+            }
             val original = library.firstOrNull { it.optString("_id") == item.id } ?: return@choose
             val updated = JSONObject(original.toString())
             val offset = Library.hideFromContinueWatching(updated)
@@ -2686,16 +2598,22 @@ class MainActivity : Screen() {
     /** Hold OK on a catalog card: choose a source yourself, or take the whole row off the page. */
     private fun rowMenu(row: Row, item: Item) {
         val source = getString(R.string.action_choose_source)
-        val watched = getString(R.string.action_mark_watched).takeIf { item.type == "movie" }
-        val notForMe = getString(R.string.action_not_for_me).takeIf { item.type == "movie" || item.type == "series" }
+        val known = item.type == "movie" || item.type == "series"
+        val watched = getString(if (item.type == "movie") R.string.action_mark_watched else R.string.mark_show_watched).takeIf { known }
+        val liked = item.id in Library.savedLiked(this, profile.id)
+        val like = getString(if (liked) R.string.action_undo_like else R.string.action_like).takeIf { known }
+        val notForMe = getString(R.string.action_not_for_me).takeIf { known }
         val hide = getString(R.string.action_hide_row, row.title).takeIf { row.title.isNotEmpty() }
-        val options = listOfNotNull(source, watched, notForMe, hide)
+        val options = listOfNotNull(source, watched, like, notForMe, hide)
         choose(item.name, options) { selected ->
             when (options[selected]) {
                 source -> play(item, pick = true)
-                watched -> markFilmWatched(item)
+                watched -> markWatched(item) { entry, videos ->
+                    if (item.type == "movie") Library.markTitleWatched(entry) else Library.markShow(entry, videos, true, ::isEpisodeAired)
+                }
+                like -> saveMark(profile, item.type, item.id, item.name, item.poster, like = true, on = !liked) { }
                 // The card goes with the row's next redraw, once the remote has left the row: it keeps its place until then.
-                notForMe -> saveNotForMe(profile, item.type, item.id, item.name, item.poster, on = true) { rebuildCatalogs?.invoke() }
+                notForMe -> saveMark(profile, item.type, item.id, item.name, item.poster, like = false, on = true) { rebuildCatalogs?.invoke() }
                 hide -> {
                     Settings.hideRow(this, row.title)
                     showPage(page)
@@ -2704,9 +2622,15 @@ class MainActivity : Screen() {
         }
     }
 
-    private fun markFilmWatched(item: Item) {
+    /** [change] gets the title's library item and, for a show, its episodes. */
+    private fun markWatched(item: Item, change: (JSONObject, List<Video>) -> Unit) {
         val key = profile.authKey
-        background({ Stremio.editLibrary(key, item.id, Library.newItem(item.id, item.type, item.name, item.poster)) { Library.markTitleWatched(it) } }) { result ->
+        background({
+            val videos = if (item.type == "movie") emptyList() else Stremio.addons(key)
+                .let { it.savedMeta(item.type, item.id, episodes = true) ?: it.meta(item.type, item.id) }?.videos.orEmpty()
+            if (item.type != "movie" && videos.isEmpty()) throw java.io.IOException("No episodes for ${item.id}")
+            Stremio.editLibrary(key, item.id, Library.newItem(item.id, item.type, item.name, item.poster)) { change(it, videos) }
+        }) { result ->
             if (isFinishing) return@background
             result.fold({
                 toast(R.string.marked_watched)
@@ -2716,7 +2640,7 @@ class MainActivity : Screen() {
                 val reason = failureOf(error)
                 FailureLog.record(FailureLog.Operation.LIBRARY_EDIT, reason)
                 choose(getString(R.string.library_edit_failed), listOf(getString(R.string.action_try_again), getString(R.string.action_cancel)),
-                    getString(reason.message)) { if (it == 0) markFilmWatched(item) }
+                    getString(reason.message)) { if (it == 0) markWatched(item, change) }
             }
         }
     }
@@ -2736,7 +2660,7 @@ class MainActivity : Screen() {
             main.removeCallbacks(focusTop)
             main.postDelayed(focusTop, 400)
         }
-        // A page opened by resting on its name: the remote stays in the top bar and the top row's first title shows
+        // A page opened by resting on its name: the remote stays in the menu and the top row's first title shows
         // above as soon as the top rows are in (they answer within a few tens of ms of each other).
         if (header.hasFocus()) { main.removeCallbacks(heroTop); main.postDelayed(heroTop, 150) }
         main.post(::updateNextRow)
@@ -2747,7 +2671,7 @@ class MainActivity : Screen() {
     private fun updateNextRow() {
         if (!page.isBrowse) return
         val visible = rows.filter { it.view.isAttachedToWindow }.sortedBy { offsetIn(it.view) }
-        // No row in use (the remote is on the chips or the top bar): the row sitting in the band counts.
+        // No row in use (the remote is on the chips or the menu): the row sitting in the band counts.
         val active = visible.indexOfFirst { it.active }.takeIf { it >= 0 }
             ?: visible.indexOfFirst { offsetIn(it.view) >= scroller.scrollY - dp(2) }.coerceAtLeast(0)
         // Rows below the active one keep their names hidden: one peeking in at the bottom sat under the caption.
@@ -2827,16 +2751,18 @@ class MainActivity : Screen() {
         var active = false
         var loaded = false
 
-        private val inset = if (grid) (artW - cardWidth * LIST_COLUMNS - dp(gap) * (LIST_COLUMNS - 1)) / 2 else dp(PAD)
+        // A row starts just left of its first card: cards that slide away end there instead of behind the menu's icons.
+        private val railStart = if (grid) 0 else dp(EDGE - CARD_ROOM)
         val rail = HorizontalCardRail(
             screen = this@MainActivity,
             cardGapPx = dp(gap),
-            paddingStartPx = inset,
+            paddingStartPx = dp(EDGE) - railStart,
             paddingTopPx = dp(if (grid) LIST_TOP_ROOM else ROW_TOP_ROOM),
-            paddingEndPx = inset,
+            paddingEndPx = if (grid) artW - dp(EDGE) - cardWidth * LIST_COLUMNS - dp(gap) * (LIST_COLUMNS - 1) else dp(PAD),
             paddingBottomPx = dp(if (grid) GRID_ROW_BOTTOM else ROW_BOTTOM_ROOM),
             wideMotion = wide,
             rightFadePx = if (polishedRail) dp(30) else 0,
+            leftFadePx = if (polishedRail) dp(CARD_ROOM) else 0,
         ).apply {
             onScroll = {
                 if (scroller.hasFocus()) placeCaption()
@@ -2853,16 +2779,19 @@ class MainActivity : Screen() {
         // The row the remote is in has a bright title; the next one, peeking in below, is a quiet hint.
         // One line, always: the row band is measured for one, and a second would push the cards off the screen.
         private val heading = text(title, BODY, bold = true).onArt().apply {
-            setPadding(dp(PAD), 0, dp(PAD), 0)
+            setPadding(dp(EDGE), 0, dp(PAD), 0)
             setSingleLine()
             ellipsize = TextUtils.TruncateAt.END
-            maxWidth = dp(PAD + HERO_W) // a long "Because you watched…" stops at the hero's width
+            maxWidth = dp(EDGE + HERO_W) // a long "Because you watched…" stops at the hero's width
             alpha = QUIET
             if (grid) visibility = View.GONE
         }
         val view: View = column(Gravity.START, heading, scroller).apply { if (wide) setPadding(0, dp(CARD_H - WIDE_H), 0, 0) }
 
         init {
+            (scroller.layoutParams as LinearLayout.LayoutParams).marginStart = railStart
+            scroller.outlineProvider = android.view.ViewOutlineProvider.BOUNDS
+            scroller.clipToOutline = !grid
             items.forEachIndexed { i, item -> rail.appendCard(makeCard(item, i)) }
         }
 
@@ -3164,7 +3093,7 @@ class MainActivity : Screen() {
         scroller.smoothScrollTo(0, target)
     }
 
-    private fun libraryPosterWidth() = (artW - dp(2 * PAD + LIST_GAP * (LIST_COLUMNS - 1))) / LIST_COLUMNS
+    private fun libraryPosterWidth() = (artW - dp(EDGE + PAD + LIST_GAP * (LIST_COLUMNS - 1))) / LIST_COLUMNS
 
     // ---------- memory: pictures only near the screen ----------
 
@@ -3250,10 +3179,12 @@ class MainActivity : Screen() {
         // Title details, newest request first, so the cards on screen get theirs before the ones scrolled past.
         val metaPool = Images.newestFirst(6)
         const val META_REFRESH_MS = 6 * 60 * 60 * 1000L // 6h: pick up new seasons/episodes for library series
-        const val HEADER_H = 76 // dp
+        const val HEADER_H = 76 // dp: the clock's line, above every page
         const val WHATS_NEW_WAIT = 1_500L // ms after Home opens: its first row draws before the pop-up covers it
-        // 2:3 posters, six across (48 + 6 × 136 + 5 × 16 = 944 of 960 dp).
-        const val CARD_W = 136
+        const val EDGE = SideMenu.EDGE
+        const val CARD_ROOM = 14 // dp left of a row's first card, for its growth
+        // 2:3 posters, six across (72 + 6 × 132 + 5 × 16 = 944 of 960 dp).
+        const val CARD_W = 132
         const val CARD_H = CARD_W * 3 / 2
         // Continue Watching: 16:9, four across (4 × 200 + 3 × 16 = 848 dp, the row between the margins).
         const val WIDE_W = 200
@@ -3266,8 +3197,6 @@ class MainActivity : Screen() {
         const val GRID_TOP = GRID_HERO_TOP + 68
         const val GRID_ROW_BOTTOM = 20
         const val INFO_W = 360 // the cinema's line
-        const val NAV_R = 18 // dp: the top bar's pills
-        const val NAV_GAP = 4 // dp between them
         const val WARM_AFTER = 3000L // ms after launch before other pages' posters are fetched ahead
         const val SWITCH_WAIT = 300L // ms the remote rests on a page's name before it opens: passing over names opens nothing
         const val LOGO_W = 360 // the cinema's title logo
@@ -3282,7 +3211,7 @@ class MainActivity : Screen() {
         const val HOME_ART_MS = 220L
         const val QUIET = 0.65f // the next row remains visible without competing with the active one
         // dp between the focused title's block and the row heading below it. Under 24: with these tall posters a logo, the
-        // facts and two lines of story then just clear the top bar.
+        // facts and two lines of story then just clear the clock's line.
         const val HERO_GAP = 22
         const val RISE = 200 // dp the rows travel when they come up from the cinema
         // Cards a row starts with (a screenful and a bit), then how many come at a time as the remote nears its end.

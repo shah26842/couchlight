@@ -49,7 +49,6 @@
     <string name="tab_live">البث المباشر</string>
     <string name="tab_anime">الأنمي</string>
     <string name="tab_my_list">My Couchlight</string>
-    <string name="nav_profile">الملف الشخصي</string>
     <string name="nav_search">بحث</string>
     <string name="updates_ready">Couchlight %1$s جاهز للتثبيت</string>
     <string name="updates_ready_desc">هل تريد تثبيته الآن؟ يستغرق ذلك دقيقة وتبقى ملفاتك الشخصية وإعداداتك محفوظة.</string>
@@ -161,8 +160,6 @@
     <string name="recap_skipped">تم تخطي الملخص  ·  تراجع</string>
     <string name="player_seek">تقديم أو ترجيع</string>
     <string name="player_audio_subtitles">الصوت والترجمة</string>
-    <string name="player_speed">سرعة التشغيل</string>
-    <string name="player_speed_passthrough_note">يتوقف الصوت مؤقتًا عند التبديل إلى 1× أو منها.</string>
     <string name="player_change_stream">تغيير المصدر</string>
     <string name="player_pause">إيقاف مؤقت</string>
     <string name="player_info">معلومات</string>
@@ -316,13 +313,13 @@
     <string name="default_tab">علامة التبويب الافتراضية</string>
     <string name="default_tab_hint">علامة التبويب التي تظهر عند فتح التطبيق.</string>
     <string name="tabs">علامات التبويب</string>
-    <string name="tabs_hint">اختر علامات التبويب التي تظهر في الشريط العلوي وحدّد ترتيبها. تظهر الرئيسية أولًا دائمًا.</string>
-    <string name="tabs_desc">من اليسار إلى اليمين كما في الشريط العلوي. اختر علامة تبويب لإظهارها أو إخفائها أو نقلها.</string>
+    <string name="tabs_hint">اختر علامات التبويب التي تظهر في القائمة وحدّد ترتيبها. تظهر الرئيسية أولًا دائمًا.</string>
+    <string name="tabs_desc">من الأعلى إلى الأسفل كما في القائمة. اختر علامة تبويب لإظهارها أو إخفائها أو نقلها.</string>
     <string name="tabs_count">يظهر %1$d من %2$d</string>
     <string name="tab_show">إظهار</string>
     <string name="tab_hide">إخفاء</string>
-    <string name="tab_move_left">نقل إلى اليسار</string>
-    <string name="tab_move_right">نقل إلى اليمين</string>
+    <string name="tab_move_up">نقل لأعلى</string>
+    <string name="tab_move_down">نقل لأسفل</string>
     <string name="featured_home">المحتوى المميّز في الرئيسية</string>
     <string name="featured_home_hint">اعرض أفضل التوصيات والمحتوى الرائج أسفل متابعة المشاهدة.</string>
     <string name="continue_cards">بطاقات متابعة المشاهدة</string>
@@ -611,6 +608,12 @@
     <string name="for_you">لك</string>
     <string name="for_you_movies">أفلام لك</string>
     <string name="for_you_shows">مسلسلات لك</string>
+    <string name="action_like">إعجاب</string>
+    <string name="action_undo_like">إلغاء الإعجاب</string>
+    <string name="like_saved">تم تسجيل الإعجاب</string>
+    <string name="like_undone">تمت إزالة الإعجاب</string>
+    <string name="mark_show_watched">وضع علامة تمت المشاهدة على المسلسل كله</string>
+    <string name="mark_show_unwatched">وضع علامة لم تتم المشاهدة على المسلسل كله</string>
     <string name="action_not_for_me">لا يناسبني</string>
     <string name="action_undo_not_for_me">إلغاء «لا يناسبني»</string>
     <string name="not_for_me_saved">تم. سيختفي من قوائمك.</string>

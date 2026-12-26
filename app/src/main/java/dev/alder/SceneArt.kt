@@ -63,8 +63,8 @@ internal object SceneArt {
     // Behind the rows of Home, Shows and Movies. The left edge fades over shares of the picture's own width, the bottom of
     // its height. The words are in an oval, in shares of the screen, that also covers them over the lower Continue Watching.
     private const val CORNER_W = 0.72f // of the screen
-    private const val CORNER_LEFT_FROM = -0.05f
-    private const val CORNER_LEFT_TO = 0.28f
+    private const val CORNER_LEFT_FROM = -0.01f
+    private const val CORNER_LEFT_TO = 0.25f
     private const val CORNER_BOTTOM_FADE = 0.42f
     private const val CORNER_WORDS_Y = 0.39f
     private const val CORNER_WORDS_W = 0.77f

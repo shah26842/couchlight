@@ -38,12 +38,16 @@ keep when Alder changes the same place. How to take over a new Alder version is 
 
 ### Home and Discover
 
+- **The menu is a strip of icons on the left**, on Home and Search, instead of Alder's glass bar at the top. It opens with Left from the first
+  title of a row, and shows names only while the remote is in it. Settings is at the top, Apps at the bottom.
+  - Files: `SideMenu.kt`, `MainActivity.kt` (`leftToMenu`, `menuToPage`, `arrangeTabs`, every `EDGE` margin), `SearchActivity.kt`.
+  - Conflict: keep our menu. New buttons in Alder's bar go into `SideMenu`.
 - **Movies for you and Shows for you.** Two rows from an add-on, with names of their own. Discover opens on "For you", that add-on's full list
   with films and shows together.
   - Files: `MainActivity.kt` (`forYou`, `FOR_YOU_ALL`, the row names), `DiscoverQuery` in `Tmdb.kt`.
   - Conflict: keep `foryou` as Discover's first and default type. It takes no filters.
 - **Big posters in the rows,** six across, on Home, Shows and Movies. Search and the title page keep Alder's size.
-  - Files: `MainActivity.kt` (`CARD_W`, `placeRows`, `HERO_GAP`). Conflict: keep our size and check that the title block still clears the top bar.
+  - Files: `MainActivity.kt` (`CARD_W`, `placeRows`, `HERO_GAP`). Conflict: keep our size and check that the title block still fits above the row.
 - **Continue Watching has wide cards** with the progress and the time left on the picture. A series shows its episode's own picture (`episodeStill`), or the show's when there is none or when episode pictures are blurred. The name and the caption below the card are gone. Settings has a switch back to posters (`wideContinue`).
   - Files: `MainActivity.kt` (`continueNote`, the row made with `wide = true`), `MediaCardView.note` in `Cards.kt`.
 - **No genre buttons above the rows** on Shows, Movies and other catalog pages. Genres are in Discover, and the genre rows stay.
@@ -66,6 +70,8 @@ keep when Alder changes the same place. How to take over a new Alder version is 
   - Files: `SceneArt.corner`, `MainActivity.kt` (`cornered`, `artLook`, `topShade`).
 - **No name under the focused poster on Shows and Movies.** The length or seasons are in the title block, as on Home.
   - Files: `MainActivity.kt` (`renderHero`, `showCaption`).
+- **How long an episode usually is**, in the title block of a show. It is the add-on's `runtime` for the show.
+  - Files: `MainActivity.kt` (`renderHero`).
 
 ### Title pages
 
@@ -99,7 +105,7 @@ keep when Alder changes the same place. How to take over a new Alder version is 
 
 ### Player
 
-- **The title breathes while a video loads**, without buttons on top.
+- **The title breathes while a video loads**, without buttons on top. After a skip or a slow moment, a smaller one replaces Alder's ring.
   - Files: `TitleCard.kt`, `PlayerActivity.showLoading`. `showControls` does nothing until the picture is there.
 - **Intros skip by themselves**, with Undo, but never in a season's first episode. Times come from the file's chapters, then IntroDB, then
   TheIntroDB. A guess only gets a button, for 5 seconds. A known intro's button goes at the earliest end
@@ -180,7 +186,7 @@ The two repositories share no history, so tell Git once per clone where they met
 
 Most conflicts will be in `PlayerActivity.kt`, `MainActivity.kt`, `StreamsActivity.kt`, `StreamsResolver.kt`, `SearchActivity.kt`,
 `SettingsActivity.kt`, `DetailsActivity.kt`, `Screen.kt` and the `strings.xml` files. These files are only ours and never conflict: `AppsActivity.kt`,
-`Gemini.kt`, `Launcher.kt`, `OwnDatabase.kt`, `SceneArt.kt`, `SkipIntro.kt`, `SubtitleLayout.kt`, `TitleCard.kt` and `TvOff.kt`.
+`Gemini.kt`, `Launcher.kt`, `OwnDatabase.kt`, `SceneArt.kt`, `SideMenu.kt`, `SkipIntro.kt`, `SubtitleLayout.kt`, `TitleCard.kt` and `TvOff.kt`.
 
 When Couchlight itself changes, add it to the list in the same commit.
 

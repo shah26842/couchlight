@@ -49,7 +49,6 @@
     <string name="tab_live">Live</string>
     <string name="tab_anime">Anime</string>
     <string name="tab_my_list">My Couchlight</string>
-    <string name="nav_profile">Profil</string>
     <string name="nav_search">Suche</string>
     <string name="updates_ready">Couchlight %1$s ist bereit</string>
     <string name="updates_ready_desc">Jetzt installieren? Es dauert eine Minute, und deine Profile und Einstellungen bleiben erhalten.</string>
@@ -156,8 +155,6 @@
     <string name="recap_skipped">Rückblick übersprungen  ·  Rückgängig</string>
     <string name="player_seek">Spulen</string>
     <string name="player_audio_subtitles">Audio und Untertitel</string>
-    <string name="player_speed">Wiedergabegeschwindigkeit</string>
-    <string name="player_speed_passthrough_note">Der Ton pausiert kurz beim Wechsel zu oder von 1×.</string>
     <string name="player_change_stream">Quelle wechseln</string>
     <string name="player_pause">Pause</string>
     <string name="player_info">Info</string>
@@ -311,13 +308,13 @@
     <string name="default_tab">Start-Tab</string>
     <string name="default_tab_hint">Welcher Tab beim Start der App geöffnet wird.</string>
     <string name="tabs">Tabs</string>
-    <string name="tabs_hint">Wähle, welche Tabs die obere Leiste zeigt und in welcher Reihenfolge. Start steht immer zuerst.</string>
-    <string name="tabs_desc">Von links nach rechts, wie in der oberen Leiste. Wähle einen Tab, um ihn ein- oder auszublenden oder zu verschieben.</string>
+    <string name="tabs_hint">Wähle, welche Tabs das Menü zeigt und in welcher Reihenfolge. Start steht immer zuerst.</string>
+    <string name="tabs_desc">Von oben nach unten, wie im Menü. Wähle einen Tab, um ihn ein- oder auszublenden oder zu verschieben.</string>
     <string name="tabs_count">%1$d von %2$d sichtbar</string>
     <string name="tab_show">Einblenden</string>
     <string name="tab_hide">Ausblenden</string>
-    <string name="tab_move_left">Nach links</string>
-    <string name="tab_move_right">Nach rechts</string>
+    <string name="tab_move_up">Nach oben</string>
+    <string name="tab_move_down">Nach unten</string>
     <string name="featured_home">Empfehlungen auf Start</string>
     <string name="featured_home_hint">Zeigt Top-Empfehlungen und Trends unter Weiterschauen.</string>
     <string name="continue_cards">Karten bei Weiterschauen</string>
@@ -595,6 +592,12 @@
     <string name="for_you">Für dich</string>
     <string name="for_you_movies">Filme für dich</string>
     <string name="for_you_shows">Serien für dich</string>
+    <string name="action_like">Gefällt mir</string>
+    <string name="action_undo_like">„Gefällt mir“ aufheben</string>
+    <string name="like_saved">Gefällt dir</string>
+    <string name="like_undone">„Gefällt mir“ entfernt</string>
+    <string name="mark_show_watched">Ganze Serie als gesehen markieren</string>
+    <string name="mark_show_unwatched">Ganze Serie als ungesehen markieren</string>
     <string name="action_not_for_me">Nichts für mich</string>
     <string name="action_undo_not_for_me">„Nichts für mich“ aufheben</string>
     <string name="not_for_me_saved">Verstanden. Der Titel verschwindet aus deinen Listen.</string>
