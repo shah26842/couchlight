@@ -52,7 +52,7 @@ After that, Couchlight updates itself: **Settings › About › Updates**.
 - Mark a film, one episode or a whole show as watched, and undo it.
 - A button to choose a source.
 - The name of the selected button shows below it.
-- The background melts into a dark colour taken from the picture, so the text stays readable.
+- The picture sits at the top right and melts into a dark colour taken from it, so the text stays readable.
 
 ### Sources
 
