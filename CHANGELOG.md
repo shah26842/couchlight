@@ -21,6 +21,7 @@ each entry that does not follow these rules. Then rename that heading to the ver
 ### Easier to use
 
 - **Only the facts you need while watching.** The player shows the resolution, like **2160p**, and the video and audio format. The other badges are gone.
+- **The end time follows your TV's clock.** On a 24-hour TV, the player says **Ends 21:40** instead of 9:40 PM.
 
 ## 2.13
 
