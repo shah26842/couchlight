@@ -25,6 +25,7 @@ each entry that does not follow these rules. Then rename that heading to the ver
 ### Easier to use
 
 - **See the picture above the posters.** On **Home**, **Shows** and **Movies**, the picture behind the rows is now smaller, at the top right, and fades into a colour of its own.
+- **Cleaner rows on Shows and Movies.** The length or number of seasons is now under the title at the top, as on **Home**, instead of under the posters.
 - **Skip intro goes away in time.** The button hides at the earliest end that's known, or after 5 seconds when Couchlight is only guessing.
 
 ## 2.11

@@ -1464,7 +1464,6 @@ class MainActivity : Screen() {
         val code = episodeLabel(item)
         val factsList = mutableListOf<String>()
         if (code != null) factsList += listOfNotNull(code, episode(item)?.title?.takeIf { it.isNotEmpty() })
-        else if (page.hasGenreShortcuts) factsList += listOfNotNull(year, genre)
         else factsList += listOfNotNull(year, genre, length)
         heroFacts.text = factsList.joinToString(DOT)
         val rating = meta?.rating ?: item.facts.firstOrNull { it.startsWith("IMDb") }?.removePrefix("IMDb ")
@@ -1512,14 +1511,9 @@ class MainActivity : Screen() {
             cardUnderline.visibility = View.INVISIBLE
             return
         }
-        val meta = metas[item.id]
-        val detail = if (page == Page.HOME) meta?.year ?: item.facts.firstOrNull { it.firstOrNull()?.isDigit() == true }
-            else if (hasEpisodes(item.type, meta?.videos)) meta?.videos?.map { it.season }?.filter { it > 0 }?.distinct()?.size?.takeIf { it > 0 }
-                ?.let { plural(R.plurals.seasons, it) }
-            else meta?.runtime
         val card = currentFocus as MediaCardView
         val captionText = if (card.note != null) null else continueNote(item).ifEmpty { null }
-            ?: if (page == Page.HOME) null else listOfNotNull(item.name, detail).joinToString(DOT)
+            ?: if (page == Page.LIVE) item.name else null // elsewhere the title block above says it all
         if (captionText == null) {
             cardCaption.visibility = View.GONE
             placeCaption()

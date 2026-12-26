@@ -64,6 +64,8 @@ keep when Alder changes the same place. How to take over a new Alder version is 
 - **The picture behind the rows is smaller, at the top right**, and melts into a dark colour of its own. Alder fills the screen, where the bigger
   posters would hide half of it. Discover and My Couchlight still have the full picture.
   - Files: `SceneArt.corner`, `MainActivity.kt` (`cornered`, `artLook`, `topShade`).
+- **No name under the focused poster on Shows and Movies.** The length or seasons are in the title block, as on Home.
+  - Files: `MainActivity.kt` (`renderHero`, `showCaption`).
 
 ### Title pages
 
