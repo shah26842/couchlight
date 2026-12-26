@@ -9,7 +9,9 @@ It isn't made or supported by Alder or Stremio.
 
 Open this address in the Downloader app:
 
-`https://github.com/shah26842/couchlight/releases/latest/download/couchlight.apk`
+`your-project.web.app/app`
+
+It leads to the newest file on the [download branch](https://github.com/shah26842/couchlight/tree/download).
 
 ## What's different from Alder
 
