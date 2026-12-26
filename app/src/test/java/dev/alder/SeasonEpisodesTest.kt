@@ -22,4 +22,11 @@ class SeasonEpisodesTest {
         assertEquals(emptyList<Video>(), seasonEpisodes(emptyList(), "tt1"))
         assertEquals(emptyList<Video>(), seasonEpisodes(videos, "tt1:9:9"))
     }
+
+    @Test fun thePlayerNamesTheEpisodesYear() {
+        fun video(released: String?) = Video("tt1:1:3", "Three", 1, 3, null, null, released)
+        assertEquals("S1 E3  ·  2019", episodeLine(video("2019-05-04T00:00:00.000Z")))
+        assertEquals("S1 E3", episodeLine(video(null)))
+        assertEquals("S1 E3", episodeLine(video("soon")))
+    }
 }

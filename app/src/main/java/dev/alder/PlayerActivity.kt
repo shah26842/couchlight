@@ -67,6 +67,10 @@ import java.util.Date
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
+/** What the player says under a show's name: "S1 E3  ·  2019", the year this episode came out, when it's known. */
+internal fun episodeLine(video: Video): String = listOfNotNull("S${video.season} E${video.episode}",
+    video.released?.take(4)?.takeIf { it.matches(Regex("\\d{4}")) }).joinToString("  ·  ")
+
 internal fun lowerSourceHeight(height: Int): Int? = listOf(1080, 720, 480).firstOrNull { it < height }
 internal fun upNextWindow(durationMs: Long) = minOf(25_000L, maxOf(15_000L, durationMs / 60))
 /** The episodes of the season that [videoId] is in, as far as they have aired; none when it isn't in [videos]. */
@@ -623,7 +627,7 @@ class PlayerActivity : Screen() {
             if (!isTrailer) fetchSegments() // anime episode ids get their IntroDB season and number from the meta
             val episode = if (isTrailer) null else m.videos.firstOrNull { it.id == videoId }
             pauseTitle.text = episode?.title?.takeIf { it.isNotBlank() } ?: m.name
-            subtitle.text = if (isTrailer) getString(R.string.action_trailer) else episode?.let { "S${it.season} E${it.episode}" } ?: m.year.orEmpty()
+            subtitle.text = if (isTrailer) getString(R.string.action_trailer) else episode?.let(::episodeLine) ?: m.year.orEmpty()
             if (!started) titleCard.load(m.logo ?: Images.logoFor(m.id))
             Images.load(m.logo ?: Images.logoFor(m.id), playerLogo, dp(300), urgent = true, failed = {
                 playerLogo.visibility = View.GONE; topName.visibility = View.VISIBLE
