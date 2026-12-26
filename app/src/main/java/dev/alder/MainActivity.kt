@@ -839,7 +839,7 @@ class MainActivity : Screen() {
             if (!ok) return true
         }
         // Back from the rows goes up, not out: to the chips on a page that has them (a genre jump left you deep in
-        // the page), else to the open page's name. Back from there goes Home ([onBackPressed]).
+        // the page), else to the open page's name. For Back from there, see [onBackPressed].
         if (event.keyCode == KeyEvent.KEYCODE_BACK && mode == Mode.BROWSE && scroller.hasFocus()) {
             if (event.action == KeyEvent.ACTION_UP) {
                 val chip = pageChip()
@@ -876,11 +876,6 @@ class MainActivity : Screen() {
         if (mode == Mode.BROWSE && appsRow.hasFocus()) {
             if (event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
                 if (event.action == KeyEvent.ACTION_DOWN) leaveApps()
-                return true
-            }
-            // As from the rows: to the menu, and Right brings the remote back to the same app.
-            if (event.keyCode == KeyEvent.KEYCODE_BACK) {
-                if (event.action == KeyEvent.ACTION_UP) { menuFrom = currentFocus; navItems[page]?.requestFocus() }
                 return true
             }
             if (event.keyCode == KeyEvent.KEYCODE_DPAD_UP) {
@@ -959,9 +954,16 @@ class MainActivity : Screen() {
         if (last?.takeIf { it.isAttachedToWindow }?.requestFocus() != true) firstRow()?.focusFirst()
     }
 
-    /** Back never leaves the app: from another page it goes Home, and there it stays on Home's name. */
+    /**
+     * Back never leaves the app: from anywhere on a page it opens the menu on that page's name, where Right goes back to the
+     * same spot. From the menu it goes Home, and there it stays on Home's name.
+     */
     @Deprecated("Android back callback")
     override fun onBackPressed() {
+        if (mode == Mode.BROWSE && !header.hasFocus()) {
+            menuFrom = currentFocus
+            if (navItems[page]?.requestFocus() == true) return
+        }
         if (page != Page.HOME) { jump = false; showPage(Page.HOME) }
         navItems[Page.HOME]?.requestFocus()
         styleNav()
@@ -1441,14 +1443,15 @@ class MainActivity : Screen() {
     }
 
     private fun showHeroTitle(item: Item, title: CharSequence, logoYear: String? = null) {
-        val logoChanged = heroLogo.tag != item.logo
+        val logo = item.logo.takeUnless { page.isGrid } // My library and Discover only write the name
+        val logoChanged = heroLogo.tag != logo
         heroName.text = title
         heroYear.text = logoYear.orEmpty()
         if (logoChanged || heroLogo.drawable == null) {
             heroName.visibility = View.VISIBLE
             heroLogo.visibility = View.GONE
             heroYear.visibility = View.GONE
-            Images.load(item.logo, heroLogo, dp(LOGO_W)) {
+            Images.load(logo, heroLogo, dp(LOGO_W)) {
                 heroLogo.visibility = View.VISIBLE
                 heroYear.visibility = if (logoYear != null) View.VISIBLE else View.GONE
                 heroName.visibility = View.INVISIBLE

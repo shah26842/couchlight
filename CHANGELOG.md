@@ -16,6 +16,16 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
+## 2.35
+
+### Easier to use
+
+- **Names in plain letters.** **My library** and **Discover** write the title's name above the posters, instead of its logo.
+
+### Fixes
+
+- **Back opens the menu in My library and Discover too.** From the buttons at the top it jumped to **Home**.
+
 ## 2.34
 
 ### Fixes
