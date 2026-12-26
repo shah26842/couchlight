@@ -228,7 +228,7 @@
     <string name="source_list_clean">Limpa</string>
     <string name="source_list_addon">Como o complemento escreve</string>
     <string name="source_sort">Ordenar fontes</string>
-    <string name="source_sort_hint">A ordem da lista de fontes: primeiro o maior arquivo ou a melhor opção para esta TV. Reproduzir continua usando a melhor opção.</string>
+    <string name="source_sort_hint">A ordem da lista de fontes: primeiro o maior arquivo ou a melhor opção para esta TV. Reproduzir usa a primeira que serve para esta TV e o seu idioma.</string>
     <string name="max_quality">Qualidade máxima</string>
     <string name="max_quality_hint">Versões acima desta são ignoradas ao escolher uma fonte.</string>
     <string name="no_limit">Sem limite</string>

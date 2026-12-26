@@ -228,7 +228,7 @@
     <string name="source_list_clean">Épurée</string>
     <string name="source_list_addon">Comme l’écrit l’extension</string>
     <string name="source_sort">Trier les sources</string>
-    <string name="source_sort_hint">L\'ordre de la liste des sources : le plus gros fichier d\'abord, ou la meilleure correspondance pour ce téléviseur. La lecture lance toujours la meilleure correspondance.</string>
+    <string name="source_sort_hint">L\'ordre de la liste des sources : le plus gros fichier d\'abord, ou la meilleure correspondance pour ce téléviseur. La lecture lance la première qui convient à ce téléviseur et à votre langue.</string>
     <string name="max_quality">Qualité maximale</string>
     <string name="max_quality_hint">Les versions au-dessus sont ignorées lors du choix d’une source.</string>
     <string name="no_limit">Aucune limite</string>

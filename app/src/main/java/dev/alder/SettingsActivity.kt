@@ -132,7 +132,7 @@ object Settings {
     fun alwaysList(c: Context) = prefs(c).getBoolean("alwaysList", false)
     /** Settings › Source list: true shows each source as its add-on wrote it, in a wider list. */
     fun addonText(c: Context) = prefs(c).getBoolean("addonText", false)
-    /** Settings › Sort sources: true lists the largest file first; which source Play starts stays the same. */
+    /** Settings › Sort sources: true lists the largest file first, and Play starts it (see StreamsResolver.rankBySize). */
     fun sourcesBySize(c: Context) = prefs(c).getBoolean("sourcesBySize", true)
     fun matchFrameRate(c: Context) = prefs(c).getBoolean("matchFrameRate", true)
     fun decodeAudio(c: Context) = prefs(c).getBoolean("decodeAudio", false)

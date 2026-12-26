@@ -28,8 +28,28 @@ object StreamsResolver {
         val file = prefs.getString("file:$videoId", null)
         val binge = metaId?.let { prefs.getString("binge:$it", null) }
         val tv = Device.of(context)
+        if (bySize(context, maxHeight)) return rankBySize(streams, tv, file, Settings.preferredAudio(context, metaId))
         return rank(streams, tv, Settings.displayHeight(context), file, binge, maxHeight > 0, preference(context))
     }
+
+    /** Settings › Sort sources › Size, except when the player asks for a lower quality because this one keeps stopping. */
+    fun bySize(context: Context, maxHeight: Int = 0) = maxHeight == 0 && Settings.sourcesBySize(context)
+
+    /** How long Play waits for slower add-ons once one has a source: the largest file may be in a later answer. */
+    fun waitMs(bySize: Boolean) = if (bySize) 5_000L else 800L
+
+    /**
+     * The largest file first. Before size come only: the file this video last played, and what would play badly here
+     * (peers instead of a link, burnt-in subtitles or 3D, Dolby Vision this TV can't show, audio in another language).
+     */
+    internal fun rankBySize(streams: List<Stream>, tv: Device, file: String?, language: String): List<Stream> =
+        streams.sortedWith(compareBy<Stream> { it.torrent != null }
+            .thenBy { it.torrent != null && it.seeders == 0 }
+            .thenByDescending { file != null && it.filename == file }
+            .thenBy { it.awkward }
+            .thenBy { it.dolbyVisionOnly && !tv.dolbyVision }
+            .thenBy { if (streamSpeaks(it, language)) 0 else if (streamSpeaks(it, "en")) 1 else 2 }
+            .thenByDescending { it.size })
 
     internal fun rank(
         streams: List<Stream>,
@@ -149,6 +169,7 @@ object StreamsResolver {
         var waitingForEarlier = false
         val tv = Device.of(context)
         val languages = automaticLanguages(context, metaId)
+        val bySize = bySize(context, maxHeight)
         val eligible: (Stream) -> Boolean = { it.isVideo && it.playableOn(tv) && wanted(context, it, maxHeight) }
 
         val cancellable = object : Cancellable {
@@ -182,6 +203,7 @@ object StreamsResolver {
             fun tryStart(allowGaps: Boolean = false) {
                 if (canceled || started) return
                 val pending = answers.any { it == null }
+                if (bySize && pending && !allowGaps) return
                 val preferredOnly = pending && languages.isNotEmpty()
                 if (preferredOnly && preferredStarted) return
                 val ready = readyStreams(answers, allowGaps)
@@ -223,7 +245,7 @@ object StreamsResolver {
                                 eligible(it) && (preferred == null || matchesAutomaticLanguage(it, preferred))
                             }) {
                                 waitingForEarlier = true
-                                mainHandler.postDelayed({ tryStart(allowGaps = true) }, 800)
+                                mainHandler.postDelayed({ tryStart(allowGaps = true) }, waitMs(bySize))
                             }
                         }
                     }

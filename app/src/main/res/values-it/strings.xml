@@ -228,7 +228,7 @@
     <string name="source_list_clean">Pulito</string>
     <string name="source_list_addon">Come lo scrive il componente</string>
     <string name="source_sort">Ordina le fonti</string>
-    <string name="source_sort_hint">L\'ordine dell\'elenco delle fonti: prima il file più grande o la migliore corrispondenza per questa TV. La riproduzione avvia sempre la migliore corrispondenza.</string>
+    <string name="source_sort_hint">L\'ordine dell\'elenco delle fonti: prima il file più grande o la migliore corrispondenza per questa TV. La riproduzione avvia la prima adatta a questa TV e alla tua lingua.</string>
     <string name="max_quality">Qualità massima</string>
     <string name="max_quality_hint">Le versioni sopra questa vengono saltate nella scelta della fonte.</string>
     <string name="no_limit">Nessun limite</string>

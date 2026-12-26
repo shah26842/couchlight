@@ -232,7 +232,7 @@
     <string name="source_list_clean">عرض مبسّط</string>
     <string name="source_list_addon">كما كتبته الإضافة</string>
     <string name="source_sort">ترتيب المصادر</string>
-    <string name="source_sort_hint">ترتيب قائمة المصادر: الملف الأكبر أولاً، أو أفضل تطابق لهذا التلفاز. زر التشغيل يبدأ دائماً بأفضل تطابق.</string>
+    <string name="source_sort_hint">ترتيب قائمة المصادر: الملف الأكبر أولاً، أو أفضل تطابق لهذا التلفاز. زر التشغيل يبدأ بأول مصدر يناسب هذا التلفاز ولغتك.</string>
     <string name="max_quality">أعلى جودة</string>
     <string name="max_quality_hint">يتجاوز Couchlight المصادر التي تزيد جودتها على هذا الحد عند اختيار مصدر.</string>
     <string name="no_limit">بلا حد</string>

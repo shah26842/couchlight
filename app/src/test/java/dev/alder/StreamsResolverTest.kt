@@ -55,6 +55,19 @@ class StreamsResolverTest {
     }
 
     @Test
+    fun playBySizeStartsTheLargestThatSuitsTheTv() {
+        val tv = Device(hevc = true, av1 = false, dolbyVision = false, hdr = true, height = 2160)
+        val web = stream("Movie 1080p WEB", filename = "web.mkv", size = 8_000_000_000L)
+        val remux = stream("Movie 2160p REMUX HDR", filename = "remux.mkv", size = 58_000_000_000L)
+        val italian = stream("Movie 2160p Italian", filename = "ita.mkv", size = 70_000_000_000L)
+        val dolbyOnly = stream("Movie 2160p DV", filename = "dv.mkv", size = 65_000_000_000L)
+        val all = listOf(web, italian, dolbyOnly, remux)
+        assertEquals(listOf(remux, web, italian, dolbyOnly), StreamsResolver.rankBySize(all, tv, null, "en"))
+        assertEquals(web, StreamsResolver.rankBySize(all, tv, "web.mkv", "en").first())
+        assertEquals(italian, StreamsResolver.rankBySize(all, tv, null, "it").first())
+    }
+
+    @Test
     fun readyStreamsStopsAtNullWhenGapsDisallowed() {
         val s1 = stream("s1")
         val s2 = stream("s2")

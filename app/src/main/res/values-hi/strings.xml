@@ -227,7 +227,7 @@
     <string name="source_list_clean">साफ़</string>
     <string name="source_list_addon">जैसा ऐड-ऑन लिखता है</string>
     <string name="source_sort">स्रोतों का क्रम</string>
-    <string name="source_sort_hint">स्रोत सूची का क्रम: सबसे बड़ी फ़ाइल पहले, या इस टीवी के लिए सबसे सही मेल। चलाने पर अब भी सबसे सही मेल शुरू होता है।</string>
+    <string name="source_sort_hint">स्रोत सूची का क्रम: सबसे बड़ी फ़ाइल पहले, या इस टीवी के लिए सबसे सही मेल। चलाने पर इस टीवी और आपकी भाषा के लिए सही पहला स्रोत शुरू होता है।</string>
     <string name="max_quality">सबसे ऊँची क्वालिटी</string>
     <string name="max_quality_hint">स्रोत चुनते समय इससे ऊपर की रिलीज़ छोड़ दी जाती हैं।</string>
     <string name="no_limit">कोई सीमा नहीं</string>
