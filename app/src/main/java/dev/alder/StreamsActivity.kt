@@ -24,6 +24,16 @@ internal fun readyStreams(answers: Array<List<Stream>?>, allowGaps: Boolean): Li
 /** The source list by file size. Sources that name no size come last; equal sizes keep their order. */
 internal fun largestFirst(streams: List<Stream>): List<Stream> = streams.sortedByDescending { it.size }
 
+/**
+ * The source in [streams] that is [playing], or null: the same link, else the same file as the add-on describes it,
+ * because some add-ons give a new link each time they're asked.
+ */
+internal fun samePlaying(streams: List<Stream>, playing: Stream): Stream? =
+    streams.firstOrNull { it.url.isNotEmpty() && it.url == playing.url }
+        ?: streams.firstOrNull {
+            it.title == playing.title && it.description == playing.description && it.filename == playing.filename && it.size == playing.size
+        }
+
 class StreamsActivity : Screen() {
     private val pick by lazy { intent.getBooleanExtra("pick", false) || Settings.alwaysList(this) }
     private val metaId by lazy { metadataId(intent.getStringExtra("id").orEmpty(), intent.getStringExtra("videoId")) }
@@ -32,6 +42,8 @@ class StreamsActivity : Screen() {
     private lateinit var addonText: android.widget.TextView
     private val asAddonWrites by lazy { Settings.addonText(this) }
     override val backdrop get() = art
+    // Opened from the player: the source on the paused screen behind this list.
+    private val playing by lazy { intent.getStringExtra("playing")?.let { runCatching { Stream.read(org.json.JSONObject(it)) }.getOrNull() } }
     // Audio language chips above the list: All, then each language the sources name. A pick lasts while the page is open.
     private lateinit var languageStrip: HorizontalScrollView
     private var audio: String? = null
@@ -228,6 +240,7 @@ class StreamsActivity : Screen() {
                 val torrents = IntArray(addons.size) { i ->
                     if (answers[i].orEmpty().any { it.isVideo && it.playableOn(tv) }) 0 else torrents[i]
                 }
+                var playingRow: View? = null
                 val reasons = if (shown.isEmpty()) {
                     rows.addView(text(R.string.streams_none_playable, BODY, color = TEXT_2).onArt().apply {
                         setPadding(dp(12), dp(12), 0, 0)
@@ -236,8 +249,12 @@ class StreamsActivity : Screen() {
                     noSourceReasons(names, failures, torrents, links, unplayable, sourceWords)
                 } else {
                     val best = eligible.firstOrNull { it in shown }
-                    shown.forEach { stream -> rows.addView(streamRow(stream, providers[stream].orEmpty(), stream === best),
-                        LinearLayout.LayoutParams(-1, if (asAddonWrites) -2 else dp(ROW_H)).apply { bottomMargin = dp(2) }) }
+                    val current = playing?.let { samePlaying(shown, it) }
+                    shown.forEach { stream ->
+                        val row = streamRow(stream, providers[stream].orEmpty(), stream === best, stream === current)
+                        if (stream === current) playingRow = row
+                        rows.addView(row, LinearLayout.LayoutParams(-1, if (asAddonWrites) -2 else dp(ROW_H)).apply { bottomMargin = dp(2) })
+                    }
                     // Other add-ons can still give nothing (torrents without a debrid service, a refused key): say so
                     // under the list, or the viewer only sees that those add-ons are missing.
                     hiddenSourceReasons(names, failures, torrents, sourceWords)
@@ -251,7 +268,7 @@ class StreamsActivity : Screen() {
                     addons[i].configureUrl != null && (failures[i]?.let(::refusedKey) ?: (torrents[i] > 0))
                 }?.let { i -> setupCode(addons[i], torrentsOnly = failures[i] == null)?.let { rows.addView(it, LinearLayout.LayoutParams(-1, -2)) } }
                 if (shown.isEmpty()) tryAgain(focusList)
-                else if (focusList) rows.getChildAt(if (message == null) 0 else 1).requestFocus()
+                else if (focusList) (playingRow ?: rows.getChildAt(if (message == null) 0 else 1)).requestFocus()
             }
             fun showList() {
                 listed = true
@@ -391,10 +408,10 @@ class StreamsActivity : Screen() {
         intent.removeExtra("startOver")
     }
 
-    private fun streamRow(s: Stream, addon: String, best: Boolean): View {
+    private fun streamRow(s: Stream, addon: String, best: Boolean, current: Boolean): View {
         val quality = text(if (s.height > 0) "${s.height}p" else getString(R.string.streams_auto), BODY, bold = true).onArt()
-        val detail = if (asAddonWrites) addonRowText(s, best) else LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        if (!asAddonWrites) sourceFacts(detail, s, addon, best)
+        val detail = if (asAddonWrites) addonRowText(s, best, current) else LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        if (!asAddonWrites) sourceFacts(detail, s, addon, best, current)
         return LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(12), if (asAddonWrites) dp(7) else 0, dp(12), if (asAddonWrites) dp(7) else 0)
@@ -422,8 +439,9 @@ class StreamsActivity : Screen() {
     }
 
     /** Settings › Source list › As the add-on writes it: the add-on's own lines, as Stremio shows them. */
-    private fun addonRowText(s: Stream, best: Boolean) = column(Gravity.START).apply {
+    private fun addonRowText(s: Stream, best: Boolean, current: Boolean) = column(Gravity.START).apply {
         val name = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
+        if (current) name.addView(playingTag(), wrap().apply { marginEnd = dp(7) })
         if (best) name.addView(bestTag(), wrap().apply { marginEnd = dp(7) })
         name.addView(text(s.title.lines().map(String::trim).filter(String::isNotEmpty).joinToString(" "), SMALL, bold = true, color = TEXT_2)
             .onArt().apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
@@ -433,24 +451,28 @@ class StreamsActivity : Screen() {
             .onArt().apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(2) })
     }
 
-    private fun bestTag() = text(getString(R.string.streams_best_match).uppercase(), 9f, bold = true, color = BASE).apply {
+    private fun bestTag() = filledTag(getString(R.string.streams_best_match), TUNGSTEN)
+    private fun playingTag() = filledTag("▶ " + getString(R.string.streams_playing), TEXT)
+
+    private fun filledTag(words: String, fill: Int) = text(words.uppercase(), 9f, bold = true, color = BASE).apply {
         letterSpacing = 0.04f
-        background = rounded(TUNGSTEN, 3)
+        background = rounded(fill, 3)
         setPadding(dp(5), dp(2), dp(5), dp(2))
     }
 
     /** Settings › Source list › Clean: Alder's columns, read from the add-on's names (see Stream). */
-    private fun sourceFacts(detail: LinearLayout, s: Stream, addon: String, best: Boolean) {
+    private fun sourceFacts(detail: LinearLayout, s: Stream, addon: String, best: Boolean, current: Boolean) {
+        if (current) detail.addView(playingTag(), wrap().apply { marginEnd = dp(7) })
         if (best) detail.addView(bestTag(), wrap().apply { marginEnd = dp(7) })
         detail.addView(text(sourceSummary(s), BODY, bold = true, color = TEXT_2).onArt().apply {
-            maxLines = 1; ellipsize = TextUtils.TruncateAt.END; maxWidth = dp(if (best) 190 else 215)
+            maxLines = 1; ellipsize = TextUtils.TruncateAt.END; maxWidth = dp(if (best && current) 150 else if (best || current) 190 else 215)
         }, wrap().apply { marginEnd = dp(6) })
         // The debrid service first ("RD ⚡": cached on Real-Debrid, starts at once), then the release's own tags.
         val sourceTag = if (s.torrent != null) getString(R.string.streams_tag_p2p) else s.debrid?.tag
         // Release and audio are in the summary already; seeders follow P2P, as they say whether it will start.
         val shared = listOf("BluRay", "WEB", "Atmos", "TrueHD", "DTS-HD")
         val spoken = spokenTag(s)
-        (listOfNotNull(sourceTag, spoken) + s.tags.filter { it !in shared }.take((if (best) 1 else 2) - (if (spoken != null) 1 else 0))).forEach { tag ->
+        (listOfNotNull(sourceTag, spoken) + s.tags.filter { it !in shared }.take((if (best || current) 1 else 2) - (if (spoken != null) 1 else 0))).forEach { tag ->
             val words = when (tag) {
                 "Multi audio" -> getString(R.string.streams_tag_multi_audio)
                 "Dub" -> getString(R.string.streams_tag_dub)

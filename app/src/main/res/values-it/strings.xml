@@ -422,6 +422,7 @@
     <string name="streams_scan_key">Inserisci lì una nuova chiave o accedi di nuovo, e installalo di nuovo. Poi seleziona Riprova.</string>
     <string name="streams_auto">Auto</string>
     <string name="streams_best_match">Migliore corrispondenza</string>
+    <string name="streams_playing">In riproduzione</string>
     <string name="streams_tag_multi_audio">Multiaudio</string>
     <string name="streams_tag_dub">Doppiato</string>
     <string name="streams_tag_hard_subs">Sottotitoli impressi</string>

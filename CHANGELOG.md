@@ -16,6 +16,12 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
+## 2.6
+
+### Easier to use
+
+- **See which source is playing.** The list under **Change stream** marks it with **Playing** and opens on it.
+
 ## 2.5
 
 ### New

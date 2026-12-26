@@ -425,6 +425,7 @@
     <string name="streams_scan_key">Enter a new key or sign in again there, and install it again. Then select Try again.</string>
     <string name="streams_auto">Auto</string>
     <string name="streams_best_match">Best match</string>
+    <string name="streams_playing">Playing</string>
     <string name="streams_tag_multi_audio">Multi audio</string>
     <string name="streams_tag_dub">Dub</string>
     <string name="streams_tag_hard_subs">Hard subs</string>

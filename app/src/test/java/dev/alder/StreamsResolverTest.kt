@@ -35,6 +35,15 @@ class StreamsResolverTest {
     }
 
     @Test
+    fun playingSourceIsFoundByLinkThenByFile() {
+        val other = stream("4K", url = "https://example.com/a", filename = "a.mkv")
+        val played = stream("4K", url = "https://example.com/b", filename = "b.mkv")
+        assertEquals(played, samePlaying(listOf(other, played), stream("4K", url = "https://example.com/b", filename = "b.mkv")))
+        assertEquals(played, samePlaying(listOf(other, played), stream("4K", url = "https://example.com/new", filename = "b.mkv")))
+        assertEquals(null, samePlaying(listOf(other), stream("4K", url = "https://example.com/new", filename = "b.mkv")))
+    }
+
+    @Test
     fun readyStreamsStopsAtNullWhenGapsDisallowed() {
         val s1 = stream("s1")
         val s2 = stream("s2")

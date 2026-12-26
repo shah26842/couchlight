@@ -419,6 +419,7 @@
     <string name="streams_scan_key">Gib dort einen neuen Schlüssel ein oder melde dich neu an, und installiere es erneut. Wähle dann Erneut versuchen.</string>
     <string name="streams_auto">Auto</string>
     <string name="streams_best_match">Beste Übereinstimmung</string>
+    <string name="streams_playing">Läuft gerade</string>
     <string name="streams_tag_multi_audio">Mehrsprachig</string>
     <string name="streams_tag_dub">Synchro</string>
     <string name="streams_tag_hard_subs">Eingebrannte UT</string>
