@@ -42,6 +42,12 @@ keep when Alder changes the same place. How to take over a new Alder version is 
   with films and shows together.
   - Files: `MainActivity.kt` (`forYou`, `FOR_YOU_ALL`, the row names), `DiscoverQuery` in `Tmdb.kt`.
   - Conflict: keep `foryou` as Discover's first and default type. It takes no filters.
+- **Big posters in the rows,** six across, on Home, Shows and Movies. Search and the title page keep Alder's size.
+  - Files: `MainActivity.kt` (`CARD_W`, `placeRows`, `HERO_GAP`). Conflict: keep our size and check that the title block still clears the top bar.
+- **Continue Watching has wide cards** with the progress and the time left on the picture. The name and the caption below the card are gone.
+  - Files: `MainActivity.kt` (`continueNote`, the row made with `wide = true`), `MediaCardView.note` in `Cards.kt`.
+- **No genre buttons above the rows** on Shows, Movies and other catalog pages. Genres are in Discover, and the genre rows stay.
+  - Files: `MainActivity.kt` (Alder's `showGenreChips`, `markChip` and `settledGenres` are gone). Conflict: leave them out.
 - **Rows refresh by themselves.** Add-on rows are asked again every 15 minutes and when the app comes back after that long.
   - Files: `MainActivity.kt` (`refreshCatalogs`, `rebuildCatalogs`).
 - **Continue Watching plays at once.** Hold OK for Info, another source, or to remove the title. Other rows still open the title's page.

@@ -97,6 +97,7 @@ internal class MediaCardView(
     val fadeIn: Boolean = true,
     val retryOnFailure: Boolean = false,
     val liftShadow: Boolean = true,
+    val note: String? = null, // a wide card says this instead of its name, once its picture is there
 ) : FrameLayout(screen) {
 
     var payload: Any? = null
@@ -179,6 +180,7 @@ internal class MediaCardView(
             screen.getString(R.string.card_watched).takeIf { finished },
             screen.getString(R.string.card_progress, (progress.coerceIn(0f, 1f) * 100).toInt()).takeIf { progress > 0f && !finished },
             screen.getString(R.string.player_live).takeIf { live },
+            note?.takeIf { it.isNotEmpty() },
         ).joinToString(", ")
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
         face.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
@@ -281,6 +283,7 @@ internal class MediaCardView(
                 postDelayed({ if (isAttachedToWindow && shownUrl == url) loadUrl(url, retry = false) }, 2_000L)
             } else {
                 if (live) face.background = screen.glass(Screen.CARD_RADIUS)
+                nameView.text = titleName
                 nameView.visibility = View.VISIBLE
                 face.alpha = 1f
             }
@@ -289,6 +292,7 @@ internal class MediaCardView(
             val showTitle = cardNeedsTitle(live, wide, image.tag as? String, posterUrl)
             if (showTitle) titleShade.visibility = View.VISIBLE
             else if (titleShadeMade.isInitialized()) titleShade.visibility = View.GONE
+            if (note != null) nameView.text = note
             if (showTitle || nameMade.isInitialized()) nameView.visibility = if (showTitle) View.VISIBLE else View.INVISIBLE
             face.alpha = 1f
             if (!now && fadeIn) {

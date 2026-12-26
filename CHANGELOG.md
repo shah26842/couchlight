@@ -21,6 +21,8 @@ each entry that does not follow these rules. Then rename that heading to the ver
 ### New
 
 - **Pictures in the episode list.** The player's **Episodes** list now shows a picture of each episode. If you blur pictures of episodes you haven't seen, they're blurred here too.
+- **Bigger posters.** The rows on **Home**, **Shows** and **Movies** now show six large posters across.
+- **Wide Continue Watching cards.** Each card shows a wide picture with your progress and the time left, without the name.
 
 ## 2.10
 
