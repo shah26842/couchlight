@@ -15,8 +15,9 @@ class SceneArtTest {
 
     @Test fun whiteTextReadsOnEveryPicture() {
         for (r in 0..255 step 51) for (g in 0..255 step 51) for (b in 0..255 step 51) {
-            val color = sceneColor(intArrayOf((0xFF shl 24) or (r shl 16) or (g shl 8) or b))
-            assertTrue("$r $g $b", contrastWithWhite(color) > 12)
+            val picture = intArrayOf((0xFF shl 24) or (r shl 16) or (g shl 8) or b)
+            assertTrue("$r $g $b", contrastWithWhite(sceneColor(picture)) > 12)
+            assertTrue("$r $g $b", contrastWithWhite(sceneColor(picture, SceneArt.PAGE_LIGHTNESS)) > 9)
         }
     }
 

@@ -3,53 +3,95 @@ package dev.alder
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.LinearGradient
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
+import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import kotlin.math.roundToInt
 
 /**
- * A title's art in the top right corner, whole and in its own shape, melting into a dark colour taken from the art
- * itself. The words sit on that colour instead of on the picture, so no art can get in their way.
+ * A title page's backdrop: the art over the whole screen, melting into a dark colour taken from the art itself towards
+ * the bottom and around the words. They sit on that colour instead of on the picture, so no art can get in their way.
  * Painted once per picture, so the GPU draws one layer instead of the art and its shades.
  */
 internal object SceneArt {
-    /**
-     * One straight, slightly slanted fade, in shares of the screen, keeps the picture at the top and gives the words lower
-     * down more of the colour. (A shape around the words showed as a bulge.) The bottom fades over a share of the picture's height.
-     */
-    private class Place(
-        val width: Float, // of the picture
-        val fadeFrom: Float, // where the slanted fade starts at the top: not left of the picture, whose edge would show
-        val fadeWidth: Float,
-        val slant: Float, // how far it moves right on the way down
-        val bottomFade: Float,
-        val topShade: Int, // under the clock
-        val topShadeHeight: Float,
-    )
+    const val PAGE_LIGHTNESS = 0.18f // a little lighter than behind the rows
+    private const val BOTTOM_FADE = 0.62f // of the screen's height
+    private const val CLOCK_SHADE = 0x73000000
 
-    private val PAGE = Place(0.80f, 0.19f, 0.33f, 0.47f, 0.50f, 0x73000000, 0.14f)
-    private val ROWS = Place(0.72f, 0.25f, 0.36f, 0.42f, 0.42f, 0xAA000000.toInt(), 0.155f)
+    // Where the words are, as an oval from the left edge, in shares of the screen: no art inside [WORDS_CLEAR] of it.
+    private const val WORDS_Y = 0.80f
+    private const val WORDS_W = 1.02f
+    private const val WORDS_H = 0.82f
+    private const val WORDS_CLEAR = 0.50f
 
     // A long fade that starts and ends very gently (6t⁵ - 15t⁴ + 10t³), so neither end shows as a line.
     private const val STEPS = 24
     private val STOPS = FloatArray(STEPS + 1) { it / STEPS.toFloat() }
     private val EASED = IntArray(STEPS + 1) { val t = STOPS[it]; (255 * t * t * t * (t * (6 * t - 15) + 10)).roundToInt() shl 24 }
 
-    /** On a title's own page. */
-    fun look(w: Int, h: Int) = Images.Look("scene") { paint(it, w, h, PAGE) }
+    fun look(w: Int, h: Int) = Images.Look("scene") { src ->
+        val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(out)
+        canvas.drawColor(samplePixels(src, 32, 18)?.let { sceneColor(it, PAGE_LIGHTNESS) } ?: Screen.BASE)
 
-    /** Behind the rows of Home, Shows and Movies, above their posters. */
-    fun corner(w: Int, h: Int) = Images.Look("corner") { paint(it, w, h, ROWS) }
+        val all = RectF(0f, 0f, w.toFloat(), h.toFloat())
+        val layer = canvas.saveLayer(all, null)
+        val scale = maxOf(w / src.width.toFloat(), h / src.height.toFloat())
+        val dw = src.width * scale / 2
+        val dh = src.height * scale / 2
+        canvas.drawBitmap(src, null, RectF(w / 2f - dw, h / 2f - dh, w / 2f + dw, h / 2f + dh), Paint(Paint.FILTER_BITMAP_FLAG))
+        val paint = Paint(Paint.DITHER_FLAG)
+        paint.shader = LinearGradient(0f, 0f, 0f, h * 0.14f, CLOCK_SHADE, 0, Shader.TileMode.CLAMP)
+        canvas.drawRect(all, paint)
+        paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
+        val fades = listOf(
+            LinearGradient(0f, all.bottom, 0f, h * (1 - BOTTOM_FADE), EASED, STOPS, Shader.TileMode.CLAMP),
+            oval(w, h, WORDS_Y, WORDS_W, WORDS_H, WORDS_CLEAR),
+        )
+        for (fade in fades) {
+            paint.shader = fade
+            canvas.drawRect(all, paint)
+        }
+        canvas.restoreToCount(layer)
+        src.recycle()
+        out.toGpu()
+    }
 
-    private fun paint(src: Bitmap, w: Int, h: Int, place: Place): Bitmap {
+    // Behind the rows of Home, Shows and Movies. One straight, slightly slanted fade, in shares of the screen, keeps the
+    // picture at the top and gives the words lower down more of the colour. A shape around the words showed as a bulge.
+    // The bottom fades over a share of the picture's own height.
+    private const val CORNER_W = 0.72f // of the screen
+    private const val CORNER_FADE_FROM = 0.25f // where it starts at the top of the screen
+    private const val CORNER_FADE_W = 0.36f
+    private const val CORNER_SLANT = 0.42f // how far it moves right on the way down
+    private const val CORNER_BOTTOM_FADE = 0.42f
+    private const val BAR_SHADE = 0xAA000000.toInt()
+    private const val BAR_SHADE_H = 0.155f
+
+    /** Clears the art around the words: an oval from the left edge, empty inside [clear] of it. */
+    private fun oval(w: Int, h: Int, y: Float, width: Float, height: Float, clear: Float) =
+        RadialGradient(0f, 0f, 1f, EASED, FloatArray(STEPS + 1) { clear + (1 - clear) * STOPS[it] }, Shader.TileMode.CLAMP)
+            .apply { setLocalMatrix(Matrix().apply { setScale(w * width, h * height); postTranslate(0f, h * y) }) }
+
+    private fun slanted(w: Int, h: Int): LinearGradient {
+        val dx = 1f / w
+        val dy = -CORNER_SLANT / h
+        val reach = CORNER_FADE_W / (dx * dx + dy * dy)
+        val from = w * CORNER_FADE_FROM
+        return LinearGradient(from, 0f, from + dx * reach, dy * reach, EASED, STOPS, Shader.TileMode.CLAMP)
+    }
+
+    /** The art in the top right corner, in its own shape, above the posters; the words and the cards sit on its dark colour. */
+    fun corner(w: Int, h: Int) = Images.Look("corner") { src ->
         val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)
         canvas.drawColor(samplePixels(src, 32, 18)?.let(::sceneColor) ?: Screen.BASE)
 
-        val box = RectF(w * (1 - place.width), 0f, w.toFloat(), w * place.width * 9 / 16)
+        val box = RectF(w * (1 - CORNER_W), 0f, w.toFloat(), w * CORNER_W * 9 / 16)
         val layer = canvas.saveLayer(box, null)
         canvas.clipRect(box) // a poster standing in for missing art is cut to the same shape
         val scale = maxOf(box.width() / src.width, box.height() / src.height)
@@ -58,28 +100,21 @@ internal object SceneArt {
         canvas.drawBitmap(src, null, RectF(box.centerX() - dw, box.centerY() - dh, box.centerX() + dw, box.centerY() + dh), Paint(Paint.FILTER_BITMAP_FLAG))
         val paint = Paint(Paint.DITHER_FLAG)
         paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
-        for (fade in listOf(
-            slanted(w, h, place),
-            LinearGradient(0f, box.bottom, 0f, box.bottom - box.height() * place.bottomFade, EASED, STOPS, Shader.TileMode.CLAMP),
-        )) {
+        val fades = listOf(
+            slanted(w, h),
+            LinearGradient(0f, box.bottom, 0f, box.bottom - box.height() * CORNER_BOTTOM_FADE, EASED, STOPS, Shader.TileMode.CLAMP),
+        )
+        for (fade in fades) {
             paint.shader = fade
             canvas.drawRect(box, paint)
         }
         canvas.restoreToCount(layer)
 
         paint.xfermode = null
-        paint.shader = LinearGradient(0f, 0f, 0f, h * place.topShadeHeight, place.topShade, 0, Shader.TileMode.CLAMP)
-        canvas.drawRect(0f, 0f, w.toFloat(), h * place.topShadeHeight, paint)
+        paint.shader = LinearGradient(0f, 0f, 0f, h * BAR_SHADE_H, BAR_SHADE, 0, Shader.TileMode.CLAMP)
+        canvas.drawRect(0f, 0f, w.toFloat(), h * BAR_SHADE_H, paint)
         src.recycle()
-        return out.toGpu()
-    }
-
-    private fun slanted(w: Int, h: Int, place: Place): LinearGradient {
-        val dx = 1f / w
-        val dy = -place.slant / h
-        val reach = place.fadeWidth / (dx * dx + dy * dy)
-        val from = w * place.fadeFrom
-        return LinearGradient(from, 0f, from + dx * reach, dy * reach, EASED, STOPS, Shader.TileMode.CLAMP)
+        out.toGpu()
     }
 }
 
@@ -87,7 +122,7 @@ internal object SceneArt {
  * The dark colour that goes with a picture: the hue its colourful parts share most, always at the same low lightness,
  * so white text reads on it whatever the picture. A picture with little colour gives a nearly grey one.
  */
-internal fun sceneColor(pixels: IntArray): Int {
+internal fun sceneColor(pixels: IntArray, lightness: Float = 0.12f): Int {
     val weights = FloatArray(HUES)
     val sums = Array(HUES) { FloatArray(3) }
     var colourfulness = 0f
@@ -103,7 +138,7 @@ internal fun sceneColor(pixels: IntArray): Int {
     val best = (0 until HUES).maxByOrNull { hue -> around(hue).sumOf { weights[it].toDouble() } } ?: 0
     val hue = hueOf(FloatArray(3) { i -> around(best).map { sums[it][i] }.sum() })
     val saturation = 0.45f * minOf(1f, colourfulness / maxOf(1, pixels.size) / 0.08f)
-    return hsl(hue, saturation, 0.12f)
+    return hsl(hue, saturation, lightness)
 }
 
 private const val HUES = 12

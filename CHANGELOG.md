@@ -20,7 +20,7 @@ each entry that does not follow these rules. Then rename that heading to the ver
 
 ### Easier to use
 
-- **More of the picture on info pages.** It's a little smaller and sits at the top right, so you see it whole instead of zoomed in.
+- **A lighter colour on info pages.** The colour around the text, taken from the picture, is a little less dark.
 
 ## 2.19
 
