@@ -16,6 +16,18 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
+## Unreleased
+
+### New
+
+- **Episodes while you watch.** A new button in the player lists this season's episodes. Pick one to play it.
+
+### Easier to use
+
+- **Home starts at Continue Watching.** The Home button, and OK on **Home** at the top, go to the first title in **Continue Watching**.
+- **Subtitles you can read while the controls show.** They move to the top of the picture, clear of the title and buttons, and back when the controls go.
+- **A shorter subtitle list.** Timing and color are now only under **Sync & Style**, not in the **Subtitles** list as well.
+
 ## 2.9
 
 ### Easier to use

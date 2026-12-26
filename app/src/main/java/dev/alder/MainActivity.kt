@@ -588,8 +588,25 @@ class MainActivity : Screen() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        Page.find(intent.getStringExtra("page"))
-            ?.takeIf { it != page }?.let(::showPage)
+        val wanted = Page.find(intent.getStringExtra("page"))
+        if (intent.getBooleanExtra(Launcher.HOME_PRESSED, false)) {
+            if (mode != Mode.BROWSE) enterBrowse()
+            if (page != Page.HOME) { jump = true; showPage(Page.HOME) }
+            restoreCatalogFocus = null
+            toContinue = true
+            dimHome(false)
+            focusStart()
+        } else wanted?.takeIf { it != page }?.let(::showPage)
+    }
+
+    // The Home button was pressed: the remote belongs on the first Continue Watching title, also when that row only comes
+    // in, or gets a new first title, a moment later. Any other key ends it.
+    private var toContinue = false
+
+    /** To Home's first title: Continue Watching's, or the top row's when nothing is being watched. */
+    private fun focusStart() {
+        val row = rows.firstOrNull { it.continueRow && it.view.isAttachedToWindow } ?: firstRow()
+        row?.cards?.firstOrNull()?.requestFocus()
     }
 
     /**
@@ -765,6 +782,7 @@ class MainActivity : Screen() {
                 return true
             }
             touched = true
+            toContinue = false
             dimHome(false)
         }
         val ok = event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER || event.keyCode == KeyEvent.KEYCODE_ENTER
@@ -997,7 +1015,7 @@ class MainActivity : Screen() {
                 p != page -> { jump = true; showPage(p) }
                 p.isCatalog -> (genreChips[genre] ?: warning() ?: firstRow()?.cards?.firstOrNull())?.requestFocus()
                 p.isGrid -> pageChip()?.requestFocus()
-                else -> firstRow()?.focusFirst()
+                else -> focusStart()
             }
         }
     }
@@ -1712,7 +1730,8 @@ class MainActivity : Screen() {
                 } else {
                     showLibrary(slot, was)
                 }
-                if (inSlot && p == Page.HOME) {
+                if (p == Page.HOME && toContinue) focusStart()
+                else if (inSlot && p == Page.HOME) {
                     val target = was?.let { slot.findViewWithTag<View>(it) } ?: rows.firstOrNull { isInside(it.view, slot) }?.cards?.firstOrNull()
                     if (target?.requestFocus() != true && firstRow()?.focusFirst() != true) navItems[page]?.requestFocus()
                 }

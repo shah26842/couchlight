@@ -15,6 +15,8 @@ import android.view.accessibility.AccessibilityEvent
 
 /** Couchlight as this TV's home screen: Settings › Home button. Off until the viewer turns it on. */
 internal object Launcher {
+    const val HOME_PRESSED = "homePressed" // on the intent for MainActivity: it came from the Home button
+
     private fun prefs(c: Context) = c.getSharedPreferences("launcher", Context.MODE_PRIVATE)
     private fun entry(c: Context) = ComponentName(c, HomeActivity::class.java)
 
@@ -35,7 +37,8 @@ internal object Launcher {
     /** Home as it stands when the app is open; else from the start, so a profile's PIN is still asked for. */
     fun openHome(c: Context) {
         val open = openHomes.any { !it.isFinishing }
-        val home = if (open) Intent(c, MainActivity::class.java).putExtra("page", "Home").addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        val home = if (open) Intent(c, MainActivity::class.java).putExtra("page", "Home").putExtra(HOME_PRESSED, true)
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
             else Intent(c, ProfilesActivity::class.java)
         c.startActivity(home.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
     }

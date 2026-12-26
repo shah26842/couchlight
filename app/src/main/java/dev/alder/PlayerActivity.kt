@@ -69,6 +69,12 @@ import kotlin.math.roundToInt
 
 internal fun lowerSourceHeight(height: Int): Int? = listOf(1080, 720, 480).firstOrNull { it < height }
 internal fun upNextWindow(durationMs: Long) = minOf(25_000L, maxOf(15_000L, durationMs / 60))
+/** The episodes of the season that [videoId] is in, as far as they have aired; none when it isn't in [videos]. */
+internal fun seasonEpisodes(videos: List<Video>, videoId: String): List<Video> {
+    val now = videos.firstOrNull { it.id == videoId } ?: return emptyList()
+    return videos.filter { it.season == now.season && (it.id == videoId || isEpisodeAired(it.released)) }
+}
+
 /**
  * Whether [durationMs] is the clip a debrid service sends for a file it still has to download, not the video itself:
  * two minutes at most, for a file of over 200 MB or a title that [usualMs] says is longer than ten.
@@ -625,6 +631,7 @@ class PlayerActivity : Screen() {
                 playerLogo.visibility = View.VISIBLE; topName.visibility = View.GONE
             }
             nextCell.visibility = if (isTrailer || nextVideo() == null) View.GONE else View.VISIBLE
+            episodesCell.visibility = if (isTrailer || seasonEpisodes(m.videos, videoId).size < 2) View.GONE else View.VISIBLE
         }
 
         placeSubtitles()
@@ -1733,10 +1740,24 @@ class PlayerActivity : Screen() {
         upNextPanel.visibility = View.GONE
     }
 
-    /** Hands the next episode to the sources page, which starts it (preferring this release's group) and finishes here.
+    /** This season's episodes in the shared glass list, the one playing ticked and focused; picking another plays it. */
+    private fun openEpisodes() {
+        val episodes = seasonEpisodes(meta?.videos ?: return, videoId)
+        val playing = episodes.indexOfFirst { it.id == videoId }
+        if (playing < 0) return
+        val season = episodes[playing].season
+        choose(if (season == 0) getString(R.string.season_specials) else getString(R.string.season_number, season),
+            episodes.map { listOf("E${it.episode}", it.title).filter(String::isNotBlank).joinToString(DOT) },
+            checked = playing, widthDp = 420) { i ->
+            if (i == playing) showControls(episodesButton) else playEpisode(episodes[i])
+        }
+    }
+
+    private fun playNext(quietly: Int = 0) = nextVideo()?.let { playEpisode(it, quietly) } ?: finish()
+
+    /** Hands [next] to the sources page, which starts it (preferring this release's group) and finishes here.
      *  [quietly]: episodes in a row that ended with no key pressed (0 when the viewer chose it). */
-    private fun playNext(quietly: Int = 0) {
-        val next = nextVideo() ?: return finish()
+    private fun playEpisode(next: Video, quietly: Int = 0) {
         val videos = meta!!.videos
         val after = videos.getOrNull(videos.indexOf(next) + 1)?.takeIf { it.season != 0 }
         val name = intent.getStringExtra("name") ?: ""
@@ -2111,6 +2132,8 @@ class PlayerActivity : Screen() {
     private lateinit var speedCell: FrameLayout
     private lateinit var trackStatus: TextView // "English  ·  Spanish subtitles", under the bar whenever the controls are up
     private lateinit var nextCell: FrameLayout
+    private lateinit var episodesCell: FrameLayout
+    private lateinit var episodesButton: TextView
     private lateinit var playerLogo: ImageView
     private lateinit var topName: TextView
     private lateinit var pauseTitle: TextView
@@ -2290,6 +2313,7 @@ class PlayerActivity : Screen() {
             if (player.playWhenReady) player.pause() else player.play()
         }
         val nextButton = button(getString(R.string.player_next_episode), R.drawable.ic_next_episode) { playNext() }
+        episodesButton = button(getString(R.string.action_episodes), R.drawable.ic_episodes) { openEpisodes() }
         val infoButton = button(getString(R.string.player_info), R.drawable.ic_info) {
             startActivity(Intent(this, DetailsActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
@@ -2301,6 +2325,7 @@ class PlayerActivity : Screen() {
             finish()
         }
         nextCell = buttonCell(nextButton).apply { visibility = View.GONE }
+        episodesCell = buttonCell(episodesButton).apply { visibility = View.GONE }
         speedCell = buttonCell(speedButton)
         val buttons = LinearLayout(this).apply {
             clipChildren = false // a focused button's label is wider than its cell
@@ -2325,11 +2350,12 @@ class PlayerActivity : Screen() {
                         LinearLayout.LayoutParams(dp(1), dp(22)).apply { topMargin = dp(14); marginStart = dp(10) })
                     addView(speedCell)
                     addView(nextCell)
+                    addView(episodesCell)
                     addView(buttonCell(infoButton))
                 }, LinearLayout.LayoutParams(0, -2, 1f))
             }
         }
-        for (button in listOf(streamButton, audioButton, speedButton, playPause, nextButton, infoButton))
+        for (button in listOf(streamButton, audioButton, speedButton, playPause, nextButton, episodesButton, infoButton))
             button.nextFocusUpId = bar.id
         playPause.id = View.generateViewId()
         bar.nextFocusDownId = playPause.id
@@ -2609,14 +2635,15 @@ class PlayerActivity : Screen() {
 
     private var cues = emptyList<Cue>()
 
-    /** The current subtitles at the viewer's size and position. */
+    /** The current subtitles at the viewer's size and position, or at the top while the controls and title show. */
     private fun placeSubtitles() {
         val size = Settings.subtitleSize(this)
-        val room = SubtitleLayout.room(Settings.subtitleOffset(this), shown)
+        val room = SubtitleLayout.room(Settings.subtitleOffset(this))
+        val top = if (shown) dp(SUBTITLES_TOP) / resources.displayMetrics.heightPixels.toFloat() else null
         val subs = view.subtitleView ?: return
         subs.setFractionalTextSize(SubtitleLayout.textFraction(size))
         subs.setBottomPaddingFraction(room)
-        subs.setCues(cues.map { SubtitleLayout.place(it, size, room) })
+        subs.setCues(SubtitleLayout.place(cues, size, room, top))
     }
 
     /** Brings the controls up with [focus] focused (null: leaves focus where it is) and restarts the time to hide. */
@@ -2626,7 +2653,7 @@ class PlayerActivity : Screen() {
         if (!shown) {
             shown = true
             skipNote.visibility = View.GONE // it would lie over the bar
-            placeSubtitles() // above the seek bar and buttons
+            placeSubtitles() // to the top, clear of the title, seek bar and buttons
             controls.visibility = View.VISIBLE
             controls.enter(FOCUS_MS).alpha(1f).start()
             updateProgress()
@@ -2932,13 +2959,11 @@ class PlayerActivity : Screen() {
         }
 
         var syncTimingHeader: TextView? = null
-        var quickTimingValue: TextView? = null
         val timingResetPills = mutableListOf<TextView>()
 
         fun updateAllTimingHeaders() {
             val label = timing(subDelay)
             syncTimingHeader?.text = getString(R.string.subtitle_timing_heading, label).uppercase()
-            quickTimingValue?.text = label
             timingResetPills.forEach { it.setTextColor(if (subDelay != 0L) TUNGSTEN else TEXT_3) }
         }
 
@@ -3116,12 +3141,9 @@ class PlayerActivity : Screen() {
 
         // Subtitles tab setup
         val subHolders = mutableListOf<TrackRowHolder>()
-        var quickTimingCard: LinearLayout? = null
-        var quickTimingDivider: View? = null
 
         fun populateSubtitles() {
             val focusedTrackId = subHolders.firstOrNull { it.row.isFocused }?.track?.id
-            val wasTimingFocused = quickTimingCard?.hasFocus() == true
             subtitlesPanel.removeAllViews()
             subHolders.clear()
 
@@ -3153,50 +3175,7 @@ class PlayerActivity : Screen() {
             val initialChosenSub = subChoices.getOrNull(chosenSubIndex)
             var currentSelectedSubId = initialChosenSub?.id ?: "sub:0"
 
-            val timingCard = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(dp(10), dp(8), dp(10), dp(8))
-                background = glass(8)
-                visibility = if (currentSelectedSubId == "sub:0") View.GONE else View.VISIBLE
-            }
-            quickTimingCard = timingCard
-            timingCard.addView(caps(R.string.quick_timing, TEXT_3), wrap().apply { bottomMargin = dp(6) })
-            val timingCardButtons = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                val minus = timingPill("− 0.25s") { adjustTiming(-250L) }
-                val reset = timingPill(timing(subDelay), isReset = true) { resetTiming() }.also { quickTimingValue = it }
-                val plus = timingPill("+ 0.25s") { adjustTiming(+250L) }
-                val onUpToLastTrack = View.OnKeyListener { _, keyCode, event ->
-                    if (event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_UP) {
-                        subHolders.lastOrNull()?.row?.requestFocus()
-                        return@OnKeyListener true
-                    }
-                    false
-                }
-                minus.setOnKeyListener(onUpToLastTrack)
-                reset.setOnKeyListener(onUpToLastTrack)
-                plus.setOnKeyListener(onUpToLastTrack)
-                addView(minus, LinearLayout.LayoutParams(0, dp(30), 1f).apply { marginEnd = dp(6) })
-                addView(reset, LinearLayout.LayoutParams(0, dp(30), 1.2f).apply { marginEnd = dp(6) })
-                addView(plus, LinearLayout.LayoutParams(0, dp(30), 1f))
-            }
-            timingCard.addView(timingCardButtons, LinearLayout.LayoutParams(-1, dp(30)))
-            timingCard.addView(caps(R.string.color, TEXT_3), wrap().apply { topMargin = dp(8); bottomMargin = dp(4) })
-            timingCard.addView(createColorRow("subtitles"), LinearLayout.LayoutParams(-1, dp(30)))
-
-            val timingDivider = divider().apply {
-                layoutParams = LinearLayout.LayoutParams(-1, dp(1)).apply { setMargins(0, dp(12), 0, dp(8)) }
-                visibility = if (currentSelectedSubId == "sub:0") View.GONE else View.VISIBLE
-            }
-            quickTimingDivider = timingDivider
-
             fun updateSubSelection(selectedId: String) {
-                val selChoice = subChoices.firstOrNull { it.id == selectedId }
-                val timingVisible = selChoice?.isOff == false
-                timingCard.visibility = if (timingVisible) View.VISIBLE else View.GONE
-                timingDivider.visibility = if (timingVisible) View.VISIBLE else View.GONE
-
                 subHolders.forEach { holder ->
                     val track = holder.track
                     val isSel = track.id == selectedId
@@ -3288,15 +3267,8 @@ class PlayerActivity : Screen() {
                 }
             }
 
-            subtitlesPanel.addView(timingDivider)
-            subtitlesPanel.addView(timingCard, LinearLayout.LayoutParams(-1, -2).apply {
-                bottomMargin = dp(4)
-            })
-
             if (focusedTrackId != null) {
                 subHolders.firstOrNull { it.track.id == focusedTrackId }?.row?.requestFocus()
-            } else if (wasTimingFocused) {
-                timingCardButtons.getChildAt(1)?.requestFocus()
             }
         }
 
@@ -3780,6 +3752,7 @@ class PlayerActivity : Screen() {
         const val SKIP = 10_000L // ms a Left/Right press on the bar moves
         const val SEEK_SETTLE = 600L // ms after the last skip before seeking
         const val SKIP_SHOWN = 10_000L // ms the Skip intro pill stays for a guessed intro
+        const val SUBTITLES_TOP = 84 // dp, just under the logo and the clock
         const val NOTE_SHOWN = 7_000L // ms the "Intro skipped" note stays
         const val HIDE = 5_000L // ms the controls stay up while playing
         const val START_WAIT = 12_000L // ms for a source to show a picture before the next is tried (4K DV from debrid took 6 s)

@@ -37,9 +37,24 @@ class SubtitleLayoutTest {
         assertEquals(0f, big.left, 1e-5f)
     }
 
-    @Test fun theControlsPushSubtitlesUpButNeverDown() {
-        assertEquals(0.03f, SubtitleLayout.room(3, controls = false), 1e-5f)
-        assertEquals(0.28f, SubtitleLayout.room(3, controls = true), 1e-5f)
-        assertEquals(0.4f, SubtitleLayout.room(40, controls = true), 1e-5f)
+    private fun line(at: Float, type: Int = Cue.LINE_TYPE_FRACTION, anchor: Int = Cue.ANCHOR_TYPE_START) =
+        Cue.Builder().setText("Hello").setLine(at, type).setLineAnchor(anchor).build()
+
+    @Test fun theControlsSendTheLinesAtTheBottomToTheTopInTheSameOrder() {
+        val srt = Cue.Builder().setText("Hello").build()
+        assertEquals(0.97f, SubtitleLayout.place(listOf(srt), 60, 0.03f, null).single().line, 1e-5f)
+        val moved = SubtitleLayout.place(listOf(srt), 60, 0.03f, 0.15f).single()
+        assertEquals(0.15f, moved.line, 1e-5f)
+        assertEquals(Cue.ANCHOR_TYPE_START, moved.lineAnchor)
+        val two = SubtitleLayout.place(listOf(line(-1f, Cue.LINE_TYPE_NUMBER), line(-2f, Cue.LINE_TYPE_NUMBER)), 60, 0.03f, 0.15f)
+        assertEquals(0.15f, two[1].line, 1e-5f)
+        assertEquals(0.15f + 0.0288f, two[0].line, 1e-5f)
+    }
+
+    @Test fun signsStayInPlaceWhileTheControlsShow() {
+        val sign = line(0.4f)
+        val placed = SubtitleLayout.place(listOf(sign, line(0.85f)), 60, 0.03f, 0.15f)
+        assertEquals(0.4f, placed[0].line, 1e-5f)
+        assertEquals(0.15f, placed[1].line, 1e-5f)
     }
 }

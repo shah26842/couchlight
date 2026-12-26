@@ -18,8 +18,8 @@ internal object SubtitleLayout {
 
     fun textFraction(percent: Int) = 0.04f * percent / 100f
 
-    /** Room under the subtitles as a part of the height; the seek bar and buttons need more while they show. */
-    fun room(offset: Int, controls: Boolean) = maxOf(offset / 100f, if (controls) 0.28f else 0f)
+    /** Room under the subtitles as a part of the height. */
+    fun room(offset: Int) = offset / 100f
 
     class Box(val left: Float, val top: Float, val width: Float, val height: Float)
 
@@ -45,7 +45,25 @@ internal object SubtitleLayout {
         else -> null
     }
 
-    fun place(cue: Cue, percent: Int, room: Float): Cue {
+    /**
+     * The lines on screen now, each in its place. While the player's controls and title cover the lower half, the lines
+     * that stand at the bottom go to [top] instead, in the same order; signs and lines at the top stay where they are.
+     */
+    fun place(cues: List<Cue>, percent: Int, room: Float, top: Float?): List<Cue> {
+        val placed = cues.map { place(it, percent, room) }
+        if (top == null) return placed
+        val low = placed.filterIndexed { i, cue ->
+            if (cue.bitmap != null) cue.lineType == Cue.LINE_TYPE_FRACTION && cue.bitmapHeight != Cue.DIMEN_UNSET && cue.line + cue.bitmapHeight / 2 > 0.5f
+            else cue !== cues[i]
+        }
+        val highest = low.minOfOrNull { it.line } ?: return placed
+        return placed.map { cue ->
+            if (low.none { it === cue }) cue
+            else cue.buildUpon().setLine(top + cue.line - highest, Cue.LINE_TYPE_FRACTION).setLineAnchor(Cue.ANCHOR_TYPE_START).build()
+        }
+    }
+
+    private fun place(cue: Cue, percent: Int, room: Float): Cue {
         if (cue.bitmap != null) {
             if (cue.size == Cue.DIMEN_UNSET || cue.bitmapHeight == Cue.DIMEN_UNSET || cue.size <= 0 || cue.bitmapHeight <= 0 ||
                 cue.position == Cue.DIMEN_UNSET || cue.line == Cue.DIMEN_UNSET || cue.lineType != Cue.LINE_TYPE_FRACTION) return cue

@@ -46,6 +46,8 @@ keep when Alder changes the same place. How to take over a new Alder version is 
   - Files: `MainActivity.kt` (`refreshCatalogs`, `rebuildCatalogs`).
 - **Continue Watching plays at once.** Hold OK for Info, another source, or to remove the title. Other rows still open the title's page.
   - Files: `MainActivity.kt` (`continueRow` and the menu for holding OK).
+- **Home starts at Continue Watching.** The Home button, and OK on Home's name, go to that row's first title.
+  - Files: `MainActivity.kt` (`focusStart`, `toContinue`), `HOME_PRESSED` in `Launcher.kt`.
 - **Back never leaves the app.** From another page it goes Home, and on Home it stays there.
   - Files: `MainActivity.onBackPressed`.
 - **The profile button opens Settings.** Alder shows a menu first. Switch profile is under Settings › Profile.
@@ -89,8 +91,13 @@ keep when Alder changes the same place. How to take over a new Alder version is 
   TheIntroDB. A guess only gets a button. Settings › Skip intros can make it always a button, or turn it off.
   - Files: `SkipIntro.kt`, `IntroSegment.sure` in `TimelineMarkers.kt`, `PlayerActivity.kt` (the "skip intro" part).
 - **Subtitle size and position in percent**, as in Stremio. They start at 60% and 3%, and also apply to picture subtitles.
+  While the controls show, subtitles go to the top of the picture.
   - Files: `SubtitleLayout.kt`, `PlayerActivity.placeSubtitles`, `SettingsActivity.kt`.
   - Conflict: ours replaces Alder's Small to Extra large. Settings are saved as `subPercent` and `subOffset`, not Alder's `subSize`.
+- **Subtitle timing and color in one place.** Alder also has them under the subtitle list; here they are only under Sync & Style.
+  - Files: `PlayerActivity.openOptions`. Conflict: leave out the "Quick timing" card again.
+- **An Episodes button** beside Next episode lists the season's episodes that have aired. Picking one plays it.
+  - Files: `PlayerActivity.kt` (`seasonEpisodes`, `openEpisodes`, `playEpisode`), `ic_episodes.xml`.
 - **Pauses when the TV goes off** and stays paused until someone presses Play.
   - Files: `TvOff.kt`, `PlayerActivity.tvWentOff`, `PlaybackCheckpoint.stayPaused`.
 
