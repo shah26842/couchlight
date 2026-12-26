@@ -16,6 +16,13 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
+## 2.23
+
+### Easier to use
+
+- **Home in the middle of the menu.** **Discover** and **My library** are above it, **Movies** and **Shows** below. To change the order, move any of them, now also Home and **Search**. **Settings › Profile › Tabs**
+- **One clock everywhere.** The list of sources, **Settings**, **Add-ons** and the profiles show the same clock in the same place as the other pages.
+
 ## 2.22
 
 ### Easier to use

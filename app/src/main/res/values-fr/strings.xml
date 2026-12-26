@@ -309,7 +309,7 @@
     <string name="default_tab">Onglet par défaut</string>
     <string name="default_tab_hint">L’onglet qui s’ouvre au démarrage de l’appli.</string>
     <string name="tabs">Onglets</string>
-    <string name="tabs_hint">Choisissez les onglets du menu et leur ordre. Accueil reste toujours en premier.</string>
+    <string name="tabs_hint">Choisissez les onglets du menu et leur ordre. Accueil et Rechercher sont toujours affichés.</string>
     <string name="tabs_desc">De haut en bas, comme dans le menu. Choisissez un onglet pour l’afficher, le masquer ou le déplacer.</string>
     <string name="tabs_count">%1$d sur %2$d affichés</string>
     <string name="tab_show">Afficher</string>

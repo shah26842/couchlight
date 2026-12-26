@@ -313,7 +313,7 @@
     <string name="default_tab">علامة التبويب الافتراضية</string>
     <string name="default_tab_hint">علامة التبويب التي تظهر عند فتح التطبيق.</string>
     <string name="tabs">علامات التبويب</string>
-    <string name="tabs_hint">اختر علامات التبويب التي تظهر في القائمة وحدّد ترتيبها. تظهر الرئيسية أولًا دائمًا.</string>
+    <string name="tabs_hint">اختر علامات التبويب التي تظهر في القائمة وحدّد ترتيبها. تظهر الرئيسية والبحث دائمًا.</string>
     <string name="tabs_desc">من الأعلى إلى الأسفل كما في القائمة. اختر علامة تبويب لإظهارها أو إخفائها أو نقلها.</string>
     <string name="tabs_count">يظهر %1$d من %2$d</string>
     <string name="tab_show">إظهار</string>

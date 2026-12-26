@@ -309,7 +309,7 @@
     <string name="default_tab">Scheda iniziale</string>
     <string name="default_tab_hint">Quale scheda si apre all’avvio dell’app.</string>
     <string name="tabs">Schede</string>
-    <string name="tabs_hint">Scegli quali schede mostra il menu e in che ordine. Home resta sempre per prima.</string>
+    <string name="tabs_hint">Scegli quali schede mostra il menu e in che ordine. Home e Cerca sono sempre visibili.</string>
     <string name="tabs_desc">Dall’alto in basso, come nel menu. Scegli una scheda per mostrarla, nasconderla o spostarla.</string>
     <string name="tabs_count">%1$d di %2$d visibili</string>
     <string name="tab_show">Mostra</string>

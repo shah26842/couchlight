@@ -308,7 +308,7 @@
     <string name="default_tab">Start-Tab</string>
     <string name="default_tab_hint">Welcher Tab beim Start der App geöffnet wird.</string>
     <string name="tabs">Tabs</string>
-    <string name="tabs_hint">Wähle, welche Tabs das Menü zeigt und in welcher Reihenfolge. Start steht immer zuerst.</string>
+    <string name="tabs_hint">Wähle, welche Tabs das Menü zeigt und in welcher Reihenfolge. Start und Suche sind immer sichtbar.</string>
     <string name="tabs_desc">Von oben nach unten, wie im Menü. Wähle einen Tab, um ihn ein- oder auszublenden oder zu verschieben.</string>
     <string name="tabs_count">%1$d von %2$d sichtbar</string>
     <string name="tab_show">Einblenden</string>

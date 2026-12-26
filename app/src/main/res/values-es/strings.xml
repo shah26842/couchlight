@@ -309,7 +309,7 @@
     <string name="default_tab">Pestaña inicial</string>
     <string name="default_tab_hint">Qué pestaña se abre al iniciar la app.</string>
     <string name="tabs">Pestañas</string>
-    <string name="tabs_hint">Elige qué pestañas muestra el menú y en qué orden. Inicio siempre va primero.</string>
+    <string name="tabs_hint">Elige qué pestañas muestra el menú y en qué orden. Inicio y Buscar siempre se muestran.</string>
     <string name="tabs_desc">De arriba abajo, como en el menú. Elige una pestaña para mostrarla, ocultarla o moverla.</string>
     <string name="tabs_count">%1$d de %2$d visibles</string>
     <string name="tab_show">Mostrar</string>

@@ -308,7 +308,7 @@
     <string name="default_tab">शुरुआती टैब</string>
     <string name="default_tab_hint">ऐप शुरू होने पर कौन सा टैब खुले।</string>
     <string name="tabs">टैब</string>
-    <string name="tabs_hint">चुनें कि मेन्यू में कौन-से टैब दिखें और किस क्रम में। होम हमेशा पहले रहता है।</string>
+    <string name="tabs_hint">चुनें कि मेन्यू में कौन-से टैब दिखें और किस क्रम में। होम और खोज हमेशा दिखते हैं।</string>
     <string name="tabs_desc">मेन्यू की तरह ऊपर से नीचे। किसी टैब को दिखाने, छिपाने या खिसकाने के लिए उसे चुनें।</string>
     <string name="tabs_count">%2$d में से %1$d दिख रहे हैं</string>
     <string name="tab_show">दिखाएँ</string>

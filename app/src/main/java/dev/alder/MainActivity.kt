@@ -228,7 +228,7 @@ class MainActivity : Screen() {
             val MOVIES = Page("Movies", R.string.tab_movies)
             val LIVE = Page("Live", R.string.tab_live)
             val LIBRARY = Page("My Alder", R.string.tab_my_list)
-            val fixed = listOf(HOME, DISCOVER, SHOWS, MOVIES, LIVE, LIBRARY)
+            val fixed = listOf(DISCOVER, LIBRARY, HOME, MOVIES, SHOWS, LIVE)
             private val byType = mutableMapOf<String, Page>()
             // warmPages asks for pages off the main thread: one lock, so a type never gets two pages (two tabs).
             fun of(type: String) = synchronized(byType) { byType.getOrPut(type) { Page(type, 0, type) } }
@@ -252,6 +252,7 @@ class MainActivity : Screen() {
     private lateinit var listSortChip: TextView
     private var lastListChip: TextView? = null
     private val navItems = mutableMapOf<Page, TextView>()
+    private lateinit var searchItem: TextView
     private var page = Page.HOME
     private val Page.isCatalog get() = this == Page.SHOWS || this == Page.MOVIES || type != null
     private val Page.hasGenreShortcuts get() = this == Page.SHOWS || this == Page.MOVIES
@@ -899,9 +900,10 @@ class MainActivity : Screen() {
             onSettings = { startActivity(Intent(this, SettingsActivity::class.java)) },
             onApps = { startActivity(Intent(this, AppsActivity::class.java)) })
         updateDot = header.updateDot.apply { visibility = if (Updates.hasUpdate(this@MainActivity)) View.VISIBLE else View.GONE }
-        header.add(header.item(getString(R.string.nav_search), R.drawable.ic_search).apply {
+        searchItem = header.item(getString(R.string.nav_search), R.drawable.ic_search).apply {
             setOnClickListener { startActivity(Intent(this@MainActivity, SearchActivity::class.java)) }
-        })
+        }
+        header.add(searchItem)
         // A page opens as soon as the remote rests on its name. Live shows only once the profile's add-ons have a live
         // catalog; order and hidden tabs come from Settings › Tabs ([arrangeTabs]).
         Page.fixed.forEach { p -> header.add(navItem(p)) }
@@ -979,8 +981,8 @@ class MainActivity : Screen() {
         // A tab added once the add-ons answer gets the others' colour too.
         if (added.isNotEmpty()) styleNav()
         val order = orderTabs(Settings.tabOrder(this), tabsFor(types))
-        var at = header.pages.indexOfChild(navItems[Page.HOME]) + 1
-        order.mapNotNull { id -> navItems.entries.firstOrNull { it.key.tabId == id }?.value }.forEach { item ->
+        var at = 0
+        order.mapNotNull { id -> if (id == "search") searchItem else navItems.entries.firstOrNull { it.key.tabId == id }?.value }.forEach { item ->
             if (header.pages.indexOfChild(item) != at) {
                 val focused = item.isFocused
                 header.pages.removeView(item)
@@ -992,6 +994,7 @@ class MainActivity : Screen() {
         navItems.forEach { (p, item) ->
             if (p != Page.HOME) item.visibility = if ((p.tabId in order && Settings.tabShown(this, p.tabId)) || p == page) View.VISIBLE else View.GONE
         }
+        navItems[Page.HOME]?.let(header::center)
     }
 
     private fun showLiveTab(addons: List<Addon>) {
@@ -3257,12 +3260,12 @@ internal fun typeTabName(c: Context, type: String) =
     if (type == "anime") c.getString(R.string.tab_anime) else type.replaceFirstChar { it.uppercase() }
 
 /**
- * The tabs after Home, in Alder's own order, for add-ons that list catalogs of these [types]: Discover, Shows and Movies always,
- * Live for channels, sport or events, one "type:<type>" per other type ([extraPageTypes]), then My List ("library").
+ * The tabs in our own order, for add-ons that list catalogs of these [types]: Search, Discover and My library above Home, then
+ * Movies and Shows, Live for channels, sport or events, and one "type:<type>" per other type ([extraPageTypes]).
  */
 internal fun tabsFor(types: List<String>): List<String> =
-    listOf("discover", "shows", "movies") + listOfNotNull("live".takeIf { types.any(::isLiveType) }) +
-        extraPageTypes(types).map { "type:$it" } + "library"
+    listOf("search", "discover", "library", "home", "movies", "shows") + listOfNotNull("live".takeIf { types.any(::isLiveType) }) +
+        extraPageTypes(types).map { "type:$it" }
 
 /**
  * [available] tabs in the order the viewer [saved] in Settings › Tabs. One they never placed (a new add-on's) goes next

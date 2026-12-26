@@ -313,7 +313,7 @@
     <string name="default_tab">Default tab</string>
     <string name="default_tab_hint">Which tab opens when starting the app.</string>
     <string name="tabs">Tabs</string>
-    <string name="tabs_hint">Choose which tabs the menu shows, and in what order. Home always comes first.</string>
+    <string name="tabs_hint">Choose which tabs the menu shows, and in what order. Home and Search always show.</string>
     <string name="tabs_desc">Top to bottom, as in the menu. Select a tab to show, hide or move it.</string>
     <string name="tabs_count">%1$d of %2$d shown</string>
     <string name="tab_show">Show</string>

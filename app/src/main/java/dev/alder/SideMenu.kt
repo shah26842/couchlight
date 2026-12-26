@@ -56,7 +56,7 @@ internal class SideMenu(private val screen: Screen, letter: String, private val 
         setOnClickListener { onSettings() }
     }
 
-    /** Search and the pages. */
+    /** Search and the pages, in the order of Settings › Tabs. */
     val pages = LinearLayout(screen).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
 
     private val apps = item(screen.getString(R.string.apps), R.drawable.ic_apps).apply { setOnClickListener { onApps() } }
@@ -94,6 +94,14 @@ internal class SideMenu(private val screen: Screen, letter: String, private val 
 
     fun add(item: View, at: Int = -1) = pages.addView(item, at,
         LinearLayout.LayoutParams(-1, screen.dp(ITEM_H)).apply { topMargin = screen.dp(3); bottomMargin = screen.dp(3) })
+
+    /** Puts [item] exactly in the middle of the screen when it's one place off; the list itself is centred otherwise. */
+    fun center(item: View) {
+        val shown = (0 until pages.childCount).map(pages::getChildAt).filter { it.visibility != View.GONE }
+        val more = shown.size - 1 - 2 * shown.indexOf(item) // pages below it, less those above
+        val step = screen.dp(ITEM_H) + 2 * screen.dp(3)
+        pages.setPadding(0, if (more == 1) step else 0, 0, if (more == -1) step else 0)
+    }
 
     private fun items() = (0 until pages.childCount).map { pages.getChildAt(it) as TextView }
 

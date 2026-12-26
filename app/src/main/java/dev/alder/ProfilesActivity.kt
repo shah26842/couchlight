@@ -15,7 +15,6 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.TextClock
 import android.widget.TextView
 
 // Profile picker, Stremio sign-in, and setting up Watchly.
@@ -176,11 +175,7 @@ class ProfilesActivity : Screen() {
             addView(brand(), FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply {
                 leftMargin = dp(PAD); topMargin = dp(31)
             })
-            addView(TextClock(this@ProfilesActivity).apply {
-                format12Hour = "h:mm a"; format24Hour = "HH:mm"; textSize = SMALL; setTextColor(TEXT_2)
-            }, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply {
-                rightMargin = dp(PAD); topMargin = dp(39)
-            })
+            SoftClock(this@ProfilesActivity).let { addView(it, it.place()) }
             addView(text(R.string.profiles_whos_here, 38f, serif = true).onArt().apply { gravity = Gravity.CENTER },
                 FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply { topMargin = dp(118) })
             addView(tiles, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply { topMargin = dp(190 - LIFT_ROOM) })

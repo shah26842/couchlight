@@ -306,9 +306,7 @@ class SearchActivity : Screen() {
             onSettings = { startActivity(Intent(this, SettingsActivity::class.java)) },
             onApps = { startActivity(Intent(this, AppsActivity::class.java)) })
         menu.updateDot.visibility = if (Updates.hasUpdate(this)) View.VISIBLE else View.GONE
-        val here = menu.item(getString(R.string.nav_search), R.drawable.ic_search).apply { setOnClickListener { input.requestFocus() } }
-        menu.add(here)
-        menu.here = here
+        menu.here = menu.item(getString(R.string.nav_search), R.drawable.ic_search).apply { setOnClickListener { input.requestFocus() } }
         updateNavTabs()
         background({ Stremio.savedAddons(authKey.orEmpty()).orEmpty().flatMap { a -> a.catalogs.map { it.type } } }) { r ->
             r.getOrNull()?.takeIf { it.isNotEmpty() }?.let { catalogTypes = it; updateNavTabs() }
@@ -326,13 +324,13 @@ class SearchActivity : Screen() {
             "live" to ("Live" to getString(R.string.tab_live)),
             "library" to ("My Alder" to getString(R.string.tab_my_list)),
         )
-        val visible = orderTabs(Settings.tabOrder(this), tabsFor(catalogTypes)).filter { Settings.tabShown(this, it) }
-        val ids = listOf("home") + visible
+        val ids = orderTabs(Settings.tabOrder(this), tabsFor(catalogTypes)).filter { Settings.tabShown(this, it) }
         if (ids == navTabIds) return
-        val focusedId = menu.pages.focusedChild?.let { navTabIds.getOrNull(menu.pages.indexOfChild(it) - 1) }
+        val focusedId = menu.pages.focusedChild?.let { navTabIds.getOrNull(menu.pages.indexOfChild(it)) }
         navTabIds = ids
-        menu.pages.removeViews(1, menu.pages.childCount - 1)
+        menu.pages.removeAllViews()
         ids.forEach { id ->
+            if (id == "search") return@forEach menu.add(menu.here!!)
             // A per-type tab ("type:anime") goes to Home's page of that type, which Home names by the type.
             val (page, words) = pages[id] ?: id.removePrefix("type:").let { it to typeTabName(this, it) }
             menu.add(menu.item(words, SideMenu.icon(id)).apply {
@@ -344,8 +342,9 @@ class SearchActivity : Screen() {
                 }
             })
         }
+        menu.center(menu.pages.getChildAt(ids.indexOf("home")))
         menu.style()
-        if (focusedId != null) menu.pages.getChildAt(ids.indexOf(focusedId) + 1).requestFocus()
+        if (focusedId != null) menu.pages.getChildAt(ids.indexOf(focusedId))?.requestFocus()
     }
 
     private fun buildKeyboard() {

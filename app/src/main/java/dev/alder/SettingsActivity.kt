@@ -70,7 +70,7 @@ object Settings {
     }
     fun startTab(c: Context) = prefs(c).getString(profileKey(c, "startTab"), "home").orEmpty()
     /** Whether a tab after Home shows in the menu, by its id in [tabsFor]; hiding an add-on's tab keeps the add-on. */
-    fun tabShown(c: Context, id: String) = prefs(c).getBoolean(profileKey(c, tabKey(id)), true)
+    fun tabShown(c: Context, id: String) = id in ALWAYS_SHOWN || prefs(c).getBoolean(profileKey(c, tabKey(id)), true)
     fun setTabShown(c: Context, id: String, shown: Boolean) = prefs(c).edit().putBoolean(profileKey(c, tabKey(id)), shown).apply()
     // Movies, Shows and Live keep the keys of the switches they had before Settings › Tabs, so those choices carry over.
     private fun tabKey(id: String) = when (id) {
@@ -81,8 +81,11 @@ object Settings {
         else -> "showTab:" + id.removePrefix("type:")
     }
     /** The tabs after Home in this profile's order ([orderTabs] fills in the ones it never placed). */
+    val ALWAYS_SHOWN = setOf("home", "search")
+
     fun tabOrder(c: Context): List<String> =
         runCatching { org.json.JSONArray(prefs(c).getString(profileKey(c, "tabOrder"), "[]")).strings() }.getOrDefault(emptyList())
+            .takeIf { it.containsAll(ALWAYS_SHOWN) }.orEmpty() // an order from before these two could move no longer fits the menu
     fun setTabOrder(c: Context, ids: List<String>) = prefs(c).edit().putString(profileKey(c, "tabOrder"), org.json.JSONArray(ids).toString()).apply()
     fun featuredHome(c: Context) = prefs(c).getBoolean(profileKey(c, "featuredHome"), false)
     /** Whether Continue Watching has wide pictures, or posters like the other rows. */
@@ -392,17 +395,10 @@ class SettingsActivity : Screen() {
         header.addView(text(R.string.settings_title, SERIF_TITLE, serif = true), LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(12) })
         profileName = text("", SMALL, color = TEXT_3).apply { setPadding(dp(14), dp(8), 0, 0) }
         header.addView(profileName)
-        header.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-        header.addView(android.widget.TextClock(this).apply {
-            format12Hour = "h:mm a"
-            format24Hour = "HH:mm"
-            textSize = SMALL
-            setTextColor(TEXT_2)
-            typeface = text("", SMALL).typeface
-        })
         root.addView(header, FrameLayout.LayoutParams(-1, dp(40), Gravity.TOP).apply {
             leftMargin = dp(48); rightMargin = dp(48); topMargin = dp(24)
         })
+        SoftClock(this).let { root.addView(it, it.place()) }
 
         groups = column(Gravity.START).apply {
             setPadding(dp(7), dp(9), dp(7), dp(9))
@@ -873,6 +869,8 @@ class SettingsActivity : Screen() {
     private fun tabsSummary(tabs: List<String>) = getString(R.string.tabs_count, tabs.count { Settings.tabShown(this, it) }, tabs.size)
 
     private fun tabName(id: String) = when (id) {
+        "home" -> getString(R.string.tab_home)
+        "search" -> getString(R.string.nav_search)
         "discover" -> getString(R.string.tab_discover)
         "shows" -> getString(R.string.tab_shows)
         "movies" -> getString(R.string.tab_movies)
@@ -882,7 +880,7 @@ class SettingsActivity : Screen() {
     }
 
     /**
-     * Settings › Tabs: the tabs after Home, top to bottom as in the menu. OK on one shows or hides it, or moves it a
+     * Settings › Tabs: the tabs, top to bottom as in the menu. OK on one shows or hides it (not Home and Search), or moves it a
      * place; the list then opens again on that tab, so moving it several places is OK, OK, OK.
      */
     private fun tabsMenu(focus: Int = 0, done: (List<String>) -> Unit): Unit = withTabs { tabs ->
@@ -895,7 +893,7 @@ class SettingsActivity : Screen() {
                 Settings.setTabOrder(this, saveTabOrder(Settings.tabOrder(this), reordered))
             }
             val actions = listOfNotNull(
-                getString(if (shown) R.string.tab_hide else R.string.tab_show) to { Settings.setTabShown(this, id, !shown); i },
+                if (id in Settings.ALWAYS_SHOWN) null else getString(if (shown) R.string.tab_hide else R.string.tab_show) to { Settings.setTabShown(this, id, !shown); i },
                 if (i > 0) getString(R.string.tab_move_up) to { move(i - 1); i - 1 } else null,
                 if (i < tabs.lastIndex) getString(R.string.tab_move_down) to { move(i + 1); i + 1 } else null,
             )

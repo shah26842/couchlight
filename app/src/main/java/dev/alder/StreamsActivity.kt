@@ -12,7 +12,6 @@ import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.TextClock
 import org.json.JSONArray
 import java.util.Locale
 
@@ -143,11 +142,13 @@ class StreamsActivity : Screen() {
             })
         }
         art = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP; alpha = 0f }
+        val clock = SoftClock(this)
         val still = intent.getStringExtra("still")
         val backArt = intent.getStringExtra("background") ?: intent.getStringExtra("poster")
         val blurStill = intent.getBooleanExtra("blurStill", false)
         Images.load(still ?: backArt, art, resources.displayMetrics.widthPixels, orElse = backArt.takeIf { still != null },
             look = if (blurStill && still != null) Images.blurred else null) {
+            clock.glowFrom(art)
             art.enter().alpha(1f).start()
             refrost()
         }
@@ -172,12 +173,7 @@ class StreamsActivity : Screen() {
             }, FrameLayout.LayoutParams(resources.displayMetrics.widthPixels * (if (asAddonWrites) 80 else 62) / 100, -1).apply {
                 setMargins(dp(PAD), dp(27), 0, dp(27))
             })
-            addView(TextClock(this@StreamsActivity).apply {
-                format12Hour = "h:mm a"; format24Hour = "HH:mm"
-                textSize = SMALL; setTextColor(TEXT_2)
-            }, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply {
-                topMargin = dp(36); rightMargin = dp(PAD)
-            })
+            addView(clock, clock.place())
         })
         val tv = Device.of(this)
 

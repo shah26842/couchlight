@@ -191,6 +191,12 @@ abstract class Screen : Activity() {
         }
     }
 
+    /** Gives the clock the colour that goes with [view]'s picture, on a page that shows the picture as it is. */
+    internal fun SoftClock.glowFrom(view: android.widget.ImageView) {
+        val picture = (view.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap ?: return
+        background({ samplePixels(picture, 32, 18)?.let(::sceneColor) }) { r -> glow = r.getOrNull() }
+    }
+
     // Read once for the whole app, not per screen: Inter alone is 870 KB, read twice, on the main thread.
     private val fonts get() = loadedFonts ?: Fonts(applicationContext.assets).also { loadedFonts = it }
 

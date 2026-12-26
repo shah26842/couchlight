@@ -7,7 +7,6 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.TextClock
 import android.widget.TextView
 import org.json.JSONObject
 
@@ -59,22 +58,18 @@ class AddonsActivity : Screen() {
                 leftMargin = dp(24); bottomMargin = dp(8)
             })
         }
+        val clock = SoftClock(this)
         setWindowed(FrameLayout(this).apply {
             addView(panel, FrameLayout.LayoutParams(dp(panelWidth), dp(height - 54), Gravity.TOP or Gravity.START).apply {
                 leftMargin = dp(PAD); topMargin = dp(27)
             })
-            addView(TextClock(this@AddonsActivity).apply {
-                format12Hour = "h:mm a"; format24Hour = "HH:mm"
-                textSize = SMALL; setTextColor(TEXT_2)
-            }, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply {
-                rightMargin = dp(PAD); topMargin = dp(35)
-            })
+            addView(clock, clock.place())
             addView(help, FrameLayout.LayoutParams(dp((width - panelWidth - 2 * PAD - 64).coerceAtLeast(160)), -2,
                 Gravity.TOP or Gravity.END).apply { rightMargin = dp(PAD); topMargin = dp(150) })
         }, scene)
         val art = Profiles.active(this)?.let { getSharedPreferences("home", MODE_PRIVATE).getString("art:" + it.id, null) }
         if (art != null) Images.load(art, scene, metrics.widthPixels, urgent = true,
-            failed = { refrost() }) { refrost() }
+            failed = { refrost() }) { clock.glowFrom(scene); refrost() }
         show(loading = true)
         load()
     }

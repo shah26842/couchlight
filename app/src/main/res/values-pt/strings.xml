@@ -309,7 +309,7 @@
     <string name="default_tab">Aba inicial</string>
     <string name="default_tab_hint">Qual aba abre ao iniciar o app.</string>
     <string name="tabs">Abas</string>
-    <string name="tabs_hint">Escolha quais abas o menu mostra e em que ordem. Início fica sempre em primeiro.</string>
+    <string name="tabs_hint">Escolha quais abas o menu mostra e em que ordem. Início e Buscar sempre aparecem.</string>
     <string name="tabs_desc">De cima para baixo, como no menu. Escolha uma aba para mostrar, ocultar ou mover.</string>
     <string name="tabs_count">%1$d de %2$d visíveis</string>
     <string name="tab_show">Mostrar</string>
