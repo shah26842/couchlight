@@ -12,7 +12,9 @@ import android.view.View
 import android.view.ViewGroup
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.text.TextUtils
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -562,7 +564,11 @@ class PlayerActivity : Screen() {
             visibility = View.GONE
         }
         if (!isTrailer) fetchSegments()
-        options = FrameLayout(this).apply { visibility = View.GONE }
+        options = object : FrameLayout(this) {
+            // The remote stays in the window: Down on its last row goes nowhere, not to what lies behind it.
+            override fun focusSearch(focused: View?, direction: Int): View? =
+                android.view.FocusFinder.getInstance().findNextFocus(this, focused, direction)
+        }.apply { visibility = View.GONE }
         val (bArt, bShade) = buildBackdrop()
         backdropArt = bArt
         backdropShade = bShade
@@ -672,6 +678,7 @@ class PlayerActivity : Screen() {
                     if (!isLiveType(type) && !(episodic && !plausibleEpisode(player.duration)))
                         LastSource.save(getSharedPreferences("sources", MODE_PRIVATE), videoId, sources[at], player.duration)
                 }
+                refreshOptionsSubtitles?.invoke()
                 if (!player.playWhenReady) showControls()
             }
 
@@ -736,8 +743,8 @@ class PlayerActivity : Screen() {
                     selectAddonSub = false
                     player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
                         .setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, 0)).build()
-                    refreshOptionsSubtitles?.invoke()
                 }
+                refreshOptionsSubtitles?.invoke()
                 val audio = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
                 if (audio.isNotEmpty()) audioGroups = audio
                 val lostAudioSupport = audio.any { it.isSelected && !it.isTrackSupported(0) }
@@ -1793,7 +1800,8 @@ class PlayerActivity : Screen() {
         }
         val down = event.action == KeyEvent.ACTION_DOWN
         if (down && started) touched = true
-        if (!started) {
+        // An add-on's subtitle loads the video again: the window it was picked in keeps working meanwhile.
+        if (!started && options.visibility != View.VISIBLE) {
             if (event.keyCode == KeyEvent.KEYCODE_BACK) {
                 if (down) {
                     resolvingStreams?.cancel()
@@ -2016,6 +2024,7 @@ class PlayerActivity : Screen() {
     private lateinit var pauseTitle: TextView
     private lateinit var pauseInfo: LinearLayout
     private lateinit var pauseFacts: TextView
+    private lateinit var pauseDot: TextView
     private lateinit var pauseBadges: LinearLayout
     private lateinit var subtitle: TextView // the year or S5 E2
     private val buttonLabels = mutableMapOf<View, TextView>()
@@ -2057,10 +2066,12 @@ class PlayerActivity : Screen() {
         }
         subtitle = text(if (isTrailer) getString(R.string.action_trailer) else intent.getStringExtra("episode")?.substringBefore("  ·  ").orEmpty(), SMALL, color = TEXT_2).onArt()
         pauseFacts = text(if (sources.isEmpty() && !isTrailer) getString(R.string.finding_sources) else "", SMALL, color = TEXT_2).onArt()
+        pauseDot = text(DOT, SMALL, color = TEXT_2).onArt().apply { visibility = View.GONE }
         pauseBadges = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         val pauseMetaRow = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            addView(pauseFacts, wrap().apply { marginEnd = dp(10) })
+            addView(pauseFacts, wrap())
+            addView(pauseDot, wrap())
             addView(pauseBadges, wrap())
         }
         pauseInfo = column(Gravity.START).apply {
@@ -2188,34 +2199,23 @@ class PlayerActivity : Screen() {
         val notForMeButton = thumb(false, R.string.action_not_for_me, R.string.action_undo_not_for_me, R.drawable.ic_not_for_me, R.drawable.ic_not_for_me_on)
         nextCell = buttonCell(nextButton).apply { visibility = View.GONE }
         episodesCell = buttonCell(episodesButton).apply { visibility = View.GONE }
+        // Play is in the middle: three buttons on each side of it for a show, two for a film.
         val buttons = LinearLayout(this).apply {
             clipChildren = false // a focused button's label is wider than its cell
             clipToPadding = false
             gravity = Gravity.CENTER_HORIZONTAL or Gravity.TOP
             if (!isTrailer) {
-                addView(LinearLayout(context).apply {
-                    clipChildren = false; clipToPadding = false
-                    gravity = Gravity.END or Gravity.TOP
-                    addView(buttonCell(streamButton))
-                    addView(buttonCell(audioButton))
-                    addView(View(context).apply { setBackgroundColor(GLASS_EDGE) },
-                        LinearLayout.LayoutParams(dp(1), dp(22)).apply { topMargin = dp(14); marginEnd = dp(10) })
-                }, LinearLayout.LayoutParams(0, -2, 1f))
+                addView(episodesCell)
+                addView(buttonCell(streamButton))
+                addView(buttonCell(audioButton))
             }
             addView(buttonCell(playPause, true))
             if (!isTrailer) {
-                addView(LinearLayout(context).apply {
-                    clipChildren = false; clipToPadding = false
-                    gravity = Gravity.START or Gravity.TOP
-                    addView(View(context).apply { setBackgroundColor(GLASS_EDGE) },
-                        LinearLayout.LayoutParams(dp(1), dp(22)).apply { topMargin = dp(14); marginStart = dp(10) })
-                    addView(nextCell)
-                    addView(episodesCell)
-                    if (profile != null) {
-                        addView(buttonCell(likeButton))
-                        addView(buttonCell(notForMeButton))
-                    }
-                }, LinearLayout.LayoutParams(0, -2, 1f))
+                addView(nextCell)
+                if (profile != null) {
+                    addView(buttonCell(likeButton))
+                    addView(buttonCell(notForMeButton))
+                }
             }
         }
         for (button in listOf(streamButton, audioButton, playPause, nextButton, episodesButton, likeButton, notForMeButton))
@@ -2377,6 +2377,7 @@ class PlayerActivity : Screen() {
     /** Brings the controls up with [focus] focused (null: leaves focus where it is) and restarts the time to hide. */
     private fun showControls(focus: View? = playPause) {
         if (!started) return // the title card has the screen until there's a picture to control
+        if (options.visibility == View.VISIBLE) return // they would come up behind that window and take the remote
         main.removeCallbacks(hideTask)
         if (!shown) {
             shown = true
@@ -2448,6 +2449,7 @@ class PlayerActivity : Screen() {
             pauseFacts.text = subtitle.text
             endTime.text = playerEndTime(end, isTrailer, live, getString(R.string.player_ends_at))
             pauseFacts.visibility = if (pauseFacts.text.isEmpty()) View.GONE else View.VISIBLE
+            pauseDot.visibility = if (pauseFacts.text.isEmpty() || pauseBadges.visibility != View.VISIBLE) View.GONE else View.VISIBLE
         }
         main.postDelayed(progressTask, 500)
     }
@@ -2551,8 +2553,6 @@ class PlayerActivity : Screen() {
         val tabsRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(3), dp(3), dp(3), dp(3))
-            background = glass(18)
         }
         sheet.addView(tabsRow, LinearLayout.LayoutParams(-1, dp(36)).apply {
             topMargin = dp(14); bottomMargin = dp(12)
@@ -2609,20 +2609,15 @@ class PlayerActivity : Screen() {
             val pill = tabPills[index]
             val isSelected = index == currentTab
             val isFocused = pill.isFocused
+            // Only the remote's place is filled in; the open tab has a line under it.
             pill.background = when {
                 isFocused -> GradientDrawable().apply {
                     setColor(ROW_FOCUSED)
                     cornerRadius = dp(13).toFloat()
                     setStroke(dp(1), TUNGSTEN_RIM)
                 }
-                isSelected -> GradientDrawable().apply {
-                    setColor(0x3DF3D9B1.toInt())
-                    cornerRadius = dp(13).toFloat()
-                }
-                else -> GradientDrawable().apply {
-                    setColor(Color.TRANSPARENT)
-                    cornerRadius = dp(13).toFloat()
-                }
+                isSelected -> underlined(null, pill.paint.measureText(pill.text.toString()).toInt())
+                else -> null
             }
             pill.setTextColor(when {
                 isFocused -> TEXT
@@ -2738,13 +2733,11 @@ class PlayerActivity : Screen() {
             }
             val pills = mutableListOf<TextView>()
             colors.forEachIndexed { idx, (colorValue, colorLabel) ->
-                val isCur = currentSubColor == colorValue
-                val p = text(colorLabel, SMALL, bold = true, color = if (isCur) TUNGSTEN else TEXT_2).apply {
+                val p = text(colorLabel, SMALL, bold = true, color = if (currentSubColor == colorValue) TUNGSTEN else TEXT_2).apply {
                     gravity = Gravity.CENTER
                     maxLines = 1
-                    background = if (isCur) rounded(0x3DF3D9B1.toInt(), 8) else glass(8)
-                    rowFocus(8, rest = { if (currentSubColor == colorValue) rounded(0x3DF3D9B1.toInt(), 8) else glass(8) }) { has ->
-                        setTextColor(if (has || currentSubColor == colorValue) TEXT else TEXT_2)
+                    rowFocus(8, rest = { pillRest(currentSubColor == colorValue) }) { has ->
+                        setTextColor(if (currentSubColor == colorValue) TUNGSTEN else if (has) TEXT else TEXT_2)
                     }
                     setOnClickListener { selectColor(colorValue) }
                 }
@@ -2756,8 +2749,8 @@ class PlayerActivity : Screen() {
             colorPillUpdaters[slot] = {
                 pills.forEachIndexed { i, pill ->
                     val active = colors[i].first == currentSubColor
-                    pill.background = if (active) rounded(0x3DF3D9B1.toInt(), 8) else glass(8)
-                    pill.setTextColor(if (active) TUNGSTEN else TEXT_2)
+                    if (!pill.isFocused) pill.background = pillRest(active)
+                    pill.setTextColor(if (active) TUNGSTEN else if (pill.isFocused) TEXT else TEXT_2)
                 }
             }
             return row
@@ -2779,12 +2772,6 @@ class PlayerActivity : Screen() {
             }
             setOnClickListener { onClick() }
         }
-
-        fun trackRowRest(selected: Boolean) = if (selected) GradientDrawable().apply {
-            setColor(0x24F3D9B1.toInt())
-            cornerRadius = dp(8).toFloat()
-            setStroke(dp(1), 0x4DF3D9B1.toInt())
-        } else null
 
         class TrackRowHolder(
             val track: TrackChoice,
@@ -2823,7 +2810,7 @@ class PlayerActivity : Screen() {
             }
             val badge = text(badgeText, 10f, bold = true, color = if (isSelected) TUNGSTEN else TEXT_2).apply {
                 setPadding(dp(5), dp(1), dp(5), dp(1))
-                background = rounded(if (isSelected) 0x3DF3D9B1.toInt() else 0x22FFFFFF.toInt(), 4)
+                background = if (isSelected) null else rounded(0x22FFFFFF, 4)
                 visibility = if (badgeText.isNotEmpty()) View.VISIBLE else View.GONE
             }
 
@@ -2832,7 +2819,6 @@ class PlayerActivity : Screen() {
                 gravity = Gravity.CENTER_VERTICAL
                 isFocusable = true
                 setPadding(dp(10), 0, dp(10), 0)
-                background = trackRowRest(isSelected)
 
                 addView(check, LinearLayout.LayoutParams(dp(6), dp(6)).apply { marginEnd = dp(9) })
                 addView(name, LinearLayout.LayoutParams(0, -2, 1f))
@@ -2844,7 +2830,7 @@ class PlayerActivity : Screen() {
                         setColor(ROW_FOCUSED)
                         cornerRadius = dp(8).toFloat()
                         setStroke(dp(1), TUNGSTEN_RIM)
-                    } else trackRowRest(holder.isSelected)
+                    } else null
                     name.setTextColor(if (hasFocus || holder.isSelected) TEXT else TEXT_2)
                 }
 
@@ -2871,110 +2857,111 @@ class PlayerActivity : Screen() {
         // Subtitles tab setup
         val subHolders = mutableListOf<TrackRowHolder>()
 
-        fun populateSubtitles() {
-            val focusedTrackId = subHolders.firstOrNull { it.row.isFocused }?.track?.id
-            subtitlesPanel.removeAllViews()
-            subHolders.clear()
+        // What was picked in this window. The player says so only once the video has loaded again with an add-on's file.
+        var pickedSubId: String? = null
+        var pinnedIds: List<String>? = null // the order at opening, so a pick doesn't move the rows about
+        var shownSubs: List<List<String>>? = null
 
-            val texts = player.currentTracks.groups.filter { it.type == C.TRACK_TYPE_TEXT && it.isTrackSupported(0) }
-            val subs = texts.filterNot(::isAddonSub)
+        fun updateSubSelection(selectedId: String?) = subHolders.forEach { holder ->
+            val track = holder.track
+            val isSel = track.id == selectedId
+            holder.isSelected = isSel
+            holder.check.visibility = if (isSel) View.VISIBLE else View.INVISIBLE
+            holder.name.setTextColor(if (isSel || holder.row.isFocused) TEXT else TEXT_2)
+
+            val isPref = !track.isOff && Languages.match(track.langCode, Settings.subtitleLanguage(this)) > 0
+            val isRec = !track.isOff && Settings.recentSubtitles(this).any { Languages.match(track.langCode, it) > 0 }
+            val badgeLabel = when {
+                isSel && !track.isOff -> getString(R.string.track_active)
+                isPref -> getString(R.string.track_preferred)
+                isRec -> getString(R.string.track_recent)
+                else -> ""
+            }
+            holder.badge.text = badgeLabel
+            holder.badge.setTextColor(if (isSel) TUNGSTEN else TEXT_2)
+            holder.badge.background = if (isSel) null else rounded(0x22FFFFFF, 4)
+            holder.badge.visibility = if (badgeLabel.isNotEmpty()) View.VISIBLE else View.GONE
+        }
+
+        fun textTracks() = player.currentTracks.groups.filter { it.type == C.TRACK_TYPE_TEXT && it.isTrackSupported(0) }
+
+        fun selectSubtitleTrack(track: TrackChoice) {
+            val texts = textTracks()
+            val sub = addonSubs.firstOrNull { "addon:${it.url}" == track.id }
+            val own = track.id.removePrefix("file:").toIntOrNull()?.let(texts.filterNot(::isAddonSub)::getOrNull)
+            if (!track.isOff && sub == null && own == null) return // the file's own, while the video loads again
+            val format = own?.getTrackFormat(0)
+            remember(if (track.isOff) "" else sub?.lang ?: format?.language, addonFile = sub != null,
+                pick = when { track.isOff -> ""; sub != null -> "addon:" + sub.url; else -> "file:" + format?.id.orEmpty() })
+            if (!track.isOff) track.langCode?.let { Settings.addRecentSubtitle(this, it) }
+            pickedSubId = track.id
+            updateSubSelection(track.id)
+            selectAddonSub = false
             val loaded = texts.firstOrNull(::isAddonSub)
-            var chosenSubIndex = selectedSubtitleTrackIndex(
+            val p = player.trackSelectionParameters.buildUpon()
+            when {
+                track.isOff -> player.trackSelectionParameters = p.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
+                own != null -> player.trackSelectionParameters = p.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                    .setOverrideForType(TrackSelectionOverride(own.mediaTrackGroup, 0)).build()
+                sub!!.url == chosenSub?.url && loaded != null -> player.trackSelectionParameters = p.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                    .setOverrideForType(TrackSelectionOverride(loaded.mediaTrackGroup, 0)).build()
+                else -> { chosenSub = sub; subDelay = 0L; textRenderer?.offsetUs = 0L; selectAddonSub = true; load(position(), play = player.playWhenReady) }
+            }
+        }
+
+        fun populateSubtitles() {
+            val texts = textTracks()
+            if (subHolders.isNotEmpty() && texts.isEmpty() && !started) return // loading again: the file's own come back
+            val subs = texts.filterNot(::isAddonSub)
+            val chosenSubIndex = selectedSubtitleTrackIndex(
                 disabled = C.TRACK_TYPE_TEXT in player.trackSelectionParameters.disabledTrackTypes,
-                addonSelected = loaded?.isSelected == true,
+                addonSelected = texts.firstOrNull(::isAddonSub)?.isSelected == true,
                 embeddedCount = subs.size,
                 embeddedSelectedIndex = subs.indexOfFirst { it.isSelected },
                 addonSubUrls = addonSubs.map { it.url },
                 chosenSubUrl = chosenSub?.url,
             )
 
-            val subChoices = mutableListOf<TrackChoice>()
-            subChoices.add(TrackChoice("sub:0", getString(R.string.state_off), isSelected = chosenSubIndex == 0, isOff = true))
+            val found = mutableListOf(TrackChoice("off", getString(R.string.state_off), isOff = true))
             subs.forEachIndexed { i, group ->
                 val format = group.getTrackFormat(0)
-                subChoices.add(TrackChoice("sub:${1 + i}", trackName(format, false), getString(R.string.track_in_file),
-                    Languages.code(format.language), isSelected = chosenSubIndex == 1 + i))
+                found += TrackChoice("file:$i", trackName(format, false), getString(R.string.track_in_file), Languages.code(format.language))
             }
-            addonSubs.forEachIndexed { i, sub ->
-                subChoices.add(TrackChoice("sub:${1 + subs.size + i}", sub.language, sub.addon,
-                    Languages.code(sub.lang), isSelected = chosenSubIndex == 1 + subs.size + i))
-            }
+            addonSubs.forEach { found += TrackChoice("addon:${it.url}", it.language, it.addon, Languages.code(it.lang)) }
+            val chosenId = pickedSubId?.takeIf { id -> found.any { it.id == id } } ?: found.getOrNull(chosenSubIndex)?.id
+            val subChoices = found.map { it.copy(isSelected = it.id == chosenId) }
 
-            val (pinnedSubs, moreSubs) = partitionPinnedTracks(subChoices, Settings.subtitleLanguage(this), Settings.recentSubtitles(this))
-            val initialChosenSub = subChoices.getOrNull(chosenSubIndex)
-            var currentSelectedSubId = initialChosenSub?.id ?: "sub:0"
+            val (pinnedSubs, moreSubs) = pinnedIds?.let { ids ->
+                subChoices.filter { it.id in ids }.sortedBy { ids.indexOf(it.id) } to subChoices.filter { it.id !in ids }
+            } ?: partitionPinnedTracks(subChoices, Settings.subtitleLanguage(this), Settings.recentSubtitles(this))
+            pinnedIds = pinnedSubs.map { it.id }
 
-            fun updateSubSelection(selectedId: String) {
-                subHolders.forEach { holder ->
-                    val track = holder.track
-                    val isSel = track.id == selectedId
-                    holder.isSelected = isSel
-                    holder.check.visibility = if (isSel) View.VISIBLE else View.INVISIBLE
-                    holder.name.setTextColor(if (isSel || holder.row.isFocused) TEXT else TEXT_2)
+            // The same titles again: only the dot may move, the rows and the remote stay.
+            val showing = listOf(pinnedSubs, moreSubs).map { list -> list.map { it.id + it.name } }
+            if (showing == shownSubs) return updateSubSelection(chosenId)
+            shownSubs = showing
+            val focusedTrackId = subHolders.firstOrNull { it.row.isFocused }?.track?.id
+            val scrolled = contentScroll.scrollY
+            subtitlesPanel.removeAllViews()
+            subHolders.clear()
 
-                    val isPref = !track.isOff && Languages.match(track.langCode, Settings.subtitleLanguage(this@PlayerActivity)) > 0
-                    val isRec = !track.isOff && Settings.recentSubtitles(this@PlayerActivity).any { Languages.match(track.langCode, it) > 0 }
-
-                    val badgeLabel = when {
-                        isSel && !track.isOff -> getString(R.string.track_active)
-                        isPref -> getString(R.string.track_preferred)
-                        isRec -> getString(R.string.track_recent)
-                        else -> ""
-                    }
-                    holder.badge.text = badgeLabel
-                    holder.badge.setTextColor(if (isSel) TUNGSTEN else TEXT_2)
-                    holder.badge.background = rounded(if (isSel) 0x3DF3D9B1.toInt() else 0x22FFFFFF.toInt(), 4)
-                    holder.badge.visibility = if (badgeLabel.isNotEmpty()) View.VISIBLE else View.GONE
-
-                    if (!holder.row.isFocused) {
-                        holder.row.background = trackRowRest(isSel)
-                    }
-                }
+            fun addRow(track: TrackChoice, first: Boolean) {
+                val (row, holder) = createTrackRow(
+                    track = track,
+                    isSelected = track.isSelected,
+                    isPreferred = !track.isOff && Languages.match(track.langCode, Settings.subtitleLanguage(this)) > 0,
+                    isRecent = !track.isOff && Settings.recentSubtitles(this).any { Languages.match(track.langCode, it) > 0 },
+                    onUpToTabs = if (first) { { tabPills[0].requestFocus() } } else null,
+                    onClick = { selectSubtitleTrack(track) }
+                )
+                subHolders.add(holder)
+                subtitlesPanel.addView(row, LinearLayout.LayoutParams(-1, dp(36)))
             }
 
-            fun selectSubtitleTrack(track: TrackChoice) {
-                val i = subChoices.indexOfFirst { it.id == track.id }
-                if (i < 0) return
-                val p = player.trackSelectionParameters.buildUpon()
-                val sub = addonSubs.getOrNull(i - 1 - subs.size)
-                val lang = if (i == 0) "" else sub?.lang ?: subs[i - 1].getTrackFormat(0).language
-                remember(lang, addonFile = sub != null,
-                    pick = when { i == 0 -> ""; sub != null -> "addon:" + sub.url; else -> "file:" + subs[i - 1].getTrackFormat(0).id.orEmpty() })
-                if (i != 0) {
-                    track.langCode?.let { Settings.addRecentSubtitle(this@PlayerActivity, it) }
-                }
-                player.trackSelectionParameters = when {
-                    i == 0 -> p.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
-                    sub == null -> p.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
-                        .setOverrideForType(TrackSelectionOverride(subs[i - 1].mediaTrackGroup, 0)).build()
-                    sub.url == chosenSub?.url && loaded != null -> p.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
-                        .setOverrideForType(TrackSelectionOverride(loaded.mediaTrackGroup, 0)).build()
-                    else -> { chosenSub = sub; subDelay = 0L; textRenderer?.offsetUs = 0L; selectAddonSub = true; load(position(), play = player.playWhenReady); return }
-                }
-                chosenSubIndex = i
-                currentSelectedSubId = track.id
-                updateSubSelection(track.id)
-            }
-
-            if (pinnedSubs.isNotEmpty()) {
-                subtitlesPanel.addView(caps(R.string.tracks_pinned, TEXT_3), wrap().apply {
-                    topMargin = dp(6); bottomMargin = dp(4)
-                })
-
-                pinnedSubs.forEachIndexed { idx, track ->
-                    val (row, holder) = createTrackRow(
-                        track = track,
-                        isSelected = track.id == currentSelectedSubId,
-                        isPreferred = !track.isOff && Languages.match(track.langCode, Settings.subtitleLanguage(this)) > 0,
-                        isRecent = !track.isOff && Settings.recentSubtitles(this).any { Languages.match(track.langCode, it) > 0 },
-                        onUpToTabs = if (idx == 0) { { tabPills[0].requestFocus() } } else null,
-                        onClick = { selectSubtitleTrack(track) }
-                    )
-                    subHolders.add(holder)
-                    subtitlesPanel.addView(row, LinearLayout.LayoutParams(-1, dp(36)))
-                }
-            }
-
+            subtitlesPanel.addView(caps(R.string.tracks_pinned, TEXT_3), wrap().apply {
+                topMargin = dp(6); bottomMargin = dp(4)
+            })
+            pinnedSubs.forEachIndexed { i, track -> addRow(track, first = i == 0) } // Off is always there
             if (moreSubs.isNotEmpty()) {
                 subtitlesPanel.addView(divider().apply {
                     layoutParams = LinearLayout.LayoutParams(-1, dp(1)).apply { setMargins(0, dp(10), 0, dp(8)) }
@@ -2982,31 +2969,17 @@ class PlayerActivity : Screen() {
                 subtitlesPanel.addView(caps(getString(R.string.all_languages, moreSubs.size), TEXT_3), wrap().apply {
                     bottomMargin = dp(4)
                 })
-                moreSubs.forEachIndexed { idx, track ->
-                    val (row, holder) = createTrackRow(
-                        track = track,
-                        isSelected = track.id == currentSelectedSubId,
-                        isPreferred = Languages.match(track.langCode, Settings.subtitleLanguage(this)) > 0,
-                        isRecent = Settings.recentSubtitles(this).any { Languages.match(track.langCode, it) > 0 },
-                        onUpToTabs = if (pinnedSubs.isEmpty() && idx == 0) { { tabPills[0].requestFocus() } } else null,
-                        onClick = { selectSubtitleTrack(track) }
-                    )
-                    subHolders.add(holder)
-                    subtitlesPanel.addView(row, LinearLayout.LayoutParams(-1, dp(36)))
-                }
+                moreSubs.forEach { addRow(it, first = false) }
             }
 
             if (focusedTrackId != null) {
-                subHolders.firstOrNull { it.track.id == focusedTrackId }?.row?.requestFocus()
+                (subHolders.firstOrNull { it.track.id == focusedTrackId } ?: subHolders.first()).row.requestFocus()
+                contentScroll.post { contentScroll.scrollTo(0, scrolled) }
             }
         }
 
         populateSubtitles()
-        refreshOptionsSubtitles = {
-            if (options.visibility == View.VISIBLE && currentTab == 0) {
-                populateSubtitles()
-            }
-        }
+        refreshOptionsSubtitles = { if (options.visibility == View.VISIBLE) populateSubtitles() }
 
         // Audio tab setup
         val audio = audioGroups.filter { it.isTrackSupported(0) }
@@ -3046,12 +3019,8 @@ class PlayerActivity : Screen() {
                 }
                 holder.badge.text = badgeLabel
                 holder.badge.setTextColor(if (isSel) TUNGSTEN else TEXT_2)
-                holder.badge.background = rounded(if (isSel) 0x3DF3D9B1.toInt() else 0x22FFFFFF.toInt(), 4)
+                holder.badge.background = if (isSel) null else rounded(0x22FFFFFF, 4)
                 holder.badge.visibility = if (badgeLabel.isNotEmpty()) View.VISIBLE else View.GONE
-
-                if (!holder.row.isFocused) {
-                    holder.row.background = trackRowRest(isSel)
-                }
             }
         }
 
@@ -3372,6 +3341,16 @@ class PlayerActivity : Screen() {
     private fun timing(delay: Long) = formatTiming(delay, getString(R.string.timing_on_time),
         getString(R.string.timing_earlier), getString(R.string.timing_later))
 
+    /** A tungsten line [width] px wide at the foot of [base]: what is on, where a filled box would look like the remote. */
+    private fun underlined(base: Drawable?, width: Int) = LayerDrawable(listOfNotNull(base, rounded(TUNGSTEN, 1)).toTypedArray()).apply {
+        val line = numberOfLayers - 1
+        setLayerSize(line, width, dp(2))
+        setLayerGravity(line, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
+        setLayerInsetBottom(line, dp(3))
+    }
+
+    private fun pillRest(on: Boolean): Drawable = if (on) underlined(glass(8), dp(18)) else glass(8)
+
     /** One choice as a row of pills (subtitle size, background box, picture fit); the picked one is in tungsten. */
     private fun <T> pillRow(options: List<Pair<T, String>>, current: T, gap: Int = 5, pick: (T) -> Unit): LinearLayout {
         var chosen = current
@@ -3380,16 +3359,16 @@ class PlayerActivity : Screen() {
             text(label, SMALL, bold = true).apply {
                 gravity = Gravity.CENTER
                 maxLines = 1
-                rowFocus(8, rest = { if (chosen == value) rounded(0x3DF3D9B1.toInt(), 8) else glass(8) }) { has ->
-                    setTextColor(if (has || chosen == value) TEXT else TEXT_2)
+                rowFocus(8, rest = { pillRest(chosen == value) }) { has ->
+                    setTextColor(if (chosen == value) TUNGSTEN else if (has) TEXT else TEXT_2)
                 }
                 row.addView(this, LinearLayout.LayoutParams(0, dp(30), 1f).apply { if (i < options.lastIndex) marginEnd = dp(gap) })
             }
         }
         fun paint() = pills.forEachIndexed { i, pill ->
             val on = options[i].first == chosen
-            pill.background = if (on) rounded(0x3DF3D9B1.toInt(), 8) else glass(8)
-            pill.setTextColor(if (on) TUNGSTEN else TEXT_2)
+            if (!pill.isFocused) pill.background = pillRest(on)
+            pill.setTextColor(if (on) TUNGSTEN else if (pill.isFocused) TEXT else TEXT_2)
         }
         pills.forEachIndexed { i, pill -> pill.setOnClickListener { chosen = options[i].first; pick(chosen); paint() } }
         paint()

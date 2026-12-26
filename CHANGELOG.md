@@ -16,6 +16,19 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
+## Unreleased
+
+### Easier to use
+
+- **Centred buttons in the player.** **Play** is in the middle with the same number of buttons on each side, for shows and for films.
+- **See at once where you are in Audio & subtitles.** Only the place of the remote is filled in. The open tab has a line under it, and the active choice has a dot.
+- **A dot before the video's quality.** The year and the labels for quality and format no longer run together in the player.
+
+### Fixes
+
+- **Audio & subtitles stays in front.** The player's buttons no longer appear behind it after you pick subtitles, and Down no longer leaves the window.
+- **The dot follows your choice.** It moves as soon as you pick other subtitles, and the list keeps its order.
+
 ## 2.25
 
 ### Easier to use
