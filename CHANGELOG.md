@@ -21,6 +21,8 @@ each entry that does not follow these rules. Then rename that heading to the ver
 ### Easier to use
 
 - **A calmer start.** While a video loads, you see its title gently breathing instead of the buttons. If it takes longer, a line below says what's happening.
+- **Back stays in Couchlight.** On **Home**, Back no longer drops you into the TV's own launcher. From any other page, it takes you to **Home**.
+- **Shorter names for your picks.** They're now called **Movies for you** and **Shows for you**, and **For you** in **Discover**.
 
 ## 2.8
 

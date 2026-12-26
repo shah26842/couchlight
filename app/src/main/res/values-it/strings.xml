@@ -593,7 +593,9 @@
     <string name="failure_preferred_audio">nessuna traccia audio supportata nella tua lingua preferita</string>
     <string name="failure_advice_preferred_audio">Scegli una fonte con la tua lingua audio.</string>
     <string name="list_added_on">Aggiunto il %1$s</string>
-    <string name="for_you_list">For you</string>
+    <string name="for_you">Per te</string>
+    <string name="for_you_movies">Film per te</string>
+    <string name="for_you_shows">Serie per te</string>
     <string name="action_not_for_me">Non fa per me</string>
     <string name="action_undo_not_for_me">Annulla “Non fa per me”</string>
     <string name="not_for_me_saved">Ricevuto. Uscirà dalle tue liste.</string>

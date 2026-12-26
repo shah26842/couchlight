@@ -15,7 +15,7 @@ It leads to the newest file on the [download branch](https://github.com/shah2684
 
 ## What's different from Alder
 
-- "For you" stand on Home, and Discover opens on the full list. Both come from an add-on.
+- "Movies for you" and "Shows for you" stand on Home, and Discover opens on the full list. Both come from an add-on.
 - "Not for me" on films and shows, and "Mark as watched" on films.
 - Add-on rows check for new titles every 15 minutes, without a restart.
 - Updates come from this repository. No crash reports are sent.

@@ -589,7 +589,9 @@
     <string name="failure_preferred_audio">आपकी पसंदीदा भाषा में कोई समर्थित ऑडियो ट्रैक नहीं है</string>
     <string name="failure_advice_preferred_audio">अपनी ऑडियो भाषा वाला स्रोत चुनें।</string>
     <string name="list_added_on">%1$s को जोड़ा गया</string>
-    <string name="for_you_list">For you</string>
+    <string name="for_you">आपके लिए</string>
+    <string name="for_you_movies">आपके लिए फ़िल्में</string>
+    <string name="for_you_shows">आपके लिए शो</string>
     <string name="action_not_for_me">मेरे लिए नहीं</string>
     <string name="action_undo_not_for_me">“मेरे लिए नहीं” हटाएँ</string>
     <string name="not_for_me_saved">समझ गए। यह आपकी सूचियों से हट जाएगा।</string>

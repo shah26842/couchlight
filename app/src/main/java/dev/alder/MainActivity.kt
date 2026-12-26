@@ -789,7 +789,7 @@ class MainActivity : Screen() {
             if (!ok) return true
         }
         // Back from the rows goes up, not out: to the chips on a page that has them (a genre jump left you deep in
-        // the page), else to the open page's name. Back from there leaves as usual.
+        // the page), else to the open page's name. Back from there goes Home ([onBackPressed]).
         if (event.keyCode == KeyEvent.KEYCODE_BACK && mode == Mode.BROWSE && scroller.hasFocus()) {
             if (event.action == KeyEvent.ACTION_UP) {
                 val chip = pageChip()
@@ -849,6 +849,14 @@ class MainActivity : Screen() {
             if (to != null) { to.requestFocus(); return true }
         }
         return super.dispatchKeyEvent(event)
+    }
+
+    /** Back never leaves the app: from another page it goes Home, and there it stays on Home's name. */
+    @Deprecated("Android back callback")
+    override fun onBackPressed() {
+        if (page != Page.HOME) { jump = false; showPage(Page.HOME) }
+        navItems[Page.HOME]?.requestFocus()
+        styleNav()
     }
 
     private fun dimHome(on: Boolean) {
@@ -2325,7 +2333,7 @@ class MainActivity : Screen() {
                     }
                 }
             }
-            listOf("foryou" to R.string.for_you_list, "movie" to R.string.tab_movies, "series" to R.string.tab_shows, "anime" to R.string.tab_anime).forEach { (type, words) ->
+            listOf("foryou" to R.string.for_you, "movie" to R.string.tab_movies, "series" to R.string.tab_shows, "anime" to R.string.tab_anime).forEach { (type, words) ->
                 addChip(type, getString(words), type == q.type) {
                     if (type != q.type) chooseDiscover(q.copy(type = type, genre = null, service = null))
                 }
@@ -2513,7 +2521,7 @@ class MainActivity : Screen() {
         return when {
             c.id == FOR_YOU_ALL -> null // Discover shows this one
             c.id == "for-you" -> Shelf(Page.HOME,
-                "${getString(R.string.for_you_list)}: ${getString(if (c.type == "movie") R.string.tab_movies else R.string.tab_shows)}", 0)
+                getString(if (c.type == "movie") R.string.for_you_movies else R.string.for_you_shows), 0)
             c.addon.id.contains("watchly") && c.id.startsWith("watchly.item") -> Shelf(Page.HOME, homeRowName(c.name), 0)
             c.addon.id.contains("watchly") && c.id == "watchly.rec" -> Shelf(typePage, "Top Picks for You", 0)
             c.addon.id.startsWith("trakt.addon") && c.id.startsWith("recommendations") -> Shelf(typePage, "Recommended for You", 1)

@@ -605,7 +605,9 @@
     <string name="failure_preferred_audio">لا يوجد مسار صوتي مدعوم بلغتك المفضلة</string>
     <string name="failure_advice_preferred_audio">اختر مصدرًا يوفر لغة الصوت التي تفضلها.</string>
     <string name="list_added_on">تاريخ الإضافة %1$s</string>
-    <string name="for_you_list">For you</string>
+    <string name="for_you">لك</string>
+    <string name="for_you_movies">أفلام لك</string>
+    <string name="for_you_shows">مسلسلات لك</string>
     <string name="action_not_for_me">لا يناسبني</string>
     <string name="action_undo_not_for_me">إلغاء «لا يناسبني»</string>
     <string name="not_for_me_saved">تم. سيختفي من قوائمك.</string>

@@ -591,7 +591,9 @@
     <string name="progress_saved_on_tv">Progress saved on this TV. Couchlight will try to sync it again.</string>
     <string name="library_load_failed">Couldn\'t load your Stremio library</string>
     <string name="list_added_on">Added %1$s</string>
-    <string name="for_you_list">For you</string>
+    <string name="for_you">For you</string>
+    <string name="for_you_movies">Movies for you</string>
+    <string name="for_you_shows">Shows for you</string>
     <string name="action_not_for_me">Not for me</string>
     <string name="action_undo_not_for_me">Undo “Not for me”</string>
     <string name="not_for_me_saved">Got it, not for you. It will leave your lists.</string>

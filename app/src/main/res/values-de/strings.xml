@@ -589,7 +589,9 @@
     <string name="failure_preferred_audio">keine unterstützte Tonspur in deiner bevorzugten Sprache</string>
     <string name="failure_advice_preferred_audio">Wähle eine Quelle mit deiner Audiosprache.</string>
     <string name="list_added_on">Hinzugefügt am %1$s</string>
-    <string name="for_you_list">For you</string>
+    <string name="for_you">Für dich</string>
+    <string name="for_you_movies">Filme für dich</string>
+    <string name="for_you_shows">Serien für dich</string>
     <string name="action_not_for_me">Nichts für mich</string>
     <string name="action_undo_not_for_me">„Nichts für mich“ aufheben</string>
     <string name="not_for_me_saved">Verstanden. Der Titel verschwindet aus deinen Listen.</string>
