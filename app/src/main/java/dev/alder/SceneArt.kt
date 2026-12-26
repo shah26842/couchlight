@@ -60,16 +60,14 @@ internal object SceneArt {
         out.toGpu()
     }
 
-    // Behind the rows of Home, Shows and Movies. The left edge fades over shares of the picture's own width, the bottom of
-    // its height. The words are in an oval, in shares of the screen, that also covers them over the lower Continue Watching.
+    // Behind the rows of Home, Shows and Movies. One straight, slightly slanted fade, in shares of the screen, keeps the
+    // picture at the top and gives the words lower down more of the colour. A shape around the words showed as a bulge.
+    // The bottom fades over a share of the picture's own height.
     private const val CORNER_W = 0.72f // of the screen
-    private const val CORNER_LEFT_FROM = -0.01f
-    private const val CORNER_LEFT_TO = 0.25f
+    private const val CORNER_FADE_FROM = 0.25f // where it starts at the top of the screen
+    private const val CORNER_FADE_W = 0.36f
+    private const val CORNER_SLANT = 0.42f // how far it moves right on the way down
     private const val CORNER_BOTTOM_FADE = 0.42f
-    private const val CORNER_WORDS_Y = 0.39f
-    private const val CORNER_WORDS_W = 0.77f
-    private const val CORNER_WORDS_H = 0.28f
-    private const val CORNER_WORDS_CLEAR = 0.45f
     private const val BAR_SHADE = 0xAA000000.toInt()
     private const val BAR_SHADE_H = 0.155f
 
@@ -77,6 +75,14 @@ internal object SceneArt {
     private fun oval(w: Int, h: Int, y: Float, width: Float, height: Float, clear: Float) =
         RadialGradient(0f, 0f, 1f, EASED, FloatArray(STEPS + 1) { clear + (1 - clear) * STOPS[it] }, Shader.TileMode.CLAMP)
             .apply { setLocalMatrix(Matrix().apply { setScale(w * width, h * height); postTranslate(0f, h * y) }) }
+
+    private fun slanted(w: Int, h: Int): LinearGradient {
+        val dx = 1f / w
+        val dy = -CORNER_SLANT / h
+        val reach = CORNER_FADE_W / (dx * dx + dy * dy)
+        val from = w * CORNER_FADE_FROM
+        return LinearGradient(from, 0f, from + dx * reach, dy * reach, EASED, STOPS, Shader.TileMode.CLAMP)
+    }
 
     /** The art in the top right corner, in its own shape, above the posters; the words and the cards sit on its dark colour. */
     fun corner(w: Int, h: Int) = Images.Look("corner") { src ->
@@ -94,9 +100,8 @@ internal object SceneArt {
         val paint = Paint(Paint.DITHER_FLAG)
         paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
         val fades = listOf(
-            LinearGradient(box.left + box.width() * CORNER_LEFT_FROM, 0f, box.left + box.width() * CORNER_LEFT_TO, 0f, EASED, STOPS, Shader.TileMode.CLAMP),
+            slanted(w, h),
             LinearGradient(0f, box.bottom, 0f, box.bottom - box.height() * CORNER_BOTTOM_FADE, EASED, STOPS, Shader.TileMode.CLAMP),
-            oval(w, h, CORNER_WORDS_Y, CORNER_WORDS_W, CORNER_WORDS_H, CORNER_WORDS_CLEAR),
         )
         for (fade in fades) {
             paint.shader = fade

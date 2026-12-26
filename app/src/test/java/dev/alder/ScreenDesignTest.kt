@@ -555,11 +555,11 @@ class ScreenDesignTest {
         assertEquals(null, Meta(org.json.JSONObject("""{"id":"tt1"}""")).certification)
     }
 
-    @Test fun playerPauseFactsAndFormats() {
-        assertEquals("2025  ·  Ends 7:18 PM", playerPauseFacts("2025", "7:18 PM", isTrailer = false, isLive = false))
-        assertEquals("S5 E2  ·  Ends 8:56 PM", playerPauseFacts("S5 E2", "8:56 PM", isTrailer = false, isLive = false))
-        assertEquals("Trailer", playerPauseFacts("Trailer", "7:18 PM", isTrailer = true, isLive = false))
-        assertEquals("2025", playerPauseFacts("2025", "7:18 PM", isTrailer = false, isLive = true))
+    @Test fun playerEndTimeAndFormats() {
+        assertEquals("Ends 7:18 PM", playerEndTime("7:18 PM", isTrailer = false, isLive = false))
+        assertEquals("", playerEndTime("7:18 PM", isTrailer = true, isLive = false))
+        assertEquals("", playerEndTime("7:18 PM", isTrailer = false, isLive = true))
+        assertEquals("", playerEndTime(null, isTrailer = false, isLive = false))
 
         val dvAtmosRd = Stream(
             "[RD+] Torrentio (2160p)",
@@ -607,12 +607,6 @@ class ScreenDesignTest {
 
     @Test fun playerBadgesEmptyWhenNoStreamOrTracks() {
         assertEquals(emptyList<String>(), playerBadges(null))
-    }
-
-    @Test fun playerPauseFactsHandlesLoadingStates() {
-        assertEquals("", playerPauseFacts("", null, isTrailer = false, isLive = false))
-        assertEquals("S1 E1", playerPauseFacts("S1 E1", null, isTrailer = false, isLive = false))
-        assertEquals("S1 E1  ·  Ends 10:00 PM", playerPauseFacts("S1 E1", "10:00 PM", isTrailer = false, isLive = false))
     }
 
     @Test fun subtitleColorResolvesCorrectly() {

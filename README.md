@@ -31,7 +31,8 @@ After that, Couchlight updates itself: **Settings › About › Updates**.
 
 ### Home and Discover
 
-- A menu of slim icons on the left, instead of a bar at the top. The clock is under the profile, and at the top left in the player and on info pages, with the logo at the top right.
+- A menu of slim icons on the left, instead of a bar at the top. The clock is under the profile while the menu is closed, and at the top left in the player (with the end time below it) and on info pages.
+- No logo beside the player's controls.
 - Bigger posters, six across, on Home, Shows and Movies.
 - Continue Watching shows wide cards with the episode's own picture, and the progress. The time left stands under the title at the top. A setting brings back posters.
 - Continue Watching plays at once. Hold OK for more choices.

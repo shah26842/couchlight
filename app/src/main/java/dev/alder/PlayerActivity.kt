@@ -175,12 +175,9 @@ internal fun <T> chunkGrid(tracks: List<T>, columns: Int = 3): List<List<T>> {
     return tracks.chunked(columns)
 }
 
-internal fun playerPauseFacts(subtitle: String, endClock: String?, isTrailer: Boolean, isLive: Boolean,
-                              endsAt: String = "Ends %1\$s"): String =
-    listOfNotNull(
-        subtitle.takeIf { it.isNotBlank() },
-        endClock?.takeIf { it.isNotBlank() && !isTrailer && !isLive }?.let { endsAt.format(it) },
-    ).joinToString(Screen.DOT)
+/** "Ends 21:40", under the player's clock: not for trailers and live channels. */
+internal fun playerEndTime(endClock: String?, isTrailer: Boolean, isLive: Boolean, endsAt: String = "Ends %1\$s"): String =
+    endClock?.takeIf { it.isNotBlank() && !isTrailer && !isLive }?.let { endsAt.format(it) }.orEmpty()
 
 /**
  * What the player shows beside the length: the resolution, then the video and audio format in one, each only when known
@@ -595,11 +592,6 @@ class PlayerActivity : Screen() {
             pauseTitle.text = episode?.title?.takeIf { it.isNotBlank() } ?: m.name
             subtitle.text = if (isTrailer) getString(R.string.action_trailer) else episode?.let(::episodeLine) ?: m.year.orEmpty()
             if (!started) titleCard.load(m.logo ?: Images.logoFor(m.id))
-            Images.load(m.logo ?: Images.logoFor(m.id), playerLogo, dp(300), urgent = true, failed = {
-                playerLogo.visibility = View.GONE; topName.visibility = View.VISIBLE
-            }) {
-                playerLogo.visibility = View.VISIBLE; topName.visibility = View.GONE
-            }
             nextCell.visibility = if (isTrailer || nextVideo() == null) View.GONE else View.VISIBLE
             episodesCell.visibility = if (isTrailer || seasonEpisodes(m.videos, videoId).size < 2) View.GONE else View.VISIBLE
         }
@@ -2020,8 +2012,7 @@ class PlayerActivity : Screen() {
     private lateinit var nextCell: FrameLayout
     private lateinit var episodesCell: FrameLayout
     private lateinit var episodesButton: TextView
-    private lateinit var playerLogo: ImageView
-    private lateinit var topName: TextView
+    private lateinit var endTime: TextView // under the clock
     private lateinit var pauseTitle: TextView
     private lateinit var pauseInfo: LinearLayout
     private lateinit var pauseFacts: TextView
@@ -2060,22 +2051,6 @@ class PlayerActivity : Screen() {
 
     private fun buildControls(): FrameLayout {
         val name = intent.getStringExtra("name").orEmpty()
-        playerLogo = ImageView(this).apply {
-            adjustViewBounds = true; maxWidth = dp(150); maxHeight = dp(50) // as wide as the logo, so it ends at the margin
-            visibility = View.GONE
-        }
-        topName = text(name, SERIF_TITLE, serif = true).onArt().apply {
-            gravity = Gravity.END
-            maxLines = 1; ellipsize = TextUtils.TruncateAt.END
-        }
-        val logoUrl = intent.getStringExtra("logo") ?: Images.logoFor(metaId)
-        Images.load(logoUrl, playerLogo, dp(300), urgent = true, failed = {
-            playerLogo.visibility = View.GONE
-            topName.visibility = View.VISIBLE
-        }) {
-            playerLogo.visibility = View.VISIBLE
-            topName.visibility = View.GONE
-        }
         pauseTitle = text(intent.getStringExtra("episode")?.substringAfter("  ·  ", "")?.takeIf { it.isNotBlank() }
             ?: name, SERIF_HERO, serif = true).onArt().apply {
             maxLines = 1; ellipsize = TextUtils.TruncateAt.END
@@ -2089,8 +2064,7 @@ class PlayerActivity : Screen() {
             addView(pauseBadges, wrap())
         }
         pauseInfo = column(Gravity.START).apply {
-            if (isTrailer) addView(caps(R.string.action_trailer, TUNGSTEN).onArt())
-            addView(pauseTitle, LinearLayout.LayoutParams(dp(640), -2).apply { if (isTrailer) topMargin = dp(6) })
+            addView(pauseTitle, LinearLayout.LayoutParams(dp(640), -2))
             addView(pauseMetaRow, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(6) })
         }
         refreshBadges()
@@ -2259,18 +2233,16 @@ class PlayerActivity : Screen() {
                 background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
                     intArrayOf(0xBF0E0C0A.toInt(), 0x590E0C0A, 0x000E0C0A))
             }, FrameLayout.LayoutParams(-1, dp(220), Gravity.BOTTOM))
-            addView(playerLogo, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply {
-                rightMargin = dp(PAD); topMargin = dp(26)
-            })
-            addView(topName, FrameLayout.LayoutParams(dp(250), -2, Gravity.TOP or Gravity.END).apply {
-                rightMargin = dp(PAD); topMargin = dp(31)
-            })
             addView(TextClock(this@PlayerActivity).apply {
                 format12Hour = "h:mm a"; format24Hour = "HH:mm"
                 textSize = BODY; setTextColor(TEXT); typeface = text("", BODY).typeface
                 onArt()
             }, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply {
                 topMargin = dp(32); leftMargin = dp(PAD)
+            })
+            endTime = text("", SMALL, color = TEXT_2).onArt()
+            addView(endTime, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply {
+                topMargin = dp(54); leftMargin = dp(PAD)
             })
             addView(pauseInfo, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.START).apply {
                 leftMargin = dp(PAD); bottomMargin = dp(168)
@@ -2473,7 +2445,8 @@ class PlayerActivity : Screen() {
         val remaining = (duration - position).coerceAtLeast(0)
         val end = if (duration > 0) SimpleDateFormat(if (android.text.format.DateFormat.is24HourFormat(this)) "HH:mm" else "h:mm a", Locale.getDefault()).format(Date(System.currentTimeMillis() + remaining)) else null
         if (started) {
-            pauseFacts.text = playerPauseFacts(subtitle.text.toString(), end, isTrailer, live, getString(R.string.player_ends_at))
+            pauseFacts.text = subtitle.text
+            endTime.text = playerEndTime(end, isTrailer, live, getString(R.string.player_ends_at))
             pauseFacts.visibility = if (pauseFacts.text.isEmpty()) View.GONE else View.VISIBLE
         }
         main.postDelayed(progressTask, 500)
@@ -3512,7 +3485,7 @@ class PlayerActivity : Screen() {
         const val SKIP = 10_000L // ms a Left/Right press on the bar moves
         const val SEEK_SETTLE = 600L // ms after the last skip before seeking
         const val SKIP_SHOWN = 5_000L // ms the Skip intro pill stays for a guessed intro, whose end isn't known
-        const val SUBTITLES_TOP = 84 // dp, just under the logo and the clock
+        const val SUBTITLES_TOP = 84 // dp, just under the clock and the end time
         const val NOTE_SHOWN = 7_000L // ms the "Intro skipped" note stays
         const val HIDE = 5_000L // ms the controls stay up while playing
         const val START_WAIT = 12_000L // ms for a source to show a picture before the next is tried (4K DV from debrid took 6 s)

@@ -1528,7 +1528,7 @@ class MainActivity : Screen() {
         for (i in 1 until browseInfo.childCount) {
             browseInfo.getChildAt(i).visibility = if (!grid || i == 1) View.VISIBLE else View.GONE
         }
-        heroAbout.maxWidth = if (p == Page.HOME) dp(HOME_SYNOPSIS_W) else if (p.hasGenreShortcuts) dp(HERO_W) else Int.MAX_VALUE
+        heroAbout.maxWidth = if (p == Page.HOME || p.hasGenreShortcuts) dp(HOME_SYNOPSIS_W) else Int.MAX_VALUE
         wideRow = false
         librarySlot = null
         listShade.visibility = if (grid) View.VISIBLE else View.GONE

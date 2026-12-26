@@ -19,7 +19,7 @@ import android.widget.TextView
  * The menu on the left of the main pages and Search: slim icons, whose names come out beside them while the remote is
  * on them, over a shade that lets them read on any page. The profile (Settings) is at the top, Search and the pages are
  * in the middle, and the TV's other apps at the bottom. The clock is under the profile, where a
- * page's picture has always faded to dark.
+ * page's picture has always faded to dark, and hides while the menu is open.
  */
 @SuppressLint("ViewConstructor")
 internal class SideMenu(private val screen: Screen, letter: String, private val onSettings: () -> Unit, private val onApps: () -> Unit) : FrameLayout(screen) {
@@ -111,14 +111,7 @@ internal class SideMenu(private val screen: Screen, letter: String, private val 
         if (nowOpen != open) {
             open = nowOpen
             shade.animate().alpha(if (open) 1f else 0f).setDuration(Screen.FOCUS_MS).start()
-            // Open, the clock joins the names: in line with them, and as large.
-            val width = clock.paint.measureText(clock.text.toString())
-            val left = (clock.width - width) / 2
-            clock.pivotX = left
-            clock.pivotY = clock.height / 2f
-            val size = if (open) Screen.BODY / CLOCK else 1f
-            clock.setTextColor(if (open) Screen.TEXT_2 else Screen.TEXT)
-            clock.animate().translationX(if (open) screen.dp(NAMES_X) - left else 0f).scaleX(size).scaleY(size).setDuration(Screen.FOCUS_MS).start()
+            clock.animate().alpha(if (open) 0f else 1f).setDuration(Screen.FOCUS_MS).start() // away while the names are out
         }
         (items() + apps).forEach { item ->
             val color = if (item.isFocused) Screen.BASE else if (item === here) Screen.TUNGSTEN else Screen.TEXT_2
@@ -168,7 +161,6 @@ internal class SideMenu(private val screen: Screen, letter: String, private val 
         private const val WIDTH = 164
         private const val ITEM_H = 36
         private const val ICON = 19
-        private const val NAMES_X = X + 3 + 30 + 9 // after the profile icon and its margins, as the other names
         private const val CLOCK = 11.5f // sp: as wide as the profile icon
         private const val AVATAR = 0xFF2C211B.toInt()
 

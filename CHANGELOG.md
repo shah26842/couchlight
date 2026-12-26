@@ -16,6 +16,14 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
+## Unreleased
+
+### Easier to use
+
+- **A calmer player.** The end time is under the clock, the logo at the top right is gone, and a trailer says **Trailer** once.
+- **Pictures that fade evenly.** On Home, **Shows** and **Movies** the picture melts into the colour in one straight line, and descriptions stay on the colour.
+- **A menu that stays still.** The clock hides while the menu is open.
+
 ## 2.18
 
 ### Easier to use
