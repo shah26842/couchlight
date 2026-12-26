@@ -61,6 +61,32 @@ class SubtitleLayoutTest {
         assertEquals(0.15f + 0.0288f, two[0].line, 1e-5f)
     }
 
+    private fun text(words: String) = Cue.Builder().setText(words)
+
+    @Test fun linesOfTheSameMomentStandUnderEachOther() {
+        val two = listOf(text("Yes. You may talk to me").build(), text("about the investments.").build())
+        val one = SubtitleLayout.place(two, 60, 0.03f, null).single()
+        assertEquals("Yes. You may talk to me\nabout the investments.", one.text.toString())
+        assertEquals(0.97f, one.line, 1e-5f)
+        assertEquals(0.15f, SubtitleLayout.place(two, 60, 0.03f, 0.15f).single().line, 1e-5f)
+        // Drawn twice, for a shadow: once is enough.
+        assertEquals("Hello", SubtitleLayout.place(listOf(text("Hello").build(), text("Hello").build()), 60, 0.03f, null).single().text.toString())
+        // Two speakers side by side, and a sign, keep their places.
+        val apart = listOf(text("Left").setPosition(0.2f).build(), text("Right").setPosition(0.8f).build(), line(0.4f))
+        assertEquals(3, SubtitleLayout.place(apart, 60, 0.03f, null).size)
+    }
+
+    @Test fun aLineStandsAboveAllOfTheOneBelowIt() {
+        val low = text("One\nTwo").setLine(-1f, Cue.LINE_TYPE_NUMBER).build()
+        val high = text("Above").setLine(-2f, Cue.LINE_TYPE_NUMBER).build()
+        val placed = SubtitleLayout.place(listOf(low, high), 60, 0.03f, null)
+        assertEquals(0.97f, placed[0].line, 1e-5f)
+        assertEquals(0.97f - 2 * 0.0288f, placed[1].line, 1e-5f)
+        val moved = SubtitleLayout.place(listOf(low, high), 60, 0.03f, 0.15f)
+        assertEquals(0.15f, moved[1].line, 1e-5f)
+        assertEquals(0.15f + 0.0288f, moved[0].line, 1e-5f)
+    }
+
     @Test fun signsStayInPlaceWhileTheControlsShow() {
         val sign = line(0.4f)
         val placed = SubtitleLayout.place(listOf(sign, line(0.85f)), 60, 0.03f, 0.15f)

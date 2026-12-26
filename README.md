@@ -68,7 +68,7 @@ After that, Couchlight updates itself: **Settings › About › Updates**.
 - The title breathes on the screen while a video loads.
 - Intros skip by themselves, with Undo, except in a season's first episode.
 - Text subtitles always use the viewer's style, not the file's, and come before Blu-ray's picture subtitles.
-- Subtitle size and position in percent of the screen, the same for every film. Picture subtitles are scaled to match. Subtitles move to the top while the controls show.
+- Subtitle size and position in percent of the screen, the same for every film. Picture subtitles are scaled to match. Lines that a file gives apart for the same moment are stacked. Subtitles move to the top while the controls show.
 - An Episodes button with pictures, and the episode's year.
 - The end time in 24-hour style when the TV's clock is.
 - Only two labels, after a dot: the resolution, and the video and audio format.

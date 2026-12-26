@@ -16,6 +16,12 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
+## 2.28
+
+### Fixes
+
+- **Subtitles no longer print over each other.** Lines that belong to the same moment now stand neatly under each other.
+
 ## 2.27
 
 ### Easier to use

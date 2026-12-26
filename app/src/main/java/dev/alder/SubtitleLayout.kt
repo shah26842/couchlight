@@ -1,5 +1,7 @@
 package dev.alder
 
+import android.text.SpannableStringBuilder
+import android.text.Spanned
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.text.Cue
 
@@ -35,6 +37,9 @@ internal object SubtitleLayout {
     }
 
     val SCREEN = Box(0f, 0f, 1f, 1f)
+
+    /** From one line of text to the next, in text sizes. */
+    private const val LINE = 1.2f
 
     /** The height of a capital in the app's own text, as a part of the text size. */
     private const val CAPITAL = 0.71f
@@ -126,7 +131,7 @@ internal object SubtitleLayout {
     fun textBottom(line: Float, type: Int, anchor: Int, percent: Int, room: Float): Float? = when {
         line == Cue.DIMEN_UNSET -> 1f - room
         // WebVTT counts lines up from the bottom: -1 is the last, -2 the one above it.
-        type == Cue.LINE_TYPE_NUMBER && line < 0 -> 1f - room - (-line - 1) * textFraction(percent) * 1.2f
+        type == Cue.LINE_TYPE_NUMBER && line < 0 -> 1f - room - (-line - 1) * textFraction(percent) * LINE
         // ASS (0.95, its bottom) and MP4 (0.85, its top) name their usual place as if it were chosen.
         type == Cue.LINE_TYPE_FRACTION && anchor == Cue.ANCHOR_TYPE_END && line == 0.95f -> 1f - room
         type == Cue.LINE_TYPE_FRACTION && anchor == Cue.ANCHOR_TYPE_START && line >= 0.8f -> 1f - room
@@ -138,19 +143,60 @@ internal object SubtitleLayout {
      * that stand at the bottom go to [top] instead, in the same order; signs and lines at the top stay where they are.
      * [frame] is where the film is on the screen, [letters] what [PictureText] learned.
      */
-    fun place(cues: List<Cue>, percent: Int, room: Float, top: Float?, frame: Box = SCREEN, letters: Float? = null): List<Cue> {
+    fun place(shown: List<Cue>, percent: Int, room: Float, top: Float?, frame: Box = SCREEN, letters: Float? = null): List<Cue> {
+        val cues = joined(shown, percent, room)
         val ordinary = cues.map { it.bitmap == null && textBottom(it.line, it.lineType, it.lineAnchor, percent, room) != null }
-        val placed = cues.map { place(it, percent, room, frame, letters) }
+        val placed = stacked(cues.map { place(it, percent, room, frame, letters) }, ordinary, percent)
         if (top == null) return placed
         val low = placed.filterIndexed { i, cue ->
             if (cue.bitmap != null) cue.lineType == Cue.LINE_TYPE_FRACTION && cue.bitmapHeight != Cue.DIMEN_UNSET && cue.line + cue.bitmapHeight / 2 > 0.5f
             else ordinary[i]
         }
-        val highest = low.minOfOrNull { it.line } ?: return placed
+        // A picture is placed by its top already, text by its bottom.
+        fun head(cue: Cue) = if (cue.bitmap != null) cue.line else cue.line - height(cue, percent)
+        val highest = low.minOfOrNull(::head) ?: return placed
         return placed.map { cue ->
             if (low.none { it === cue }) cue
-            else cue.buildUpon().setLine(top + cue.line - highest, Cue.LINE_TYPE_FRACTION).setLineAnchor(Cue.ANCHOR_TYPE_START).build()
+            else cue.buildUpon().setLine(top + head(cue) - highest, Cue.LINE_TYPE_FRACTION).setLineAnchor(Cue.ANCHOR_TYPE_START).build()
         }
+    }
+
+    /** How high a text line is on the screen, by the line breaks it brings. */
+    private fun height(cue: Cue, percent: Int) = (1 + (cue.text?.count { it == '\n' } ?: 0)) * textFraction(percent) * LINE
+
+    /** Whether two lines are in the same column, so one could lie over the other. Two speakers side by side aren't. */
+    private fun sameColumn(a: Cue, b: Cue) = a.position == b.position && a.positionAnchor == b.positionAnchor && a.size == b.size &&
+        a.textAlignment == b.textAlignment && a.verticalType == b.verticalType
+
+    /**
+     * Some files give the lines of one moment as entries of their own, each at the usual place, where they'd be drawn over
+     * each other. They become one text, the first on top. Joined, long lines that wrap keep their room too. Files that draw
+     * a line twice (once for its shadow) get it once.
+     */
+    private fun joined(cues: List<Cue>, percent: Int, room: Float): List<Cue> {
+        val out = mutableListOf<Pair<Float?, Cue>>()
+        for (cue in cues) {
+            val bottom = if (cue.bitmap != null) null else textBottom(cue.line, cue.lineType, cue.lineAnchor, percent, room)
+            val at = if (bottom == null) -1 else out.indexOfFirst { it.first == bottom && sameColumn(it.second, cue) }
+            if (at < 0) { out.add(Pair(bottom, cue)); continue }
+            val above = out[at].second.text ?: ""
+            val text = cue.text ?: ""
+            if (text.isBlank() || "\n$above".endsWith("\n$text")) continue
+            val both: CharSequence = if (above is Spanned || text is Spanned) SpannableStringBuilder(above).append("\n").append(text) else "$above\n$text"
+            out[at] = Pair(bottom, out[at].second.buildUpon().setText(both).build())
+        }
+        return out.map { it.second }
+    }
+
+    /** [placed] with each ordinary line above the whole of the one below it: a file counts places, not how many lines one takes. */
+    private fun stacked(placed: List<Cue>, ordinary: List<Boolean>, percent: Int): List<Cue> {
+        val out = placed.toMutableList()
+        val fromBelow = placed.indices.filter { ordinary[it] }.sortedByDescending { placed[it].line }
+        fromBelow.forEachIndexed { n, i ->
+            val limit = fromBelow.take(n).filter { sameColumn(out[it], out[i]) }.minOfOrNull { out[it].line - height(out[it], percent) } ?: return@forEachIndexed
+            if (out[i].line > limit) out[i] = out[i].buildUpon().setLine(limit, Cue.LINE_TYPE_FRACTION).build()
+        }
+        return out
     }
 
     private fun place(cue: Cue, percent: Int, room: Float, frame: Box, letters: Float?): Cue {
