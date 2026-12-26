@@ -16,6 +16,12 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
+## 2.7
+
+### Easier to use
+
+- **Even bigger files.** The size limit now also goes to 55 and 60 GB. **Settings › Streams › Largest file**
+
 ## 2.6
 
 ### Easier to use
