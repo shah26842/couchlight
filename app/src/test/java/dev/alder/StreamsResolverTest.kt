@@ -89,6 +89,23 @@ class StreamsResolverTest {
     }
 
     @Test
+    fun shortClipInsteadOfAFilmIsSkipped() {
+        assertTrue(placeholderClip(30_000L, 50_000_000_000L, 0L))
+        assertTrue(placeholderClip(60_000L, 0L, 7_200_000L))
+        assertFalse(placeholderClip(7_200_000L, 50_000_000_000L, 7_200_000L))
+        assertFalse(placeholderClip(90_000L, 40_000_000L, 120_000L)) // a real short
+        assertFalse(placeholderClip(-1L, 50_000_000_000L, 7_200_000L)) // length not known yet
+    }
+
+    @Test
+    fun filesTheDebridServiceMustDownloadComeAfterReadyOnes() {
+        val tv = Device(hevc = true, av1 = false, dolbyVision = false, hdr = true, height = 2160)
+        val waiting = stream("[RD download] Torrentio 4k", filename = "a.mkv", size = 60_000_000_000L)
+        val ready = stream("[RD+] Torrentio 4k", filename = "b.mkv", size = 20_000_000_000L)
+        assertEquals(listOf(ready, waiting), StreamsResolver.rankBySize(listOf(waiting, ready), tv, null, "en"))
+    }
+
+    @Test
     fun readyStreamsStopsAtNullWhenGapsDisallowed() {
         val s1 = stream("s1")
         val s2 = stream("s2")

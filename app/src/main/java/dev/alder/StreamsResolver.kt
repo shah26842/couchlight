@@ -67,17 +67,15 @@ object StreamsResolver {
     /** Settings › Sort sources › Size, except when the player asks for a lower quality because this one keeps stopping. */
     fun bySize(context: Context, maxHeight: Int = 0) = maxHeight == 0 && Settings.sourcesBySize(context)
 
-    /** How long Play waits for slower add-ons once one has a source: the largest file may be in a later answer. */
-    fun waitMs(bySize: Boolean) = if (bySize) 1_000L else 800L
-
     /**
      * The largest file first. Before size come only: the file this video last played, and what would play badly here
-     * (peers instead of a link, burnt-in subtitles or 3D, Dolby Vision this TV can't show, audio in another language).
+     * (peers instead of a link, a file the debrid service doesn't have yet, burnt-in subtitles or 3D, Dolby Vision this TV can't show, audio in another language).
      */
     internal fun rankBySize(streams: List<Stream>, tv: Device, file: String?, language: String): List<Stream> =
         streams.sortedWith(compareBy<Stream> { it.torrent != null }
             .thenBy { it.torrent != null && it.seeders == 0 }
             .thenByDescending { file != null && it.filename == file }
+            .thenBy { it.debrid?.cached == false } // the debrid service must download it first: only a short clip plays
             .thenBy { it.awkward }
             .thenBy { it.dolbyVisionOnly && !tv.dolbyVision }
             .thenBy { if (streamSpeaks(it, language)) 0 else if (streamSpeaks(it, "en")) 1 else 2 }
@@ -156,8 +154,8 @@ object StreamsResolver {
         Languages.base(language) in stream.audioLanguages ||
             (Languages.base(language) == "en" && stream.audioLanguages.isEmpty())
 
-    internal fun playbackQueue(ranked: List<Stream>, languages: List<String>): List<PlaybackSource> =
-        if (languages.isEmpty()) ranked.take(TRY).map { PlaybackSource(it) }
+    internal fun playbackQueue(ranked: List<Stream>, languages: List<String>, most: Int = TRY): List<PlaybackSource> =
+        if (languages.isEmpty()) ranked.take(most).map { PlaybackSource(it) }
         else languages.flatMap { language ->
             ranked.filter { matchesAutomaticLanguage(it, language) }.map { PlaybackSource(it, language) }
         }
@@ -184,6 +182,7 @@ object StreamsResolver {
         metaId: String,
         authKey: String?,
         maxHeight: Int = 0,
+        all: Boolean = false, // wait for every add-on (10 seconds after the first source at most), and return more sources
         executor: Executor = Screen.pool,
         mainHandler: Handler = Handler(Looper.getMainLooper()),
         onPreferredReady: (List<PlaybackSource>) -> Unit,
@@ -235,10 +234,11 @@ object StreamsResolver {
             fun tryStart(allowGaps: Boolean = false) {
                 if (canceled || started) return
                 val pending = answers.any { it == null }
-                if (bySize && pending && !allowGaps) return
                 val preferredOnly = pending && languages.isNotEmpty()
                 if (preferredOnly && preferredStarted) return
-                val ready = readyStreams(answers, allowGaps)
+                // By size, the first add-on with a source to play starts it: no waiting for the ones before it in the list.
+                if (all && pending && !allowGaps) return
+                val ready = readyStreams(answers, allowGaps || bySize)
                 val ranked = rank(context, ready.filter(eligible), videoId, metaId, maxHeight)
                 // A known preferred-language source can start now. Fallbacks wait for every add-on.
                 if (preferredOnly) {
@@ -248,8 +248,10 @@ object StreamsResolver {
                     onPreferredReady(preferred)
                     return
                 }
-                val best = playbackQueue(ranked, languages)
+                val best = playbackQueue(ranked, languages, if (all) 10 else TRY)
                 if (best.isEmpty() && pending) return
+                // Nothing the debrid service has ready: a slower add-on may know one that is.
+                if (bySize && pending && !allowGaps && best.first().stream.debrid?.cached == false) return
                 if (best.isEmpty()) {
                     started = true
                     onFallback()
@@ -277,7 +279,7 @@ object StreamsResolver {
                                 eligible(it) && (preferred == null || matchesAutomaticLanguage(it, preferred))
                             }) {
                                 waitingForEarlier = true
-                                mainHandler.postDelayed({ tryStart(allowGaps = true) }, waitMs(bySize))
+                                mainHandler.postDelayed({ tryStart(allowGaps = true) }, if (all) 10_000 else 800)
                             }
                         }
                     }

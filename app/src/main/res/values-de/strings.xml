@@ -549,6 +549,7 @@
     <string name="error_sign_in">melde dich erneut bei Stremio an</string>
     <string name="error_response">ungültige Antwort</string>
     <string name="error_missing">nicht mehr verfügbar</string>
+    <string name="failure_not_ready">beim Debrid-Dienst noch nicht verfügbar</string>
     <string name="error_format">nicht unterstütztes oder unlesbares Format</string>
     <string name="error_network">Netzwerkfehler</string>
     <string name="library_edit_failed">Wiedergabestatus konnte nicht gespeichert werden</string>
@@ -565,6 +566,7 @@
     <string name="failure_advice_server">Der Dienst hat ein Problem. Versuche es später erneut.</string>
     <string name="failure_advice_response">Wenn das so bleibt, aktualisiere oder entferne das Add-on in Stremio.</string>
     <string name="failure_advice_missing">Probiere ein anderes Add-on oder eine andere Quelle.</string>
+    <string name="failure_advice_not_ready">Wähle eine andere Quelle oder versuche diese später noch einmal.</string>
     <string name="failure_advice_format">Probiere eine andere Quelle.</string>
     <string name="failure_advice_network">Prüfe deine Internetverbindung und versuche es dann erneut.</string>
     <string name="failure_advice_web_page">Das Add-on ist vielleicht umgezogen oder geschlossen: aktualisiere oder entferne es in Stremio.</string>

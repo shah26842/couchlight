@@ -549,6 +549,7 @@
     <string name="error_sign_in">Stremio में फिर से साइन इन करें</string>
     <string name="error_response">अमान्य जवाब</string>
     <string name="error_missing">अब उपलब्ध नहीं है</string>
+    <string name="failure_not_ready">डेब्रिड सेवा पर अभी उपलब्ध नहीं</string>
     <string name="error_format">यह फ़ॉर्मैट समर्थित नहीं है या पढ़ा नहीं जा सकता</string>
     <string name="error_network">नेटवर्क की समस्या</string>
     <string name="library_edit_failed">देखने की स्थिति सेव नहीं हो सकी</string>
@@ -565,6 +566,7 @@
     <string name="failure_advice_server">सेवा में कोई समस्या है। बाद में फिर से कोशिश करें।</string>
     <string name="failure_advice_response">अगर ऐसा होता रहे, तो Stremio में ऐड-ऑन अपडेट करें या हटाएँ।</string>
     <string name="failure_advice_missing">कोई और ऐड-ऑन या स्रोत आज़माएँ।</string>
+    <string name="failure_advice_not_ready">कोई और स्रोत चुनें, या इसे बाद में फिर आज़माएँ।</string>
     <string name="failure_advice_format">कोई और स्रोत आज़माएँ।</string>
     <string name="failure_advice_network">इंटरनेट कनेक्शन जाँचें, फिर से कोशिश करें।</string>
     <string name="failure_advice_web_page">ऐड-ऑन शायद चला गया या बंद हो गया है: Stremio में इसे अपडेट करें या हटाएँ।</string>

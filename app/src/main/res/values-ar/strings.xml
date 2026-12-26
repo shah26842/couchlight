@@ -565,6 +565,7 @@
     <string name="error_sign_in">سجّل الدخول إلى Stremio مجددًا</string>
     <string name="error_response">استجابة غير صالحة</string>
     <string name="error_missing">لم يعد متاحًا</string>
+    <string name="failure_not_ready">غير متوفر بعد لدى خدمة الديبريد</string>
     <string name="error_format">صيغة غير مدعومة أو غير قابلة للقراءة</string>
     <string name="error_network">خطأ في الشبكة</string>
     <string name="library_edit_failed">تعذّر حفظ حالة المشاهدة</string>
@@ -581,6 +582,7 @@
     <string name="failure_advice_server">تواجه الخدمة مشكلة. حاول مرة أخرى لاحقًا.</string>
     <string name="failure_advice_response">إذا استمر ذلك، فحدّث الإضافة أو أزِلها في Stremio.</string>
     <string name="failure_advice_missing">جرّب إضافة أو مصدرًا آخر.</string>
+    <string name="failure_advice_not_ready">اختر مصدرًا آخر، أو جرّب هذا لاحقًا.</string>
     <string name="failure_advice_format">جرّب مصدرًا آخر.</string>
     <string name="failure_advice_network">تحقّق من اتصالك بالإنترنت، ثم حاول مرة أخرى.</string>
     <string name="failure_advice_web_page">ربما انتقلت الإضافة أو أُغلقت: حدّثها أو أزِلها في Stremio.</string>

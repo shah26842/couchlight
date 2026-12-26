@@ -553,6 +553,7 @@
     <string name="error_sign_in">vuelve a iniciar sesión en Stremio</string>
     <string name="error_response">respuesta no válida</string>
     <string name="error_missing">ya no está disponible</string>
+    <string name="failure_not_ready">aún no está en el servicio debrid</string>
     <string name="error_format">formato incompatible o ilegible</string>
     <string name="error_network">error de red</string>
     <string name="library_edit_failed">No se pudo guardar el estado de reproducción</string>
@@ -569,6 +570,7 @@
     <string name="failure_advice_server">El servicio tiene un problema. Vuelve a intentarlo más tarde.</string>
     <string name="failure_advice_response">Si esto continúa, actualiza o quita el complemento en Stremio.</string>
     <string name="failure_advice_missing">Prueba con otro complemento o fuente.</string>
+    <string name="failure_advice_not_ready">Elige otra fuente o prueba esta más tarde.</string>
     <string name="failure_advice_format">Prueba con otra fuente.</string>
     <string name="failure_advice_network">Revisa tu conexión a internet y vuelve a intentarlo.</string>
     <string name="failure_advice_web_page">Es posible que el complemento se haya movido o cerrado: actualízalo o quítalo en Stremio.</string>

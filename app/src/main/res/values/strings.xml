@@ -556,6 +556,7 @@
     <string name="error_sign_in">sign in to Stremio again</string>
     <string name="error_response">invalid response</string>
     <string name="error_missing">no longer available</string>
+    <string name="failure_not_ready">not on the debrid service yet</string>
     <string name="error_format">unsupported or unreadable format</string>
     <string name="error_network">network error</string>
     <string name="library_edit_failed">Couldn\'t save the watched status</string>
@@ -572,6 +573,7 @@
     <string name="failure_advice_server">The service has a problem. Try again later.</string>
     <string name="failure_advice_response">If this goes on, update or remove the add-on in Stremio.</string>
     <string name="failure_advice_missing">Try another add-on or source.</string>
+    <string name="failure_advice_not_ready">Choose another source, or try this one again later.</string>
     <string name="failure_advice_format">Try another source.</string>
     <string name="failure_advice_network">Check your internet connection, then try again.</string>
     <string name="failure_advice_web_page">The add-on may have moved or closed: update or remove it in Stremio.</string>

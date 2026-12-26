@@ -22,6 +22,7 @@ internal enum class Failure(val message: Int, val advice: Int) {
     SERVER(R.string.failure_server, R.string.failure_advice_server),
     RESPONSE(R.string.error_response, R.string.failure_advice_response),
     MISSING(R.string.error_missing, R.string.failure_advice_missing),
+    NOT_READY(R.string.failure_not_ready, R.string.failure_advice_not_ready), // the debrid service's "downloading" clip
     FORMAT(R.string.error_format, R.string.failure_advice_format),
     PREFERRED_AUDIO(R.string.failure_preferred_audio, R.string.failure_advice_preferred_audio),
     NETWORK(R.string.error_network, R.string.failure_advice_network),

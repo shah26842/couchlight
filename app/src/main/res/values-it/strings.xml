@@ -553,6 +553,7 @@
     <string name="error_sign_in">accedi di nuovo a Stremio</string>
     <string name="error_response">risposta non valida</string>
     <string name="error_missing">non più disponibile</string>
+    <string name="failure_not_ready">non ancora disponibile sul servizio debrid</string>
     <string name="error_format">formato non supportato o illeggibile</string>
     <string name="error_network">errore di rete</string>
     <string name="library_edit_failed">Impossibile salvare lo stato di visione</string>
@@ -569,6 +570,7 @@
     <string name="failure_advice_server">Il servizio ha un problema. Riprova più tardi.</string>
     <string name="failure_advice_response">Se continua così, aggiorna o rimuovi l\'add-on in Stremio.</string>
     <string name="failure_advice_missing">Prova un altro add-on o un\'altra fonte.</string>
+    <string name="failure_advice_not_ready">Scegli un\'altra fonte o riprova questa più tardi.</string>
     <string name="failure_advice_format">Prova un\'altra fonte.</string>
     <string name="failure_advice_network">Controlla la connessione a Internet, poi riprova.</string>
     <string name="failure_advice_web_page">L\'add-on potrebbe essersi spostato o chiuso: aggiornalo o rimuovilo in Stremio.</string>

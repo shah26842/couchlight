@@ -68,6 +68,12 @@ import kotlin.math.roundToInt
 
 internal fun lowerSourceHeight(height: Int): Int? = listOf(1080, 720, 480).firstOrNull { it < height }
 internal fun upNextWindow(durationMs: Long) = minOf(25_000L, maxOf(15_000L, durationMs / 60))
+/**
+ * Whether [durationMs] is the clip a debrid service sends for a file it still has to download, not the video itself:
+ * two minutes at most, for a file of over 200 MB or a title that [usualMs] says is longer than ten.
+ */
+internal fun placeholderClip(durationMs: Long, size: Long, usualMs: Long) =
+    durationMs in 1L..120_000L && (size > 200_000_000L || usualMs > 10 * 60_000L)
 internal fun plausibleEpisode(durationMs: Long) = durationMs >= 2 * 60_000L
 
 // Fall-asleep protection: episodes that end in a row with no remote key pressed are counted, and the next one waits
@@ -380,6 +386,8 @@ class PlayerActivity : Screen() {
     // Playing the source this video used last time: asks the add-ons after all, once, if that one fails.
     private var findSources: (() -> Unit)? = null
     private var rememberedMs = 0L
+    private var lookUp: ((all: Boolean) -> Unit)? = null
+    private var askedAll = false
     private lateinit var backdropArt: ImageView
     private lateinit var backdropShade: FrameLayout
     @Volatile private var at = 0 // the source playing
@@ -648,7 +656,7 @@ class PlayerActivity : Screen() {
                 lastSourceFailure?.let { FailureLog.record(FailureLog.Operation.PLAYBACK, it, recovered = true) }
                 lastSourceFailure = null
                 if (started) return
-                if (findSources != null && LastSource.otherVideo(rememberedMs, player.duration)) return next(Failure.MISSING)
+                if (player.playbackState == Player.STATE_IDLE || isClip()) return // let go of already, or skipped once it says it is ready
                 started = true
                 applyLateResume()
                 watched = true
@@ -670,6 +678,7 @@ class PlayerActivity : Screen() {
             }
 
             override fun onPlaybackStateChanged(state: Int) {
+                if ((state == Player.STATE_READY || state == Player.STATE_ENDED) && isClip()) return skipClip()
                 // At the real end the next episode starts, unless the viewer chose to watch the credits or to stop after
                 // this one, or this is the third episode in a row with no key pressed: then "Still watching?" waits.
                 if (state == Player.STATE_ENDED) {
@@ -862,11 +871,15 @@ class PlayerActivity : Screen() {
             stopWaiting.run()
         } }
         askSubs(sources.firstOrNull()?.stream)
-        if (sources.isEmpty() || last != null) {
+        run {
             fun acceptSources(best: List<PlaybackSource>) {
                 if (isFinishing || isDestroyed) return
                 if (sources.isNotEmpty()) {
-                    sources = sources + best.filterNot { found -> sources.any { it == found || (it.stream.url.isNotEmpty() && it.stream.url == found.stream.url) } }
+                    sources = sources + best.filterNot { found -> sources.any {
+                        it == found || (it.stream.url.isNotEmpty() && it.stream.url == found.stream.url) ||
+                            // Another add-on's link to a file the debrid service doesn't have gives the same clip.
+                            (askedAll && it.stream.filename != null && it.stream.filename == found.stream.filename)
+                    } }
                     failureWhileFindingSources?.let { reason ->
                         failureWhileFindingSources = null
                         next(reason)
@@ -879,13 +892,14 @@ class PlayerActivity : Screen() {
                 pauseFacts.text = getString(R.string.player_starting_stream)
                 begin(pendingResume ?: known ?: 0L)
             }
-            fun find() { resolvingStreams = StreamsResolver.resolve(
+            fun find(all: Boolean) { resolvingStreams = StreamsResolver.resolve(
                 context = this,
                 type = type,
                 videoId = videoId,
                 metaId = metaId,
                 authKey = key,
                 maxHeight = intent.getIntExtra("maxHeight", 0),
+                all = all,
                 onPreferredReady = ::acceptSources,
                 onReady = { best ->
                     resolvingStreams = null
@@ -897,6 +911,9 @@ class PlayerActivity : Screen() {
                     val showSources = Intent(this, StreamsActivity::class.java).putExtras(intent).apply {
                         if (Settings.dub(this@PlayerActivity) == "mine") putExtra("pick", true)
                         if (failureWhileFindingSources != null) putExtra("startOver", false).putExtra("resumeAt", startAt)
+                        // Never back to a source that only gave a clip: the viewer chooses.
+                        if (askedAll) putExtra("pick", true)
+                            .putExtra("message", failureMessage(R.string.player_source_failed_choose, Failure.NOT_READY, advice = false))
                     }
                     if (paused || stopped) {
                         pendingForegroundAction = {
@@ -909,13 +926,14 @@ class PlayerActivity : Screen() {
                     finish()
                 }
             ) }
-            if (last != null) findSources = ::find
-            else {
+            lookUp = ::find
+            if (last != null) findSources = { find(all = false) }
+            else if (sources.isEmpty()) {
                 pauseFacts.text = getString(R.string.finding_sources)
                 pauseFacts.visibility = View.VISIBLE
                 bar.isIndeterminate = true
                 showControls(null)
-                find()
+                find(all = false)
             }
         }
         // The stream starts at once from what's known here (the intent, or the library saved on the TV) instead of
@@ -1274,6 +1292,26 @@ class PlayerActivity : Screen() {
         audioChosenByViewer = false
         subsPicked = false
         failedAudio.clear()
+    }
+
+    private fun isClip(): Boolean {
+        if (isTrailer || sources.isEmpty() || isLiveType(type) || player.isCurrentMediaItemLive) return false
+        val remembered = findSources != null && !askedAll
+        return placeholderClip(player.duration, sources[at].stream.size, runtimeMs(intent.getStringExtra("runtime"))) ||
+            (remembered && LastSource.otherVideo(rememberedMs, player.duration))
+    }
+
+    /** The debrid service doesn't have this file yet: on to the next in the order, from every add-on this time. */
+    private fun skipClip() {
+        started = false // the resume point stays the film's, not the clip's
+        if (!askedAll) {
+            askedAll = true
+            resolvingStreams?.cancel()
+            resolvingStreams = null
+            sources = sources.take(at + 1)
+            findSources = { lookUp?.invoke(true) }
+        }
+        next(Failure.NOT_READY)
     }
 
     /** This source failed: the next one from the same second or, with none left, the list to choose from. */

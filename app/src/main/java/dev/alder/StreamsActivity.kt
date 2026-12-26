@@ -285,12 +285,11 @@ class StreamsActivity : Screen() {
             }
 
             // Keep add-on order when earlier ones answer promptly; after 800 ms, a playable later answer can start. By size,
-            // every add-on gets a second, as any of them can have the largest file.
+            // the first add-on with a source to play starts its largest.
             val bySize = StreamsResolver.bySize(this, intent.getIntExtra("maxHeight", 0))
             fun tryStart(allowGaps: Boolean = false) {
                 if (started || pick || listed || stopped || isFinishing || isDestroyed) return
-                if (bySize && !allowGaps && answers.any { it == null }) return
-                val ready = readyStreams(answers, allowGaps)
+                val ready = readyStreams(answers, allowGaps || bySize)
                 val best = rank(ready.filter { it.isVideo && it.playableOn(tv) && wanted(it) }, videoId)
                 if (best.isEmpty() && answers.any { it == null }) return
                 if (best.isEmpty()) return showList()
@@ -314,7 +313,7 @@ class StreamsActivity : Screen() {
                         tryStart()
                         if (!started && !waitingForEarlier && readyStreams(answers, true).any { it.isVideo && it.playableOn(tv) && wanted(it) }) {
                             waitingForEarlier = true
-                            main.postDelayed({ tryStart(allowGaps = true) }, StreamsResolver.waitMs(bySize))
+                            main.postDelayed({ tryStart(allowGaps = true) }, 800)
                         }
                     }
                 }

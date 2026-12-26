@@ -553,6 +553,7 @@
     <string name="error_sign_in">reconnectez-vous à Stremio</string>
     <string name="error_response">réponse non valide</string>
     <string name="error_missing">plus disponible</string>
+    <string name="failure_not_ready">pas encore disponible sur le service debrid</string>
     <string name="error_format">format incompatible ou illisible</string>
     <string name="error_network">erreur réseau</string>
     <string name="library_edit_failed">Impossible d’enregistrer le statut de visionnage</string>
@@ -569,6 +570,7 @@
     <string name="failure_advice_server">Le service rencontre un problème. Réessayez plus tard.</string>
     <string name="failure_advice_response">Si cela continue, mettez à jour ou retirez l\'extension dans Stremio.</string>
     <string name="failure_advice_missing">Essayez une autre extension ou une autre source.</string>
+    <string name="failure_advice_not_ready">Choisissez une autre source ou réessayez celle-ci plus tard.</string>
     <string name="failure_advice_format">Essayez une autre source.</string>
     <string name="failure_advice_network">Vérifiez votre connexion Internet, puis réessayez.</string>
     <string name="failure_advice_web_page">L\'extension a peut-être changé d\'adresse ou fermé : mettez-la à jour ou retirez-la dans Stremio.</string>
