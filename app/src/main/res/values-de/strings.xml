@@ -148,6 +148,12 @@
     <string name="player_sleep_paused">Der Sleep-Timer hat die Wiedergabe angehalten.</string>
     <string name="skip_intro">Intro überspringen</string>
     <string name="skip_recap">Rückblick überspringen</string>
+    <string name="skip_intros">Intros überspringen</string>
+    <string name="skip_intros_hint">Intro und Rückblick einer Serie, wenn ihre Zeiten bekannt sind</string>
+    <string name="skip_intros_auto">Von selbst</string>
+    <string name="skip_intros_button">Mit einer Taste</string>
+    <string name="intro_skipped">Intro übersprungen  ·  Rückgängig</string>
+    <string name="recap_skipped">Rückblick übersprungen  ·  Rückgängig</string>
     <string name="player_seek">Spulen</string>
     <string name="player_audio_subtitles">Audio und Untertitel</string>
     <string name="player_speed">Wiedergabegeschwindigkeit</string>

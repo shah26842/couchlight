@@ -153,6 +153,12 @@
     <string name="player_sleep_paused">أوقف مؤقت النوم التشغيل مؤقتًا.</string>
     <string name="skip_intro">تخطّي المقدّمة</string>
     <string name="skip_recap">تخطّي الملخّص</string>
+    <string name="skip_intros">تخطي المقدمات</string>
+    <string name="skip_intros_hint">مقدمة المسلسل وملخصه، عندما تكون أوقاتهما معروفة</string>
+    <string name="skip_intros_auto">تلقائيًا</string>
+    <string name="skip_intros_button">بزر</string>
+    <string name="intro_skipped">تم تخطي المقدمة  ·  تراجع</string>
+    <string name="recap_skipped">تم تخطي الملخص  ·  تراجع</string>
     <string name="player_seek">تقديم أو ترجيع</string>
     <string name="player_audio_subtitles">الصوت والترجمة</string>
     <string name="player_speed">سرعة التشغيل</string>

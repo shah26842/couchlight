@@ -149,6 +149,12 @@
     <string name="player_sleep_paused">El temporizador pausó la reproducción.</string>
     <string name="skip_intro">Saltar intro</string>
     <string name="skip_recap">Saltar resumen</string>
+    <string name="skip_intros">Saltar intros</string>
+    <string name="skip_intros_hint">La intro y el resumen de una serie, cuando se conocen sus tiempos</string>
+    <string name="skip_intros_auto">Automáticamente</string>
+    <string name="skip_intros_button">Con un botón</string>
+    <string name="intro_skipped">Intro saltada  ·  Deshacer</string>
+    <string name="recap_skipped">Resumen saltado  ·  Deshacer</string>
     <string name="player_seek">Avanzar o retroceder</string>
     <string name="player_audio_subtitles">Audio y subtítulos</string>
     <string name="player_speed">Velocidad de reproducción</string>

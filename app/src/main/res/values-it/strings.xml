@@ -149,6 +149,12 @@
     <string name="player_sleep_paused">Il timer di spegnimento ha messo in pausa.</string>
     <string name="skip_intro">Salta intro</string>
     <string name="skip_recap">Salta riassunto</string>
+    <string name="skip_intros">Salta le sigle</string>
+    <string name="skip_intros_hint">La sigla e il riassunto di una serie, quando i tempi sono noti</string>
+    <string name="skip_intros_auto">Automaticamente</string>
+    <string name="skip_intros_button">Con un pulsante</string>
+    <string name="intro_skipped">Sigla saltata  ·  Annulla</string>
+    <string name="recap_skipped">Riassunto saltato  ·  Annulla</string>
     <string name="player_seek">Avanza o torna indietro</string>
     <string name="player_audio_subtitles">Audio e sottotitoli</string>
     <string name="player_speed">Velocità di riproduzione</string>

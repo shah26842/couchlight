@@ -149,6 +149,12 @@
     <string name="player_sleep_paused">La minuterie de veille a mis la lecture en pause.</string>
     <string name="skip_intro">Passer l’intro</string>
     <string name="skip_recap">Passer le récap</string>
+    <string name="skip_intros">Passer les génériques</string>
+    <string name="skip_intros_hint">Le générique et le résumé d\'une série, quand leurs temps sont connus</string>
+    <string name="skip_intros_auto">Automatiquement</string>
+    <string name="skip_intros_button">Avec un bouton</string>
+    <string name="intro_skipped">Générique passé  ·  Annuler</string>
+    <string name="recap_skipped">Résumé passé  ·  Annuler</string>
     <string name="player_seek">Avancer ou reculer</string>
     <string name="player_audio_subtitles">Audio et sous-titres</string>
     <string name="player_speed">Vitesse de lecture</string>

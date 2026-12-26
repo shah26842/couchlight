@@ -151,6 +151,12 @@
     <string name="player_sleep_paused">The sleep timer paused playback.</string>
     <string name="skip_intro">Skip intro</string>
     <string name="skip_recap">Skip recap</string>
+    <string name="skip_intros">Skip intros</string>
+    <string name="skip_intros_hint">A series\' intro and recap, when their times are known</string>
+    <string name="skip_intros_auto">By itself</string>
+    <string name="skip_intros_button">With a button</string>
+    <string name="intro_skipped">Intro skipped  ·  Undo</string>
+    <string name="recap_skipped">Recap skipped  ·  Undo</string>
     <string name="player_seek">Seek</string>
     <string name="player_audio_subtitles">Audio &amp; subtitles</string>
     <string name="player_speed">Playback speed</string>

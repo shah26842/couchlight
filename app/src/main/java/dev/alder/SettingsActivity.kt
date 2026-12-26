@@ -133,6 +133,11 @@ object Settings {
     /** Settings › Source list: true shows each source as its add-on wrote it, in a wider list. */
     fun addonText(c: Context) = prefs(c).getBoolean("addonText", false)
     /** Settings › Sort sources: true lists the largest file first, and Play starts it (see StreamsResolver.rankBySize). */
+    fun skipIntros(c: Context) = when (prefs(c).getString("skipIntros", "")) {
+        "button" -> SkipMode.BUTTON
+        "off" -> SkipMode.OFF
+        else -> SkipMode.AUTO
+    }
     fun sourcesBySize(c: Context) = prefs(c).getBoolean("sourcesBySize", true)
     fun matchFrameRate(c: Context) = prefs(c).getBoolean("matchFrameRate", true)
     fun decodeAudio(c: Context) = prefs(c).getBoolean("decodeAudio", false)
@@ -295,6 +300,8 @@ class SettingsActivity : Screen() {
             listOf(false to getString(R.string.source_list_clean), true to getString(R.string.source_list_addon))),
         Choice("sourcesBySize", getString(R.string.source_sort), getString(R.string.source_sort_hint),
             listOf(true to getString(R.string.streams_size), false to getString(R.string.streams_best_match))),
+        Choice("skipIntros", getString(R.string.skip_intros), getString(R.string.skip_intros_hint),
+            listOf("" to getString(R.string.skip_intros_auto), "button" to getString(R.string.skip_intros_button), "off" to off)),
         // Alder, then each video app on this TV by its own name.
         Choice("videoPlayer", getString(R.string.video_player), getString(R.string.video_player_hint),
             listOf("" to getString(R.string.video_player_alder)) + ExternalPlayer.installed(this)),

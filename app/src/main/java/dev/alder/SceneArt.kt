@@ -10,53 +10,51 @@ import android.graphics.PorterDuffXfermode
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
+import kotlin.math.roundToInt
 
 /**
- * A title page's backdrop: the art smaller, whole, in the top right corner, melting into a dark colour taken from the
- * art itself. The words and buttons sit on that colour instead of on the picture, so no art can get in their way.
+ * A title page's backdrop: the art over the whole screen, melting into a dark colour taken from the art itself towards
+ * the bottom and around the words. They sit on that colour instead of on the picture, so no art can get in their way.
  * Painted once per picture, so the GPU draws one layer instead of the art and its shades.
  */
-internal object CornerArt {
-    private const val SHARE = 0.70f // of the screen's width and height
-    private const val LEFT_FADE = 0.34f // of the art's width
-    private const val BOTTOM_FADE = 0.42f // of the art's height
+internal object SceneArt {
+    private const val BOTTOM_FADE = 0.62f // of the screen's height
     private const val CLOCK_SHADE = 0x73000000
 
-    // Where the words are, as an oval in shares of the screen: no art inside [WORDS_CLEAR] of it, all of it at its edge.
-    private const val WORDS_Y = 0.62f
-    private const val WORDS_W = 0.80f
-    private const val WORDS_H = 0.60f
-    private const val WORDS_CLEAR = 0.68f
+    // Where the words are, as an oval from the left edge, in shares of the screen: no art inside [WORDS_CLEAR] of it.
+    private const val WORDS_Y = 0.80f
+    private const val WORDS_W = 1.02f
+    private const val WORDS_H = 0.82f
+    private const val WORDS_CLEAR = 0.50f
 
-    // A fade that starts and ends gently (3t² - 2t³), so neither edge shows as a line.
-    private val STOPS = FloatArray(9) { it / 8f }
-    private val EASED = IntArray(9) { val t = it / 8f; (255 * t * t * (3 - 2 * t)).toInt() shl 24 }
+    // A long fade that starts and ends very gently (6t⁵ - 15t⁴ + 10t³), so neither end shows as a line.
+    private const val STEPS = 24
+    private val STOPS = FloatArray(STEPS + 1) { it / STEPS.toFloat() }
+    private val EASED = IntArray(STEPS + 1) { val t = STOPS[it]; (255 * t * t * t * (t * (6 * t - 15) + 10)).roundToInt() shl 24 }
 
-    fun look(w: Int, h: Int) = Images.Look("corner") { src ->
+    fun look(w: Int, h: Int) = Images.Look("scene") { src ->
         val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)
         canvas.drawColor(samplePixels(src, 32, 18)?.let(::sceneColor) ?: Screen.BASE)
 
-        val art = RectF(w * (1 - SHARE), 0f, w.toFloat(), h * SHARE)
-        val layer = canvas.saveLayer(art, null)
-        val scale = maxOf(art.width() / src.width, art.height() / src.height)
+        val all = RectF(0f, 0f, w.toFloat(), h.toFloat())
+        val layer = canvas.saveLayer(all, null)
+        val scale = maxOf(w / src.width.toFloat(), h / src.height.toFloat())
         val dw = src.width * scale / 2
         val dh = src.height * scale / 2
-        canvas.drawBitmap(src, null, RectF(art.centerX() - dw, art.centerY() - dh, art.centerX() + dw, art.centerY() + dh),
-            Paint(Paint.FILTER_BITMAP_FLAG))
-        val paint = Paint()
+        canvas.drawBitmap(src, null, RectF(w / 2f - dw, h / 2f - dh, w / 2f + dw, h / 2f + dh), Paint(Paint.FILTER_BITMAP_FLAG))
+        val paint = Paint(Paint.DITHER_FLAG)
         paint.shader = LinearGradient(0f, 0f, 0f, h * 0.14f, CLOCK_SHADE, 0, Shader.TileMode.CLAMP)
-        canvas.drawRect(art, paint)
+        canvas.drawRect(all, paint)
         paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
         val fades = listOf(
-            LinearGradient(art.left, 0f, art.left + art.width() * LEFT_FADE, 0f, EASED, STOPS, Shader.TileMode.CLAMP),
-            LinearGradient(0f, art.bottom, 0f, art.bottom - art.height() * BOTTOM_FADE, EASED, STOPS, Shader.TileMode.CLAMP),
-            RadialGradient(0f, 0f, 1f, EASED, FloatArray(9) { WORDS_CLEAR + (1 - WORDS_CLEAR) * STOPS[it] }, Shader.TileMode.CLAMP)
+            LinearGradient(0f, all.bottom, 0f, h * (1 - BOTTOM_FADE), EASED, STOPS, Shader.TileMode.CLAMP),
+            RadialGradient(0f, 0f, 1f, EASED, FloatArray(STEPS + 1) { WORDS_CLEAR + (1 - WORDS_CLEAR) * STOPS[it] }, Shader.TileMode.CLAMP)
                 .apply { setLocalMatrix(Matrix().apply { setScale(w * WORDS_W, h * WORDS_H); postTranslate(0f, h * WORDS_Y) }) },
         )
         for (fade in fades) {
             paint.shader = fade
-            canvas.drawRect(art, paint)
+            canvas.drawRect(all, paint)
         }
         canvas.restoreToCount(layer)
         src.recycle()

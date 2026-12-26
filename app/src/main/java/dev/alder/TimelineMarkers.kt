@@ -4,7 +4,8 @@ import kotlin.math.abs
 
 enum class MarkerType { CHAPTER, INTRO, RECAP, CREDITS }
 
-data class IntroSegment(val label: String, val startMs: Long, val endMs: Long)
+/** [sure]: known well enough to skip without asking, not a guess. */
+data class IntroSegment(val label: String, val startMs: Long, val endMs: Long, val sure: Boolean = true)
 
 data class Marker(
     val timeMs: Long,

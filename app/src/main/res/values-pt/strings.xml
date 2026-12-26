@@ -149,6 +149,12 @@
     <string name="player_sleep_paused">O timer pausou a reprodução.</string>
     <string name="skip_intro">Pular abertura</string>
     <string name="skip_recap">Pular resumo</string>
+    <string name="skip_intros">Pular aberturas</string>
+    <string name="skip_intros_hint">A abertura e o resumo de uma série, quando os tempos são conhecidos</string>
+    <string name="skip_intros_auto">Automaticamente</string>
+    <string name="skip_intros_button">Com um botão</string>
+    <string name="intro_skipped">Abertura pulada  ·  Desfazer</string>
+    <string name="recap_skipped">Resumo pulado  ·  Desfazer</string>
     <string name="player_seek">Avançar ou voltar</string>
     <string name="player_audio_subtitles">Áudio e legendas</string>
     <string name="player_speed">Velocidade de reprodução</string>

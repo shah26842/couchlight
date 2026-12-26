@@ -241,7 +241,7 @@ class DetailsActivity : Screen() {
         super.onCreate(savedInstanceState)
         key = authKey ?: return finish()
         val artWidth = resources.displayMetrics.widthPixels
-        val corner = CornerArt.look(artWidth, resources.displayMetrics.heightPixels)
+        val scene = SceneArt.look(artWidth, resources.displayMetrics.heightPixels)
         heroArt = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP; alpha = 0f }
         hero = FrameLayout(this).apply { clipChildren = false }
         root = FrameLayout(this).apply {
@@ -264,7 +264,7 @@ class DetailsActivity : Screen() {
         setWindowed(root, heroArt, shaded = false)
 
         // The art arrives: a touch close, settling back as the page opens (a transform only, no redraw of the art).
-        (initialArt ?: poster)?.let { Images.load(it, heroArt, artWidth, urgent = true, look = corner) {
+        (initialArt ?: poster)?.let { Images.load(it, heroArt, artWidth, urgent = true, look = scene) {
             heroArt.alpha = 1f; heroArt.scaleX = ARRIVE; heroArt.scaleY = ARRIVE
             heroArt.enter(ART_MS).scaleX(1f).scaleY(1f).start()
             refrost()
@@ -273,7 +273,7 @@ class DetailsActivity : Screen() {
         fun show(m: Meta) {
             meta = m
             val art = m.background ?: initialArt ?: poster
-            if (heroArt.tag != art) Images.load(art, heroArt, artWidth, urgent = true, look = corner) {
+            if (heroArt.tag != art) Images.load(art, heroArt, artWidth, urgent = true, look = scene) {
                 heroArt.enter().alpha(1f).start()
                 refrost()
             }

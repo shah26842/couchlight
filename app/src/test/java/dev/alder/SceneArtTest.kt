@@ -5,7 +5,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.pow
 
-class CornerArtTest {
+class SceneArtTest {
     private fun rgb(color: Int) = listOf(color ushr 16 and 255, color ushr 8 and 255, color and 255)
 
     private fun contrastWithWhite(color: Int): Double {
