@@ -16,6 +16,12 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
+## 2.4
+
+### New
+
+- **Your own database, with your own login.** Sign in to keep a second copy of what you watch, love and dislike. Change the password or sign out whenever you want. **Settings › Storage › My own database**
+
 ## 2.3
 
 ### New

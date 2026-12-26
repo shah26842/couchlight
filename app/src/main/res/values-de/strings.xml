@@ -608,4 +608,19 @@
     <string name="home_button_stop">Ausgeschaltet lassen</string>
     <string name="home_button_about">Couchlight braucht Androids Bedienungshilfen-Berechtigung, um auf die Home-Taste zu reagieren und zu sehen, wann der Startbildschirm des Fernsehers öffnet. Bildschirminhalte kann es nicht lesen. Schalte Couchlight auf der nächsten Seite ein.</string>
     <string name="home_button_no_page">Öffne die Bedienungshilfen in den TV-Einstellungen und schalte Couchlight dort ein.</string>
+    <string name="own_database_email">E-Mail</string>
+    <string name="own_database_password">Passwort</string>
+    <string name="own_database_old_password">Aktuelles Passwort</string>
+    <string name="own_database_new_password">Neues Passwort</string>
+    <string name="own_database_scan">Mit einem Handy im selben WLAN wie dieser Fernseher scannen und dort ausfüllen.</string>
+    <string name="own_database_sign_in_again">Erneut anmelden</string>
+    <string name="own_database_account">%1$s\nNutzer-ID: %2$s</string>
+    <string name="own_database_sync">Jetzt synchronisieren</string>
+    <string name="own_database_syncing">Wird synchronisiert…</string>
+    <string name="own_database_change">Passwort ändern</string>
+    <string name="own_database_changed">Passwort geändert.</string>
+    <string name="own_database_sign_out">Abmelden</string>
+    <string name="own_database_wrong">E-Mail oder Passwort ist falsch.</string>
+    <string name="own_database_refused">Firebase hat abgelehnt: %1$s</string>
+    <string name="own_database_not_allowed">Du bist angemeldet, aber die Regeln der Datenbank lassen diesen Nutzer nicht zu. Nutzer-ID: %1$s</string>
 </resources>

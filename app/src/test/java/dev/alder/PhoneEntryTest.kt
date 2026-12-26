@@ -65,4 +65,10 @@ class PhoneEntryTest {
         assertTrue(phoneEntryPage("<Key>", "L", "B", null).contains("&lt;Key&gt;"))
         assertTrue(phoneEntryPage("T", "L", "B", "Saved & done").contains("Saved &amp; done"))
     }
+
+    @Test fun twoBoxesComeTogetherAndThePasswordIsHidden() {
+        val html = phoneEntryPage("T", listOf(PhoneBox("Email"), PhoneBox("Password", secret = true)), "B", null)
+        assertTrue(html.contains("name=\"text\" autocomplete"))
+        assertTrue(html.contains("name=\"text2\" type=\"password\""))
+    }
 }

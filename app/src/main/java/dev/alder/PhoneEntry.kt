@@ -16,9 +16,9 @@ import java.util.concurrent.atomic.AtomicBoolean
 /**
  * A one-box web page a phone opens from a QR code, for text too long to type with a remote (an API key). It answers
  * only on [path], a random part only the QR carries, and only while it's open; what's typed goes from the phone
- * straight to the TV over the home network. [got] runs on the server's thread with the text, once, then it closes.
+ * straight to the TV over the home network. With more [boxes] their texts come in one, a line each. [got] runs on the server's thread with the text, once, then it closes.
  */
-internal class PhoneEntry(private val page: (saved: Boolean) -> String, private val got: (String) -> Unit) : AutoCloseable {
+internal class PhoneEntry(private val page: (saved: Boolean) -> String, private val boxes: Int = 1, private val got: (String) -> Unit) : AutoCloseable {
     val path = "/" + (1..8).map { ALPHABET[random.nextInt(ALPHABET.length)] }.joinToString("")
     private val server = ServerSocket(0)
     private val delivered = AtomicBoolean(false)
@@ -53,7 +53,8 @@ internal class PhoneEntry(private val page: (saved: Boolean) -> String, private 
         val (method, target) = head.lineSequence().first().split(" ").let { it.getOrNull(0) to it.getOrNull(1) }
         val length = Regex("(?im)^content-length:\\s*(\\d+)").find(head)?.groupValues?.get(1)?.toIntOrNull() ?: 0
         val body = if (length in 1..MAX_BODY) String(ByteArray(length).also { DataInputStream(input).readFully(it) }, Charsets.UTF_8) else ""
-        val typed = if (method == "POST") formValue(body, "text")?.trim()?.takeIf { it.isNotEmpty() } else null
+        val typed = if (method == "POST") (1..boxes).map { formValue(body, boxName(it))?.trim().orEmpty() }
+            .takeIf { texts -> texts.all { it.isNotEmpty() } }?.joinToString("\n") else null
         val accepted = target == path && typed != null && delivered.compareAndSet(false, true)
         val (status, html) = when {
             target != path -> "404 Not Found" to ""
@@ -92,6 +93,8 @@ internal class PhoneEntry(private val page: (saved: Boolean) -> String, private 
     }
 }
 
+private fun boxName(number: Int) = if (number == 1) "text" else "text$number"
+
 /** One field of an HTML form's body ("text=ab%2Bc&x=1" → "ab+c"). */
 internal fun formValue(body: String, name: String): String? = body.split("&").firstNotNullOfOrNull { pair ->
     val (k, v) = pair.split("=", limit = 2).let { it[0] to it.getOrElse(1) { "" } }
@@ -105,16 +108,24 @@ internal fun lanAddress(): String? = runCatching {
         .firstOrNull { it is Inet4Address && it.isSiteLocalAddress }?.hostAddress
 }.getOrNull()
 
-/** The phone's page: one box and a button, or a "saved" note, in the TV's language. Words are escaped. */
-internal fun phoneEntryPage(title: String, label: String, button: String, saved: String?): String {
+/** The phone's page: a box and a button, or a "saved" note, in the TV's language. Words are escaped. */
+internal fun phoneEntryPage(title: String, label: String, button: String, saved: String?): String =
+    phoneEntryPage(title, listOf(PhoneBox(label)), button, saved)
+
+/** A box on the phone's page; [secret] hides what's typed, as for a password. */
+internal class PhoneBox(val label: String, val secret: Boolean = false)
+
+internal fun phoneEntryPage(title: String, boxes: List<PhoneBox>, button: String, saved: String?): String {
     fun esc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
     // The House Lights tokens, as CSS.
     fun css(c: Int) = "rgba(${c shr 16 and 255},${c shr 8 and 255},${c and 255},${"%.2f".format(java.util.Locale.US, (c ushr 24) / 255f)})"
     val base = css(Screen.BASE); val text = css(Screen.TEXT); val text2 = css(Screen.TEXT_2)
     val edge = css(Screen.GLASS_EDGE); val glass = css(Screen.GLASS_EDGE or 0x10000000); val lamp = css(Screen.TUNGSTEN)
     val inner = if (saved != null) "<p>${esc(saved)}</p>"
-        else "<form method=\"post\"><label>${esc(label)}<input name=\"text\" autocomplete=\"off\" autocapitalize=\"off\" " +
-            "spellcheck=\"false\" autofocus></label><button>${esc(button)}</button></form>"
+        else "<form method=\"post\">" + boxes.withIndex().joinToString("") { (i, box) ->
+            "<label>${esc(box.label)}<input name=\"${boxName(i + 1)}\"${if (box.secret) " type=\"password\"" else ""} autocomplete=\"off\" " +
+                "autocapitalize=\"off\" spellcheck=\"false\"${if (i == 0) " autofocus" else ""}></label>"
+        } + "<button>${esc(button)}</button></form>"
     return "<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +
         "<title>${esc(title)}</title><style>body{margin:0;padding:32px 20px;background:$base;color:$text;" +
         "font:17px/1.4 system-ui,sans-serif}h1{font-size:22px;margin:0 0 20px}label{display:block;color:$text2}" +

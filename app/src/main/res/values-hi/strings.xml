@@ -608,4 +608,19 @@
     <string name="home_button_stop">बंद रखें</string>
     <string name="home_button_about">होम बटन पर जवाब देने और टीवी की अपनी होम स्क्रीन खुलने का पता लगाने के लिए Couchlight को Android की सुलभता अनुमति चाहिए। यह स्क्रीन पर मौजूद चीज़ें नहीं पढ़ सकता। खुलने वाले पेज पर Couchlight चालू करें।</string>
     <string name="home_button_no_page">टीवी की सेटिंग में सुलभता खोलें और वहाँ Couchlight चालू करें।</string>
+    <string name="own_database_email">ईमेल</string>
+    <string name="own_database_password">पासवर्ड</string>
+    <string name="own_database_old_password">मौजूदा पासवर्ड</string>
+    <string name="own_database_new_password">नया पासवर्ड</string>
+    <string name="own_database_scan">इस टीवी वाले वाई-फ़ाई पर मौजूद फ़ोन से स्कैन करें, फिर वहाँ भरें।</string>
+    <string name="own_database_sign_in_again">फिर से साइन इन करें</string>
+    <string name="own_database_account">%1$s\nयूज़र आईडी: %2$s</string>
+    <string name="own_database_sync">अभी सिंक करें</string>
+    <string name="own_database_syncing">सिंक हो रहा है…</string>
+    <string name="own_database_change">पासवर्ड बदलें</string>
+    <string name="own_database_changed">पासवर्ड बदल गया।</string>
+    <string name="own_database_sign_out">साइन आउट करें</string>
+    <string name="own_database_wrong">ईमेल या पासवर्ड गलत है।</string>
+    <string name="own_database_refused">Firebase ने मना किया: %1$s</string>
+    <string name="own_database_not_allowed">आप साइन इन हैं, लेकिन डेटाबेस के नियम इस यूज़र को अनुमति नहीं देते। यूज़र आईडी: %1$s</string>
 </resources>

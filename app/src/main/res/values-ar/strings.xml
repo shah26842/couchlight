@@ -624,4 +624,19 @@
     <string name="home_button_stop">إبقاء الإيقاف</string>
     <string name="home_button_about">يحتاج Couchlight إلى إذن إمكانية الوصول في Android للاستجابة لزر الرئيسية ومعرفة وقت فتح الشاشة الرئيسية للتلفاز. لا يمكنه قراءة ما يظهر على الشاشة. شغّل Couchlight في الصفحة التي ستفتح.</string>
     <string name="home_button_no_page">افتح إمكانية الوصول في إعدادات التلفاز وشغّل Couchlight هناك.</string>
+    <string name="own_database_email">البريد الإلكتروني</string>
+    <string name="own_database_password">كلمة المرور</string>
+    <string name="own_database_old_password">كلمة المرور الحالية</string>
+    <string name="own_database_new_password">كلمة المرور الجديدة</string>
+    <string name="own_database_scan">امسح الرمز بهاتف على شبكة واي فاي نفسها، ثم املأ البيانات هناك.</string>
+    <string name="own_database_sign_in_again">سجّل الدخول مجددًا</string>
+    <string name="own_database_account">%1$s\nمعرّف المستخدم: %2$s</string>
+    <string name="own_database_sync">مزامنة الآن</string>
+    <string name="own_database_syncing">جارٍ المزامنة…</string>
+    <string name="own_database_change">تغيير كلمة المرور</string>
+    <string name="own_database_changed">تم تغيير كلمة المرور.</string>
+    <string name="own_database_sign_out">تسجيل الخروج</string>
+    <string name="own_database_wrong">البريد الإلكتروني أو كلمة المرور غير صحيحة.</string>
+    <string name="own_database_refused">رفض Firebase: %1$s</string>
+    <string name="own_database_not_allowed">سجّلت الدخول، لكن قواعد قاعدة البيانات لا تسمح لهذا المستخدم. معرّف المستخدم: %1$s</string>
 </resources>

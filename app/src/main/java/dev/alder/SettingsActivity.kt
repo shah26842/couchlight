@@ -640,13 +640,7 @@ class SettingsActivity : Screen() {
             Group.LANGUAGE -> appLanguageRow()
             Group.HOME -> homeButtonRow()
             Group.STORAGE -> {
-                // Only for an account that has its own database; nobody else ever sees this.
-                authKey?.takeIf(OwnDatabase::isOn)?.let { key ->
-                    val waiting = OwnDatabase.waiting(key)
-                    actionRow(getString(R.string.own_database),
-                        if (waiting == 0) getString(R.string.updates_up_to_date) else getString(R.string.own_database_waiting, waiting),
-                        getString(R.string.own_database_hint)) { showGroup(Group.STORAGE) }
-                }
+                authKey?.let(::ownDatabaseRow)
                 actionRow(getString(R.string.clear_storage), "", getString(R.string.clear_storage_hint)) {
                     choose(getString(R.string.clear_storage_title), listOf(getString(R.string.action_cancel), getString(R.string.action_clear)),
                         getString(R.string.clear_storage_desc)) { choice ->
@@ -734,6 +728,55 @@ class SettingsActivity : Screen() {
                 }) { choose(getString(R.string.unhide_failed), listOf(getString(R.string.action_ok)), getString(R.string.check_connection)) {} }
             }
         }
+    }
+
+    /** The viewer's own copy of their library: sign in, see how it stands, sync, change the password, sign out. */
+    private fun ownDatabaseRow(key: String) {
+        lateinit var value: TextView
+        fun show() {
+            val waiting = OwnDatabase.waiting(key)
+            value.text = when {
+                !OwnDatabase.isOn(key) -> getString(R.string.state_off)
+                OwnDatabase.needsSignIn(key) -> getString(R.string.own_database_sign_in_again)
+                waiting > 0 -> getString(R.string.own_database_waiting, waiting)
+                else -> getString(R.string.updates_up_to_date)
+            } + "  ›"
+        }
+        fun failed(error: Throwable) {
+            show()
+            if (isFinishing) return
+            val refused = (error as? OwnDatabase.Refused)?.reason
+            choose(getString(R.string.own_database), listOf(getString(R.string.action_ok)), when (refused) {
+                null -> getString(R.string.check_connection)
+                "PERMISSION_DENIED" -> getString(R.string.own_database_not_allowed, OwnDatabase.userId(key))
+                "INVALID_LOGIN_CREDENTIALS", "INVALID_PASSWORD", "EMAIL_NOT_FOUND", "INVALID_EMAIL" -> getString(R.string.own_database_wrong)
+                else -> getString(R.string.own_database_refused, refused)
+            }) {}
+        }
+        fun sync() {
+            value.text = getString(R.string.own_database_syncing)
+            background({ OwnDatabase.sync(key, Stremio.library(key)) }, OwnDatabase.sender) { r -> r.fold({ show() }, ::failed) }
+        }
+        fun signIn() = askTwoOnPhone(R.string.own_database, R.string.own_database_email, R.string.own_database_password) { email, password ->
+            background({ OwnDatabase.signIn(key, email, password) }, OwnDatabase.sender) { r -> r.fold({ sync() }, ::failed) }
+        }
+        value = actionRow(getString(R.string.own_database), "", getString(R.string.own_database_hint)) {
+            if (!OwnDatabase.isOn(key) || OwnDatabase.needsSignIn(key)) return@actionRow signIn()
+            choose(getString(R.string.own_database), listOf(getString(R.string.own_database_sync), getString(R.string.own_database_change),
+                getString(R.string.own_database_sign_out)), getString(R.string.own_database_account, OwnDatabase.email(key), OwnDatabase.userId(key))) { i ->
+                when (i) {
+                    0 -> sync()
+                    1 -> askTwoOnPhone(R.string.own_database_change, R.string.own_database_old_password, R.string.own_database_new_password,
+                        firstSecret = true) { old, new ->
+                        background({ OwnDatabase.changePassword(key, old, new) }, OwnDatabase.sender) { r ->
+                            r.fold({ show(); toast(R.string.own_database_changed) }, ::failed)
+                        }
+                    }
+                    2 -> { OwnDatabase.forget(key); show() }
+                }
+            }
+        }
+        show()
     }
 
     /** Couchlight on the Home button. Android asks the viewer to allow it on its own Accessibility page. */

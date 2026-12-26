@@ -14,65 +14,86 @@ import java.net.InetSocketAddress
 import java.util.concurrent.CopyOnWriteArrayList
 
 class OwnDatabaseTest {
-    private val token = "ab".repeat(32)
-    private val requests = CopyOnWriteArrayList<String>()
-    private var answer = 200 to "{}"
+    private class Request(val path: String, val body: String, val signedAs: String?)
+
+    private val requests = CopyOnWriteArrayList<Request>()
+    private var commit = 200 to "{}"
+    private var signIn = 200 to """{"idToken":"id-1","refreshToken":"refresh-1","expiresIn":"3600","localId":"me"}"""
+    private var renew = 200 to """{"id_token":"id-2","refresh_token":"refresh-2","expires_in":"3600"}"""
+    private var titles = "{}"
     private lateinit var server: HttpServer
-    private val realHost = OwnDatabase.host
+    private val realHosts = OwnDatabase.hosts
+    private val store = TestPrefs()
 
     @Before
     fun start() {
         server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         server.createContext("/") { exchange ->
-            requests += exchange.requestBody.readBytes().decodeToString()
-            val (code, body) = answer
+            val path = exchange.requestURI.path
+            requests += Request(path, exchange.requestBody.readBytes().decodeToString(), exchange.requestHeaders.getFirst("Authorization"))
+            val (code, body) = when {
+                path == "/init.json" -> 200 to """{"apiKey":"public"}"""
+                path.contains("accounts:") -> signIn
+                path == "/v1/token" -> renew
+                path.endsWith(":commit") -> commit
+                path.endsWith("/titles") -> 200 to titles
+                else -> 200 to "{}"
+            }
             exchange.sendResponseHeaders(code, body.length.toLong())
             exchange.responseBody.use { it.write(body.toByteArray()) }
         }
         server.start()
-        OwnDatabase.host = "http://127.0.0.1:${server.address.port}"
-        OwnDatabase.init(TestPrefs())
+        val at = "http://127.0.0.1:${server.address.port}"
+        OwnDatabase.hosts = OwnDatabase.Hosts(at, at, at, "$at/init.json")
+        OwnDatabase.init(store)
     }
 
     @After
     fun stop() {
         server.stop(0)
-        OwnDatabase.host = realHost
+        OwnDatabase.hosts = realHosts
         OwnDatabase.init(null as SharedPreferences?)
     }
-
-    private fun tokenItem(value: String = token) =
-        Library.newItem(OwnDatabase.TOKEN_ID, "other", "Couchlight database", null).apply { state.put("video_id", value) }
 
     private fun film(id: String = "tt1", modified: String = "2026-01-01T00:00:00.000Z") =
         Library.newItem(id, "movie", "A Film", null).apply { put("_mtime", modified); state.put("timesWatched", 2) }
 
+    private fun commits() = requests.filter { it.path.endsWith(":commit") }
+    private fun written(request: Request) = JSONObject(request.body).getJSONArray("writes").objects().map { it.getJSONObject("update") }
+        .associate { it.getString("name").substringAfter("/users/me/") to it.getJSONObject("fields") }
+
     @Test
-    fun sendsNothingForAnAccountWithoutTheToken() {
-        OwnDatabase.learn("someone", listOf(film(), tokenItem("not a token")))
+    fun sendsNothingUntilSomeoneSignsIn() {
+        OwnDatabase.learn("someone", listOf(film()))
         OwnDatabase.save("someone", listOf(film()))
-        OwnDatabase.queue("someone", listOf(film()))
         OwnDatabase.send("someone")
         assertFalse(OwnDatabase.isOn("someone"))
         assertTrue(requests.isEmpty())
     }
 
     @Test
-    fun oneAccountsTokenIsNotUsedForAnother() {
-        OwnDatabase.learn("mine", listOf(tokenItem()))
-        OwnDatabase.learn("theirs", listOf(film()))
+    fun oneProfilesSignInIsNotUsedForAnother() {
+        OwnDatabase.signIn("mine", "me@example.com", "secret")
         assertTrue(OwnDatabase.isOn("mine"))
         assertFalse(OwnDatabase.isOn("theirs"))
     }
 
     @Test
-    fun writesTitlesAndMarksAndLeavesOutTheToken() {
-        OwnDatabase.learn("mine", listOf(tokenItem()))
+    fun keepsTheSessionButNeverThePassword() {
+        OwnDatabase.signIn("mine", "me@example.com", "my secret")
+        assertFalse(store.all.values.any { "my secret" in it.toString() })
+        assertFalse(store.all.keys.any { "mine" in it })
+    }
+
+    @Test
+    fun writesTitlesAndMarksAsTheSignedInUser() {
+        OwnDatabase.signIn("mine", "me@example.com", "secret")
         val mark = Library.newItem(Library.notForMeId("series", "tt2"), "other", "A Show", null).also { Library.setNotForMe(it, true) }
-        OwnDatabase.queue("mine", listOf(film(), mark, tokenItem()))
+        OwnDatabase.queue("mine", listOf(film(), mark))
         OwnDatabase.send("mine")
-        val writes = JSONObject(requests.single()).getJSONArray("writes").objects().map { it.getJSONObject("update") }
-            .associate { it.getString("name").substringAfter("/stats/$token/") to it.getJSONObject("fields") }
+        val request = commits().single()
+        assertEquals("Bearer id-1", request.signedAs)
+        val writes = written(request)
         assertEquals(setOf("titles/tt1", "marks/tt2"), writes.keys)
         assertEquals("2", writes.getValue("titles/tt1").getJSONObject("timesWatched").getString("integerValue"))
         assertEquals("tt1", JSONObject(writes.getValue("titles/tt1").getJSONObject("item").getString("stringValue")).getString("_id"))
@@ -82,31 +103,83 @@ class OwnDatabaseTest {
     }
 
     @Test
+    fun syncSendsOnlyWhatTheDatabaseLacksOrHasOlder() {
+        titles = """{"documents":[
+            {"name":"x/users/me/titles/tt1","fields":{"modified":{"stringValue":"2026-01-01T00:00:00.000Z"}}},
+            {"name":"x/users/me/titles/tt2","fields":{"modified":{"stringValue":"2026-01-01T00:00:00.000Z"}}}]}"""
+        OwnDatabase.signIn("mine", "me@example.com", "secret")
+        // The hearts' server isn't part of this test: asked just now.
+        val account = store.all.keys.first { it.startsWith("session/") }.removePrefix("session/")
+        store.edit().putString("likesAt/$account", System.currentTimeMillis().toString()).apply()
+        val library = listOf(film("tt1"), film("tt2", "2026-02-01T00:00:00.000Z"), film("tt3"))
+        OwnDatabase.sync("mine", library)
+        assertEquals(setOf("titles/tt2", "titles/tt3"), written(commits().single()).keys)
+        OwnDatabase.sync("mine", library)
+        assertEquals(1, commits().size)
+    }
+
+    @Test
     fun aRefusedSaveWaitsAndTheNewestOneIsSentLater() {
-        OwnDatabase.learn("mine", listOf(tokenItem()))
-        answer = 403 to """{"error":{"code":403}}"""
+        OwnDatabase.signIn("mine", "me@example.com", "secret")
+        commit = 403 to """{"error":{"code":403,"message":"Missing or insufficient permissions.","status":"PERMISSION_DENIED"}}"""
         OwnDatabase.queue("mine", listOf(film(modified = "2026-01-02T00:00:00.000Z")))
-        assertTrue(runCatching { OwnDatabase.send("mine") }.isFailure)
+        val error = runCatching { OwnDatabase.send("mine") }.exceptionOrNull()
+        assertEquals("PERMISSION_DENIED", (error as OwnDatabase.Refused).reason)
         assertEquals(1, OwnDatabase.waiting("mine"))
         OwnDatabase.queue("mine", listOf(film(modified = "2026-01-01T00:00:00.000Z")))
-        answer = 200 to "{}"
+        commit = 200 to "{}"
         OwnDatabase.send("mine")
-        assertTrue("2026-01-02" in requests.last())
+        assertTrue("2026-01-02" in commits().last().body)
         assertEquals(0, OwnDatabase.waiting("mine"))
     }
 
     @Test
-    fun forgetsTheTokenOnceTheAccountHasNone() {
-        OwnDatabase.learn("mine", listOf(tokenItem()))
+    fun afterARestartTheSessionIsRenewedAndAnEndedOneAsksToSignInAgain() {
+        OwnDatabase.signIn("mine", "me@example.com", "secret")
+        OwnDatabase.init(store) // as after a restart: only what is on disk is left
         OwnDatabase.queue("mine", listOf(film()))
-        OwnDatabase.learn("mine", listOf(film()))
+        OwnDatabase.send("mine")
+        assertEquals("Bearer id-2", commits().single().signedAs)
+
+        OwnDatabase.init(store)
+        renew = 400 to """{"error":{"code":400,"message":"TOKEN_EXPIRED","status":"INVALID_ARGUMENT"}}"""
+        OwnDatabase.queue("mine", listOf(film("tt9")))
+        assertTrue(runCatching { OwnDatabase.send("mine") }.isFailure)
+        assertTrue(OwnDatabase.needsSignIn("mine"))
+        assertEquals(1, OwnDatabase.waiting("mine"))
+        OwnDatabase.signIn("mine", "me@example.com", "new secret")
+        assertFalse(OwnDatabase.needsSignIn("mine"))
+        assertEquals(1, OwnDatabase.waiting("mine")) // kept for the same user
+    }
+
+    @Test
+    fun aWrongPasswordChangesNothing() {
+        signIn = 400 to """{"error":{"code":400,"message":"INVALID_LOGIN_CREDENTIALS"}}"""
+        val error = runCatching { OwnDatabase.signIn("mine", "me@example.com", "wrong") }.exceptionOrNull()
+        assertEquals("INVALID_LOGIN_CREDENTIALS", (error as OwnDatabase.Refused).reason)
         assertFalse(OwnDatabase.isOn("mine"))
-        assertEquals(0, OwnDatabase.waiting("mine"))
+    }
+
+    @Test
+    fun signingOutForgetsEverythingOnTheTv() {
+        OwnDatabase.signIn("mine", "me@example.com", "secret")
+        OwnDatabase.queue("mine", listOf(film()))
+        OwnDatabase.forget("mine")
+        assertTrue(store.all.isEmpty())
+    }
+
+    @Test
+    fun onlyChangedHeartsAndThumbsAreWritten() {
+        fun like(id: String, mark: String) = id to Stremio.Like(id, "Name", "movie", mark)
+        val before = JSONObject("""{"same":"loved","up":"liked","gone":"liked","nowDisliked":"liked"}""")
+        val changes = OwnDatabase.likeChanges(before, mapOf(like("same", "loved"), like("up", "loved"), like("new", "liked")), setOf("nowDisliked"), "now")
+        assertEquals(mapOf("marks/up" to "loved", "marks/new" to "liked", "marks/gone" to "none"),
+            changes.associate { (path, fields) -> path to fields.getJSONObject("mark").getString("stringValue") })
     }
 
     @Test
     fun documentIdsHaveNoSlashes() {
         assertEquals("kitsu:12~a%2Fb%20c%2A", OwnDatabase.documentId("kitsu:12~a/b c*"))
-        assertNull(OwnDatabase.document(tokenItem()))
+        assertNull(OwnDatabase.document(Library.newItem("couchlight:database", "other", "", null)))
     }
 }

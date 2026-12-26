@@ -10,53 +10,139 @@ import java.security.MessageDigest
 import java.util.concurrent.Executors
 
 /**
- * A second copy of the library in our own Firestore database, next to Stremio's.
+ * A second copy of the library in our own Firestore database, next to Stremio's. Off until the viewer signs in with
+ * Firebase Authentication (Settings › Storage); without that nothing is ever sent. The database's rules let in one user
+ * only, so another person's sign-in gets nothing. The TV keeps the session, never the password.
  *
- * It is only for accounts that hold its token: a hidden library item, [TOKEN_ID], with 64 hex digits as its video id.
- * Without that item nothing is ever sent. The database's rules compare the token's SHA-256, so neither this code nor the
- * app file holds anything secret. Saves wait on the TV until the database takes them, and never hold up or fail Stremio's.
+ * The first sync copies the whole library; each later one, every save and every library load send what is newer. Saves
+ * wait on the TV until the database takes them, and never hold up or fail Stremio's. Nothing is ever deleted there.
  *
- * stats/{token}/titles/{id} is a title with its whole library item; stats/{token}/marks/{id} is liked, loved, disliked or none.
+ * users/{uid}/titles/{id} is a title with its whole library item; users/{uid}/marks/{id} is liked, loved, disliked or none.
  */
 internal object OwnDatabase {
-    const val TOKEN_ID = "couchlight:database"
-    private const val OURS = "couchlight:"
+    private const val OURS = "couchlight:" // our own hidden library items: not titles
     private const val DOCUMENTS = "projects/your-project/databases/(default)/documents"
     private const val BATCH = 100
+    private const val LIKES_EVERY_MS = 12 * 3_600_000L
 
-    internal var host = "https://firestore.googleapis.com"
+    /** Where the services are; tests point these at an emulator. */
+    internal class Hosts(
+        val database: String = "https://firestore.googleapis.com",
+        val accounts: String = "https://identitytoolkit.googleapis.com",
+        val sessions: String = "https://securetoken.googleapis.com",
+        // Firebase's public settings for this project. Its API key names the project; it opens nothing by itself.
+        val settings: String = "https://your-project.web.app/__/firebase/init.json",
+    )
+
+    /** Why Firebase refused, by its own code (INVALID_LOGIN_CREDENTIALS, TOKEN_EXPIRED…). */
+    class Refused(val reason: String) : IOException("own database: $reason")
+
+    private class Session(val token: String, val until: Long)
+
+    internal var hosts = Hosts()
     private var prefs: SharedPreferences? = null
-    private val sender = Executors.newSingleThreadExecutor { Thread(it, "own-database").apply { isDaemon = true } }
+    internal val sender = Executors.newSingleThreadExecutor { Thread(it, "own-database").apply { isDaemon = true } }
+    private val sessions = java.util.concurrent.ConcurrentHashMap<String, Session>()
+    @Volatile private var apiKey: String? = null
 
-    fun init(context: Context) {
-        prefs = context.getSharedPreferences("own_database", Context.MODE_PRIVATE)
-    }
+    fun init(context: Context) = init(context.getSharedPreferences("own_database", Context.MODE_PRIVATE))
 
     internal fun init(store: SharedPreferences?) {
         prefs = store
+        sessions.clear()
     }
 
-    // Preferences are named by a hash of the sign-in, as in ProgressSaves, so no file holds the auth key itself.
+    // Preferences are named by a hash of the Stremio sign-in, as in ProgressSaves, so no file holds the auth key itself.
     private fun account(authKey: String) = MessageDigest.getInstance("SHA-256").digest(authKey.toByteArray())
         .joinToString("") { "%02x".format(it) }
 
-    private fun token(authKey: String): String? = prefs?.getString("token/" + account(authKey), null)
+    private fun read(name: String, authKey: String) = prefs?.getString("$name/${account(authKey)}", null)
+    private fun savePrefix(authKey: String) = "save/${account(authKey)}/"
 
-    fun isOn(authKey: String) = token(authKey) != null
+    // ---------- signing in ----------
 
-    fun waiting(authKey: String): Int = "save/${account(authKey)}/".let { prefix -> prefs?.all.orEmpty().keys.count { it.startsWith(prefix) } }
+    fun isOn(authKey: String) = read("session", authKey) != null
+    fun email(authKey: String) = read("email", authKey).orEmpty()
+    fun userId(authKey: String) = read("user", authKey).orEmpty()
+    fun waiting(authKey: String): Int = savePrefix(authKey).let { prefix -> prefs?.all.orEmpty().keys.count { it.startsWith(prefix) } }
 
-    /** Call with the account's whole library: finds the token, or forgets it once the account no longer has one. */
-    fun learn(authKey: String, library: List<JSONObject>) {
+    /** The session ended (a new password, a disabled user): saves wait until the viewer signs in again. */
+    fun needsSignIn(authKey: String) = read("ended", authKey) != null
+
+    /** Blocks. Throws [Refused] for a wrong password and the like. */
+    fun signIn(authKey: String, email: String, password: String) {
+        val answer = account("signInWithPassword", JSONObject().put("email", email).put("password", password))
+        val before = userId(authKey)
+        val user = answer.getString("localId")
+        if (before != user) forget(authKey) // another user's database: nothing of the last one counts there
+        keepSession(authKey, answer.getString("idToken"), answer.getString("refreshToken"), answer.getString("expiresIn"))
+        val id = account(authKey)
+        prefs?.edit()?.putString("email/$id", email)?.putString("user/$id", user)?.apply()
+    }
+
+    /** Blocks. Asks for the [old] password too, since Firebase wants a fresh sign-in for this; it ends every other session. */
+    fun changePassword(authKey: String, old: String, new: String) {
+        val email = email(authKey)
+        val fresh = account("signInWithPassword", JSONObject().put("email", email).put("password", old)).getString("idToken")
+        account("update", JSONObject().put("idToken", fresh).put("password", new))
+        signIn(authKey, email, new)
+    }
+
+    /** Signs out on this TV and drops what still waited. The database keeps what it has. */
+    @Synchronized
+    fun forget(authKey: String) {
         val store = prefs ?: return
-        val found = library.firstOrNull { it.optString("_id") == TOKEN_ID }?.optJSONObject("state")?.optString("video_id")
-            ?.takeIf { Regex("[0-9a-f]{64}").matches(it) }
-        if (found == null) {
-            if (isOn(authKey)) forget(authKey)
-            return
+        val edit = store.edit()
+        val id = account(authKey)
+        for (name in listOf("session", "email", "user", "ended", "sent", "likes", "likesAt")) edit.remove("$name/$id")
+        store.all.keys.filter { it.startsWith(savePrefix(authKey)) }.forEach { edit.remove(it) }
+        edit.apply()
+        sessions.remove(id)
+    }
+
+    private fun account(method: String, body: JSONObject) =
+        answer(Http.post("${hosts.accounts}/v1/accounts:$method?key=${key()}", body.put("returnSecureToken", true).toString()))
+
+    private fun key(): String = apiKey ?: JSONObject(Http.get(hosts.settings, strict = true)).getString("apiKey").also { apiKey = it }
+
+    private fun answer(body: String): JSONObject {
+        val json = JSONObject(body)
+        json.optJSONObject("error")?.let { error ->
+            val said = error.optString("message").substringBefore(' ')
+            throw Refused(if (said == said.uppercase() && said.isNotEmpty()) said else error.optString("status").ifEmpty { "HTTP ${error.optInt("code")}" })
         }
-        if (found != token(authKey)) store.edit().putString("token/" + account(authKey), found).apply()
-        if (waiting(authKey) > 0) sender.execute { runCatching { send(authKey) } }
+        return json
+    }
+
+    private fun keepSession(authKey: String, token: String, refresh: String, seconds: String) {
+        val id = account(authKey)
+        sessions[id] = Session(token, System.currentTimeMillis() + seconds.toLong() * 1000 - 300_000)
+        prefs?.edit()?.putString("session/$id", refresh)?.remove("ended/$id")?.apply()
+    }
+
+    /** A token for the database, renewed when it's nearly an hour old. */
+    private fun token(authKey: String): String {
+        val id = account(authKey)
+        sessions[id]?.takeIf { it.until > System.currentTimeMillis() }?.let { return it.token }
+        val refresh = read("session", authKey) ?: throw Refused("SIGNED_OUT")
+        try {
+            val answer = answer(Http.post("${hosts.sessions}/v1/token?key=${key()}",
+                JSONObject().put("grant_type", "refresh_token").put("refresh_token", refresh).toString()))
+            keepSession(authKey, answer.getString("id_token"), answer.getString("refresh_token"), answer.getString("expires_in"))
+        } catch (e: Refused) {
+            if (e.reason in ENDED) prefs?.edit()?.putString("ended/$id", e.reason)?.apply()
+            throw e
+        }
+        return sessions.getValue(id).token
+    }
+
+    private val ENDED = setOf("TOKEN_EXPIRED", "USER_DISABLED", "USER_NOT_FOUND", "INVALID_REFRESH_TOKEN")
+
+    // ---------- saving ----------
+
+    /** Call with the account's whole library: what is newer than the database's copy goes there, in the background. */
+    fun learn(authKey: String, library: List<JSONObject>) {
+        if (isOn(authKey)) sender.execute { runCatching { sync(authKey, library) } }
     }
 
     /** Keeps [items] for the database and sends them, and whatever still waited, in the background. */
@@ -66,61 +152,119 @@ internal object OwnDatabase {
         sender.execute { runCatching { send(authKey) } }
     }
 
+    /** Sends everything in [library] that the database doesn't have yet, or has an older version of. Blocks. */
+    internal fun sync(authKey: String, library: List<JSONObject>) {
+        knowSent(authKey)
+        val sent = sent(authKey)
+        queue(authKey, library.filter { item -> document(item)?.let { (path, fields) -> modified(fields) > sent.optString(path) } ?: false })
+        send(authKey)
+        runCatching { syncLikes(authKey, library) }
+        send(authKey)
+    }
+
     @Synchronized
-    internal fun queue(authKey: String, items: List<JSONObject>) {
+    internal fun queue(authKey: String, items: List<JSONObject>) = keepWaiting(authKey, items.mapNotNull(::document))
+
+    @Synchronized
+    private fun keepWaiting(authKey: String, documents: List<Pair<String, JSONObject>>) {
         val store = prefs ?: return
         val edit = store.edit()
-        items.mapNotNull(::document).forEach { (path, fields) ->
-            val key = "save/${account(authKey)}/$path"
+        documents.forEach { (path, fields) ->
+            val key = savePrefix(authKey) + path
             val old = store.getString(key, null)?.let { modified(JSONObject(it)) }
             if (old == null || modified(fields) >= old) edit.putString(key, fields.toString())
         }
         edit.apply()
     }
 
-    private fun modified(fields: JSONObject) = fields.getJSONObject("modified").getString("stringValue")
+    private fun modified(fields: JSONObject) = fields.optJSONObject("modified")?.optString("stringValue").orEmpty()
 
-    /** Sends everything that waits; what the database doesn't take stays for next time. */
+    /** Sends everything that waits; what the database doesn't take stays for next time. Blocks. */
     internal fun send(authKey: String) {
-        val token = token(authKey) ?: return
-        val prefix = "save/${account(authKey)}/"
+        if (!isOn(authKey)) return
+        knowSent(authKey)
+        val prefix = savePrefix(authKey)
         val saves = prefs?.all.orEmpty().filterKeys { it.startsWith(prefix) }.mapValues { it.value as String }
         saves.entries.chunked(BATCH).forEach { batch ->
             val writes = batch.map { (key, fields) ->
-                JSONObject().put("update", JSONObject()
-                    .put("name", "$DOCUMENTS/stats/$token/${key.removePrefix(prefix)}").put("fields", JSONObject(fields)))
+                JSONObject().put("update", JSONObject().put("name", home(authKey) + key.removePrefix(prefix)).put("fields", JSONObject(fields)))
             }
-            val answer = Http.post("$host/v1/$DOCUMENTS:commit", JSONObject().put("writes", JSONArray(writes)).toString())
-            JSONObject(answer).optJSONObject("error")?.let { throw IOException("own database: ${it.optInt("code")}") }
-            sent(batch)
+            answer(Http.post("${hosts.database}/v1/$DOCUMENTS:commit", JSONObject().put("writes", JSONArray(writes)).toString(),
+                headers = signed(authKey)))
+            taken(authKey, batch)
         }
     }
 
-    @Synchronized
-    private fun sent(batch: List<Map.Entry<String, String>>) {
-        val store = prefs ?: return
-        val edit = store.edit()
-        batch.forEach { (key, fields) -> if (store.getString(key, null) == fields) edit.remove(key) } // else saved again meanwhile
-        edit.apply()
-    }
+    private fun home(authKey: String) = "$DOCUMENTS/users/${userId(authKey)}/"
+    private fun signed(authKey: String) = mapOf("Authorization" to "Bearer ${token(authKey)}")
 
     @Synchronized
-    fun forget(authKey: String) {
+    private fun taken(authKey: String, batch: List<Map.Entry<String, String>>) {
         val store = prefs ?: return
-        val edit = store.edit().remove("token/" + account(authKey))
-        store.all.keys.filter { it.startsWith("save/${account(authKey)}/") }.forEach(edit::remove)
-        edit.apply()
+        val edit = store.edit()
+        val sent = sent(authKey)
+        batch.forEach { (key, fields) ->
+            if (store.getString(key, null) == fields) edit.remove(key) // else saved again meanwhile
+            sent.put(key.removePrefix(savePrefix(authKey)), modified(JSONObject(fields)))
+        }
+        edit.putString("sent/${account(authKey)}", sent.toString()).apply()
     }
+
+    /** What the database has, as far as this TV knows: document path to when it was changed. */
+    private fun sent(authKey: String) = JSONObject(read("sent", authKey) ?: "{}")
+    private fun keepSent(authKey: String, sent: JSONObject) = prefs?.edit()?.putString("sent/${account(authKey)}", sent.toString())?.apply()
+
+    /** Asks the database itself once after signing in, so an older copy never replaces a newer one. */
+    private fun knowSent(authKey: String) {
+        if (read("sent", authKey) == null) keepSent(authKey, stored(authKey))
+    }
+
+    private fun stored(authKey: String): JSONObject {
+        val found = JSONObject()
+        for (kind in listOf("titles", "marks")) {
+            var page = ""
+            do {
+                val answer = answer(Http.get("${hosts.database}/v1/${home(authKey)}$kind?pageSize=300&mask.fieldPaths=modified&pageToken=" +
+                    URLEncoder.encode(page, "UTF-8"), headers = signed(authKey)))
+                answer.optJSONArray("documents")?.objects().orEmpty().forEach { doc ->
+                    found.put(kind + "/" + doc.getString("name").substringAfterLast('/'), modified(doc.optJSONObject("fields") ?: JSONObject()))
+                }
+                page = answer.optString("nextPageToken")
+            } while (page.isNotEmpty())
+        }
+        return found
+    }
+
+    /** Hearts and thumbs, which Stremio keeps outside the library: twice a day, only the ones that changed. */
+    private fun syncLikes(authKey: String, library: List<JSONObject>) {
+        val last = read("likesAt", authKey)?.toLongOrNull() ?: 0
+        if (System.currentTimeMillis() - last < LIKES_EVERY_MS) return
+        val disliked = Library.notForMe(library)
+        fun askAgainIn(ms: Long) = prefs?.edit()
+            ?.putString("likesAt/${account(authKey)}", (System.currentTimeMillis() - LIKES_EVERY_MS + ms).toString())?.apply()
+        askAgainIn(3_600_000) // that server is often slow: a failure waits an hour, not until the next library load
+        val now = Stremio.likes(authKey).filter { it.id !in disliked }.associateBy { it.id }
+        val before = JSONObject(read("likes", authKey) ?: "{}")
+        keepWaiting(authKey, likeChanges(before, now, disliked, Library.now()))
+        prefs?.edit()?.putString("likes/${account(authKey)}", JSONObject(now.mapValues { it.value.mark }).toString())
+            ?.apply()
+        askAgainIn(LIKES_EVERY_MS)
+    }
+
+    internal fun likeChanges(before: JSONObject, now: Map<String, Stremio.Like>, disliked: Set<String>, at: String): List<Pair<String, JSONObject>> =
+        now.values.filter { before.optString(it.id) != it.mark }.map { mark(it.id, it.name, it.type, it.mark, at) } +
+            before.keys().asSequence().filter { it !in now && it !in disliked }.map { mark(it, "", "", "none", at) }
+
+    // ---------- documents ----------
+
+    private fun mark(id: String, name: String, type: String, mark: String, modified: String) = "marks/" + documentId(id) to
+        JSONObject().put("name", string(name)).put("type", string(type)).put("mark", string(mark)).put("modified", string(modified))
 
     /** Where [item] goes, and as what; null for our own hidden items that aren't about a title. */
     internal fun document(item: JSONObject): Pair<String, JSONObject>? {
         val id = item.optString("_id")
         Library.notForMeTitle(id)?.let { (type, title) ->
-            return "marks/" + documentId(title) to JSONObject()
-                .put("name", string(item.optString("name")))
-                .put("type", string(type))
-                .put("mark", string(if (item.state.optInt("flaggedWatched") > 0) "disliked" else "none"))
-                .put("modified", string(item.optString("_mtime")))
+            return mark(title, item.optString("name"), type, if (item.state.optInt("flaggedWatched") > 0) "disliked" else "none", item.optString("_mtime"))
         }
         if (id.isEmpty() || id.startsWith(OURS)) return null
         return "titles/" + documentId(id) to JSONObject()
@@ -135,7 +279,7 @@ internal object OwnDatabase {
 
     private fun string(value: String) = JSONObject().put("stringValue", value)
 
-    /** A slash would start a new level. The same form as the import script's, so both write to one document. */
+    /** A slash would start a new level. */
     internal fun documentId(id: String) = URLEncoder.encode(id, "UTF-8")
         .replace("+", "%20").replace("*", "%2A").replace("%7E", "~").replace("%3A", ":")
 }

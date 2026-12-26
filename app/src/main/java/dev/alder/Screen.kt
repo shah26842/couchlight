@@ -643,7 +643,7 @@ abstract class Screen : Activity() {
         }
 
     /** One line of typing (an addon address, an API key) on glass; OK on the keyboard or the button hands it over, trimmed. */
-    protected fun askText(title: Int, action: Int, hint: String? = null, initial: String = "", done: (String) -> Unit) {
+    protected fun askText(title: Int, action: Int, hint: String? = null, initial: String = "", secret: Boolean = false, done: (String) -> Unit) {
         val dialog = android.app.Dialog(this).apply { requestWindowFeature(android.view.Window.FEATURE_NO_TITLE) }
         val field = android.widget.EditText(this).apply {
             this.hint = hint
@@ -651,6 +651,7 @@ abstract class Screen : Activity() {
             setTextColor(TEXT)
             textSize = BODY
             setSingleLine()
+            if (secret) inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
             setText(initial)
             imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
             background = glass(8)
@@ -681,15 +682,26 @@ abstract class Screen : Activity() {
      * Text too long for a remote (an API key), sent from a phone: a QR opens a one-box page served by the TV itself on
      * the home network (PhoneEntry). "Type it instead" falls back to [askText], as does a TV with no network address.
      */
-    protected fun askOnPhone(title: Int, initial: String = "", done: (String) -> Unit) {
+    protected fun askOnPhone(title: Int, initial: String = "", done: (String) -> Unit) = askOnPhone(title, R.string.phone_entry_scan,
+        listOf(PhoneBox(getString(R.string.phone_page_label))), { askText(title, R.string.action_ok, initial = initial, done = done) }) { done(it) }
+
+    /** Two texts at once, the second one hidden ([firstSecret]: the first too): a sign-in, or an old and a new password. */
+    protected fun askTwoOnPhone(title: Int, first: Int, second: Int, firstSecret: Boolean = false, done: (String, String) -> Unit) =
+        askOnPhone(title, R.string.own_database_scan, listOf(PhoneBox(getString(first), firstSecret), PhoneBox(getString(second), true)), {
+            askText(first, R.string.action_ok, secret = firstSecret) { one ->
+                if (one.isNotEmpty()) askText(second, R.string.action_ok, secret = true) { two -> if (two.isNotEmpty()) done(one, two) }
+            }
+        }) { typed -> done(typed.substringBefore('\n'), typed.substringAfter('\n')) }
+
+    private fun askOnPhone(title: Int, scan: Int, boxes: List<PhoneBox>, type: () -> Unit, done: (String) -> Unit) {
         val dialog = android.app.Dialog(this).apply { requestWindowFeature(android.view.Window.FEATURE_NO_TITLE) }
         val entry = runCatching {
             PhoneEntry({ saved ->
-                phoneEntryPage(getString(title), getString(R.string.phone_page_label), getString(R.string.phone_page_send),
+                phoneEntryPage(getString(title), boxes, getString(R.string.phone_page_send),
                     if (saved) getString(R.string.phone_page_saved) else null)
-            }) { typed -> main.post { if (dialog.isShowing) dialog.dismiss(); done(typed) } }
+            }, boxes.size) { typed -> main.post { if (dialog.isShowing) dialog.dismiss(); done(typed) } }
         }.getOrNull()
-        val url = entry?.url ?: run { entry?.close(); return askText(title, R.string.action_ok, initial = initial, done = done) }
+        val url = entry?.url ?: run { entry?.close(); return type() }
         phoneEntry?.close()
         phoneEntry = entry
         val back = currentFocus // the row that opened it, so the remote stays there when the phone sends the text
@@ -699,11 +711,11 @@ abstract class Screen : Activity() {
             back?.requestFocus()
         }
         val typeInstead = pill(R.string.phone_entry_type).apply {
-            setOnClickListener { dialog.dismiss(); askText(title, R.string.action_ok, initial = initial, done = done) }
+            setOnClickListener { dialog.dismiss(); type() }
         }
         dialog.setContentView(column(Gravity.CENTER,
             text(title, BODY, bold = true),
-            text(R.string.phone_entry_scan, SMALL, color = TEXT_2).apply { gravity = Gravity.CENTER }.marginTop(8),
+            text(scan, SMALL, color = TEXT_2).apply { gravity = Gravity.CENTER }.marginTop(8),
             ImageView(this).apply {
                 setImageBitmap(qrBitmap(url, dp(180)))
                 background = rounded(TEXT, 12)

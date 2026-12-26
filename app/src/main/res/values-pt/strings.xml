@@ -612,4 +612,19 @@
     <string name="home_button_stop">Deixar desativado</string>
     <string name="home_button_about">O Couchlight precisa da permissão de Acessibilidade do Android para responder ao botão Início e ver quando a tela inicial da TV abre. Ele não consegue ler o que está na tela. Ative o Couchlight na página que se abre.</string>
     <string name="home_button_no_page">Abra Acessibilidade nas configurações da TV e ative o Couchlight.</string>
+    <string name="own_database_email">E-mail</string>
+    <string name="own_database_password">Senha</string>
+    <string name="own_database_old_password">Senha atual</string>
+    <string name="own_database_new_password">Nova senha</string>
+    <string name="own_database_scan">Escaneie com um celular no mesmo Wi-Fi desta TV e preencha por lá.</string>
+    <string name="own_database_sign_in_again">Entre novamente</string>
+    <string name="own_database_account">%1$s\nID do usuário: %2$s</string>
+    <string name="own_database_sync">Sincronizar agora</string>
+    <string name="own_database_syncing">Sincronizando…</string>
+    <string name="own_database_change">Mudar senha</string>
+    <string name="own_database_changed">Senha alterada.</string>
+    <string name="own_database_sign_out">Sair</string>
+    <string name="own_database_wrong">E-mail ou senha incorretos.</string>
+    <string name="own_database_refused">O Firebase recusou: %1$s</string>
+    <string name="own_database_not_allowed">Você entrou, mas as regras do banco de dados não permitem este usuário. ID do usuário: %1$s</string>
 </resources>
