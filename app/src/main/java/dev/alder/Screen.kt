@@ -32,6 +32,7 @@ import android.widget.TextView
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import kotlin.concurrent.thread
+import org.json.JSONObject
 
 /**
  * A title's art, sharp, fading out into the glass on its left (under the text) and towards the bottom, from
@@ -472,9 +473,10 @@ abstract class Screen : Activity() {
 
     /**
      * Likes a title, or marks it "Not for me" (![like]), in the account, or takes that mark away, and says so on screen.
-     * A title has one of the two at most, so setting one takes the other away.
+     * A title has one of the two at most, so setting one takes the other away. "Not for me" also takes the title out of
+     * the library; [done] gets it when its place there changed.
      */
-    internal fun saveMark(profile: Profile, type: String, id: String, name: String, poster: String?, like: Boolean, on: Boolean, done: () -> Unit) {
+    internal fun saveMark(profile: Profile, type: String, id: String, name: String, poster: String?, like: Boolean, on: Boolean, done: (JSONObject?) -> Unit) {
         val liked = Library.savedLiked(this, profile.id)
         val notForMe = Library.savedNotForMe(this, profile.id)
         fun mark(like: Boolean, on: Boolean) {
@@ -484,8 +486,9 @@ abstract class Screen : Activity() {
         background({
             if (on && id in (if (like) notForMe else liked)) mark(!like, false)
             mark(like, on)
+            if (!like || (on && id in notForMe)) Stremio.setDisliked(profile.authKey, id, !like && on) else null
         }) { result ->
-            result.fold({
+            result.fold({ title ->
                 Library.saveLiked(this, profile.id, if (like && on) liked + id else if (like || on) liked - id else liked)
                 Library.saveNotForMe(this, profile.id, if (!like && on) notForMe + id else if (!like || on) notForMe - id else notForMe)
                 // Stremio keeps likes on a server that often doesn't answer. Ours is saved, so theirs may fail.
@@ -495,7 +498,7 @@ abstract class Screen : Activity() {
                     like -> if (on) R.string.like_saved else R.string.like_undone
                     else -> if (on) R.string.not_for_me_saved else R.string.not_for_me_undone
                 })
-                done()
+                done(title)
             }) { error ->
                 val reason = failureOf(error)
                 FailureLog.record(FailureLog.Operation.LIBRARY_EDIT, reason)

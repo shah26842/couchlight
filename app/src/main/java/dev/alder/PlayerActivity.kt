@@ -1261,7 +1261,7 @@ class PlayerActivity : Screen() {
             val nextId = nextVideo(onlyAired = false)?.id ?: intent.getStringExtra("nextVideoId")
             commitStopCheckpoint(
                 record = {
-                    Library.record(current, videoId, position, duration, (position - startAt).coerceAtLeast(0))
+                    recordProgress(current, position, duration, (position - startAt).coerceAtLeast(0))
                     val videos = meta?.videos
                     if (videos != null && current.optJSONObject("state")?.optInt("flaggedWatched") == 1) Library.markWatched(current, videos, videoId)
                     current
@@ -1477,6 +1477,16 @@ class PlayerActivity : Screen() {
         }
     }
 
+    private fun disliked(): Boolean =
+        Profiles.active(this)?.takeIf { it.authKey == authKey }?.let { libraryId in Library.savedNotForMe(this, it.id) } == true
+
+    private fun recordProgress(item: JSONObject, position: Long, duration: Long, played: Long) {
+        val listed = Library.inList(item)
+        Library.record(item, videoId, position, duration, played, ::disliked)
+        if (listed || !Library.inList(item)) return
+        Profiles.active(this)?.takeIf { it.authKey == authKey }?.let { Library.recordListDate(Library.listDates(this, it.id), item) }
+    }
+
     private fun record(): JSONObject? {
         // Nothing is saved until a picture shows: a source that never starts would otherwise reset the resume point.
         // Live TV has no progress to keep, nor does a channel or event whose stream doesn't say it's live.
@@ -1488,7 +1498,7 @@ class PlayerActivity : Screen() {
         // Only real viewing counts as watched time: a seek moves the position by more than a tick allows.
         val played = (position - lastPosition).takeIf { it in 1..TICK * 2 } ?: 0
         lastPosition = position
-        Library.record(item, videoId, position, duration, played)
+        recordProgress(item, position, duration, played)
         val videos = meta?.videos
         if (!tickedWatched && videos != null && item.optJSONObject("state")?.optInt("flaggedWatched") == 1) {
             tickedWatched = true
@@ -2185,7 +2195,12 @@ class PlayerActivity : Screen() {
                 if (like) Library.savedLiked(this, profile.id) else Library.savedNotForMe(this, profile.id)
             val button = button(getString(words), icon) {
                 val name = intent.getStringExtra("name").orEmpty()
-                if (profile != null) saveMark(profile, type, libraryId, name, intent.getStringExtra("poster"), like, !on()) { thumbs.forEach { it.second() } }
+                val before = disliked()
+                if (profile != null) saveMark(profile, type, libraryId, name, intent.getStringExtra("poster"), like, !on()) {
+                    // The player saves its own copy of the title, so that has to know too.
+                    if (before != disliked()) item?.let { Library.setDisliked(it, !before) }
+                    thumbs.forEach { it.second() }
+                }
             }
             fun paint() {
                 button.foreground = centred(if (on()) iconOn else icon, 20, if (on()) TUNGSTEN else TEXT)

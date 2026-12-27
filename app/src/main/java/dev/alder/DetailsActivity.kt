@@ -713,7 +713,13 @@ class DetailsActivity : Screen() {
         fun button(like: Boolean, words: Int, undo: Int, icon: Int, iconOn: Int) = profile?.let {
             val on = libraryId in if (like) Library.savedLiked(this, it.id) else Library.savedNotForMe(this, it.id)
             iconButton("", getString(if (on) undo else words), iconRes = if (on) iconOn else icon) {
-                saveMark(it, type, libraryId, meta?.name ?: name, meta?.poster ?: poster, like, !on) { meta?.let(::showHero) }
+                saveMark(it, type, libraryId, meta?.name ?: name, meta?.poster ?: poster, like, !on) { title ->
+                    if (title != null) {
+                        itemChangedHere = true
+                        item = title
+                    }
+                    meta?.let(::showHero)
+                }
             }
         }
         likeButton = button(true, R.string.action_like, R.string.action_undo_like, R.drawable.ic_like, R.drawable.ic_like_on)
@@ -965,8 +971,15 @@ class DetailsActivity : Screen() {
         if (savingEdit) return
         savingEdit = true
         val entry = Library.newItem(libraryId, type, meta?.name ?: name, meta?.poster ?: poster)
+        val profile = Profiles.active(this)?.takeIf { it.authKey == key }
+        val dates = listDates ?: profile?.let { Library.listDates(this, it.id) }
+        val disliked = profile != null && libraryId in Library.savedNotForMe(this, profile.id)
         background({
-            Stremio.editLibrary(key, libraryId, entry, listDates, change)
+            Stremio.editLibrary(key, libraryId, entry, dates) {
+                val before = it.state.optInt("timesWatched")
+                change(it)
+                Library.addWatched(it, before, disliked)
+            }
         }) { result ->
             savingEdit = false
             if (isFinishing) return@background

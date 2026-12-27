@@ -52,6 +52,27 @@ object Library {
         item.put("removed", !on).put("temp", false).put("_mtime", now())
     }
 
+    /**
+     * What you watched goes into the library by itself, once [item] counts as watched more often than [before]. A show
+     * only does so the first time, so one that you took out stays out while you watch on. [disliked] titles never do.
+     */
+    fun addWatched(item: JSONObject, before: Int, disliked: Boolean) {
+        val type = item.optString("type")
+        if (inList(item) || disliked || type == "other" || item.state.optInt("timesWatched") <= before) return
+        if (type == "movie" || before == 0) setInList(item, true)
+    }
+
+    /**
+     * "Not for me" takes a title out of the library, and taking that mark away puts a watched one back. Its history
+     * and its place in Continue Watching stay. Returns whether anything changed.
+     */
+    fun setDisliked(item: JSONObject, on: Boolean): Boolean {
+        if (on != inList(item) || (!on && item.state.optInt("timesWatched") == 0)) return false
+        setInList(item, !on)
+        item.put("temp", on)
+        return true
+    }
+
     internal fun listDates(context: Context, profileId: String): SharedPreferences =
         context.getSharedPreferences("list_dates:$profileId", Context.MODE_PRIVATE)
 
@@ -401,8 +422,11 @@ object Library {
         return after.count { !it.released.isNullOrBlank() && it.released > lastWatched }
     }
 
-    /** Playback progress, called every few seconds. [playedMs] is time actually watched since the last call. */
-    fun record(item: JSONObject, videoId: String, positionMs: Long, durationMs: Long, playedMs: Long) {
+    /**
+     * Playback progress, called every few seconds. [playedMs] is time actually watched since the last call. Once it
+     * counts as watched, the title goes into the library, unless it's [disliked].
+     */
+    fun record(item: JSONObject, videoId: String, positionMs: Long, durationMs: Long, playedMs: Long, disliked: () -> Boolean = { false }) {
         val s = item.state
         val now = now()
         s.put("lastWatched", now)
@@ -421,6 +445,7 @@ object Library {
             s.put("timesWatched", s.optInt("timesWatched") + 1)
             // ponytail: the per-episode "watched" ticks (stremio-core's watched bitfield) aren't written yet,
             // so episodes finished here don't get Stremio's checkmark. Port WatchedBitField when that matters.
+            addWatched(item, s.optInt("timesWatched") - 1, disliked())
         }
         if (item.optBoolean("temp") && s.optInt("timesWatched") == 0) item.put("removed", true)
         if (item.optBoolean("removed")) item.put("temp", true)

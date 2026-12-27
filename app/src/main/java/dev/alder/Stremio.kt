@@ -162,6 +162,15 @@ object Stremio {
         return entry
     }
 
+    /** [Library.setDisliked] for the title in the account. Returns the title when that changed it. */
+    @Synchronized
+    internal fun setDisliked(authKey: String, id: String, on: Boolean): JSONObject? {
+        val entry = library(authKey, listOf(id)).firstOrNull()?.let { JSONObject(it.toString()) } ?: return null
+        if (!Library.setDisliked(entry, on)) return null
+        saveLibrary(authKey, listOf(entry))
+        return entry
+    }
+
     @Synchronized
     internal fun syncProgress(authKey: String) {
         val pending = ProgressSaves.pending(authKey)

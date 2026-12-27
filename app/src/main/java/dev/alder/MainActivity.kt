@@ -2757,7 +2757,10 @@ class MainActivity : Screen() {
                 }
                 like -> saveMark(profile, item.type, item.id, item.name, item.poster, like = true, on = !liked) { }
                 // The card goes with the row's next redraw, once the remote has left the row: it keeps its place until then.
-                notForMe -> saveMark(profile, item.type, item.id, item.name, item.poster, like = false, on = true) { rebuildCatalogs?.invoke() }
+                notForMe -> saveMark(profile, item.type, item.id, item.name, item.poster, like = false, on = true) { title ->
+                    rebuildCatalogs?.invoke()
+                    if (title != null) refreshLibrary?.invoke()
+                }
                 hide -> {
                     Settings.hideRow(this, row.title)
                     showPage(page)
@@ -2769,11 +2772,17 @@ class MainActivity : Screen() {
     /** [change] gets the title's library item and, for a show, its episodes. */
     private fun markWatched(item: Item, change: (JSONObject, List<Video>) -> Unit) {
         val key = profile.authKey
+        val dates = Library.listDates(this, profile.id)
+        val disliked = item.id in Library.savedNotForMe(this, profile.id)
         background({
             val videos = if (item.type == "movie") emptyList() else Stremio.addons(key)
                 .let { it.savedMeta(item.type, item.id, episodes = true) ?: it.meta(item.type, item.id) }?.videos.orEmpty()
             if (item.type != "movie" && videos.isEmpty()) throw java.io.IOException("No episodes for ${item.id}")
-            Stremio.editLibrary(key, item.id, Library.newItem(item.id, item.type, item.name, item.poster)) { change(it, videos) }
+            Stremio.editLibrary(key, item.id, Library.newItem(item.id, item.type, item.name, item.poster), dates) {
+                val before = it.state.optInt("timesWatched")
+                change(it, videos)
+                Library.addWatched(it, before, disliked)
+            }
         }) { result ->
             if (isFinishing) return@background
             result.fold({

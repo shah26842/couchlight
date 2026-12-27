@@ -52,6 +52,7 @@ After that, Couchlight updates itself: **Settings › About › Updates**.
 ### Title pages
 
 - Like and Not for me. A heart from Stremio counts as a like.
+- What you watch goes into My library by itself: a film once it counts as watched, a show from its first watched episode. Not for me keeps a title out, or takes it out.
 - Mark a film, one episode or a whole show as watched, and undo it.
 - A button to choose a source.
 - The name of the selected button shows below it.

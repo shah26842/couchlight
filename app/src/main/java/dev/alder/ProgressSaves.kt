@@ -95,6 +95,11 @@ internal fun applyProgress(checkpoint: JSONObject, remote: JSONObject?): JSONObj
         alreadyWatched && addedWatched > 0 -> addedWatched
         else -> 0
     }
-    if (addedWatches > 0) state.put("timesWatched", state.optInt("timesWatched") + addedWatches)
+    if (addedWatches > 0) {
+        val before = state.optInt("timesWatched")
+        state.put("timesWatched", before + addedWatches)
+        Library.addWatched(merged, before, disliked = !Library.inList(local))
+        merged.put("_mtime", local.optString("_mtime"))
+    }
     return merged
 }
