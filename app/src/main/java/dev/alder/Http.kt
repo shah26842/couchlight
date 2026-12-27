@@ -94,6 +94,11 @@ object Http {
         saved?.listFiles()?.forEach { it.delete() }
     }
 
+    /** Forgets the kept answers that say [what]. */
+    fun forget(what: (String) -> Boolean) {
+        saved?.listFiles()?.forEach { f -> if (runCatching { what(f.readText()) }.getOrDefault(false)) f.delete() }
+    }
+
     // Named by a hash of the request: urls carry addon settings and the body an auth key, so neither is a file name.
     private fun file(url: String, json: String?): File? {
         val dir = saved ?: return null

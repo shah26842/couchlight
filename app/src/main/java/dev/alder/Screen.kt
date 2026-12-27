@@ -136,8 +136,7 @@ abstract class Screen : Activity() {
         if (Http.saved != null) return
         // Pictures load many at a time from a few hosts: keep enough connections open to reuse (Android keeps 5).
         System.setProperty("http.maxConnections", "16")
-        // Disk cache for pictures (and anything else whose server allows caching), and last time's answers.
-        android.net.http.HttpResponseCache.install(java.io.File(cacheDir, "http"), 250L * 1024 * 1024)
+        Images.keepOnDisk(this)
         Http.saved = java.io.File(cacheDir, "answers")
         Http.userAgent = "Alder/${Updates.mine(this)} (Android ${android.os.Build.VERSION.RELEASE}; ${android.os.Build.MODEL})"
     }

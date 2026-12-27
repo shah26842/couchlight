@@ -191,6 +191,16 @@ internal object Slices {
         c.getSharedPreferences("slices", Context.MODE_PRIVATE).edit().remove(id).apply()
     }
 
+    fun forget(c: Context) {
+        found.clear()
+        early.clear()
+        c.getSharedPreferences("slices", Context.MODE_PRIVATE).edit().clear().apply()
+    }
+
+    /** How far along the picture at [url] the clearest face is. */
+    fun faceIn(url: String): Float? =
+        runCatching { load(url)?.let(::faces) }.getOrNull()?.maxByOrNull(::worth)?.takeIf { worth(it) > ENOUGH }?.x
+
     private fun cut(id: String, type: String, wide: String?): Cut? {
         val open = wide?.let { soon { load(it)?.let(::faces) } }
         val posters = (Tmdb.extras(id, type) ?: return null).posters

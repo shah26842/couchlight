@@ -2363,15 +2363,15 @@ class PlayerActivity : Screen() {
         return control
     }
 
-    /** A button with its words below: in line with its outer side at the left or right [edge] of the screen, so long ones stay on it, else in the middle. */
+    /** A button with its words below: in line with its outer side at the left or right [edge] of the screen, so long ones stay on it, else in the middle. The middles of all buttons are in one line: the [primary] one is larger. */
     private fun buttonCell(control: TextView, primary: Boolean = false, edge: Int = Gravity.CENTER_HORIZONTAL) = FrameLayout(this).apply {
         clipChildren = false
         clipToPadding = false
         addView(control, FrameLayout.LayoutParams(dp(if (primary) 50 else 40), dp(if (primary) 50 else 40),
-            Gravity.TOP or Gravity.CENTER_HORIZONTAL))
+            Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(if (primary) 0 else 5) })
         val side = if (edge == Gravity.CENTER_HORIZONTAL) 0 else dp(CELL_SIDE)
         addView(buttonLabels.getValue(control).apply { gravity = Gravity.CENTER_VERTICAL or edge }, FrameLayout.LayoutParams(dp(160), dp(18),
-            Gravity.TOP or edge).apply { topMargin = dp(if (primary) 53 else 48); marginStart = side; marginEnd = side })
+            Gravity.TOP or edge).apply { topMargin = dp(53); marginStart = side; marginEnd = side })
         layoutParams = LinearLayout.LayoutParams(dp(if (primary) 70 else 62), dp(76))
     }
 

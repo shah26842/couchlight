@@ -376,6 +376,10 @@
     <string name="own_database">My own database</string>
     <string name="own_database_waiting">Waiting: %1$d</string>
     <string name="own_database_hint">A second copy of what you watch and mark, in your own database.</string>
+    <!-- For testing; it goes again. -->
+    <string name="reset_cache" translatable="false">Reset cache</string>
+    <string name="reset_cache_hint" translatable="false">Fetches everything again, as on a new TV. Profiles, add-ons and settings stay.</string>
+    <string name="reset_cache_done" translatable="false">Done</string>
     <string name="clear_storage">Clear local storage</string>
     <string name="clear_storage_hint">Removes profiles, settings and saved data from this TV. Stremio accounts stay as they are.</string>
     <string name="clear_storage_title">Clear local storage?</string>

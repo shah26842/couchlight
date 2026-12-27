@@ -16,6 +16,18 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
+## 2.52
+
+### Easier to use
+
+- **Two different pictures of each title.** In Home's rows, the big picture no longer repeats the poster beside it, if the title has another one.
+- **See what came before.** The poster of the title before peeks out behind the one you're on. The next two titles are a bit wider.
+- **Reset cache.** Fetches all pictures again, as on a new TV. Profiles, add-ons and settings stay. **Settings › Storage**
+
+### Fixes
+
+- **Player buttons in one line.** Play is now level with the buttons beside it.
+
 ## 2.51
 
 ### Easier to use

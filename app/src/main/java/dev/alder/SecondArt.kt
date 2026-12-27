@@ -59,6 +59,8 @@ internal object SecondArt {
         return answer
     }
 
+    fun forget(c: Context) { found.clear(); failed.clear(); prefs(c).edit().clear().apply() }
+
     private fun prefs(app: Context) = app.getSharedPreferences("second_art", Context.MODE_PRIVATE)
 
     private fun small(url: String): IntArray? = runCatching {

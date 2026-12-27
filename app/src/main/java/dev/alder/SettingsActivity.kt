@@ -668,6 +668,10 @@ class SettingsActivity : Screen() {
             Group.HOME -> { homeButtonRow(); searchButtonRow() }
             Group.STORAGE -> {
                 authKey?.let(::ownDatabaseRow)
+                var reset: TextView? = null
+                reset = actionRow(getString(R.string.reset_cache), "", getString(R.string.reset_cache_hint)) {
+                    background({ Images.reset(applicationContext) }) { reset?.setText(R.string.reset_cache_done) }
+                }
                 actionRow(getString(R.string.clear_storage), "", getString(R.string.clear_storage_hint)) {
                     choose(getString(R.string.clear_storage_title), listOf(getString(R.string.action_cancel), getString(R.string.action_clear)),
                         getString(R.string.clear_storage_desc)) { choice ->

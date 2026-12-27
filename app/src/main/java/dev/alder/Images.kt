@@ -1,5 +1,6 @@
 package dev.alder
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Handler
@@ -113,6 +114,21 @@ object Images {
         if (task === mine) try { mine.run() } finally { inFlight.remove(key) }
         return runCatching { task.get() }.getOrNull()
     }
+
+    /** For testing: as if no title's pictures had ever been on this TV. Call off the main thread. */
+    fun reset(c: Context) {
+        Slices.forget(c)
+        OpenArt.forget(c)
+        SecondArt.forget(c)
+        Http.forget { "\"backdrops\"" in it || "\"movie_results\"" in it } // what TMDB said about them
+        runCatching { android.net.http.HttpResponseCache.getInstalled()?.delete() }
+        keepOnDisk(c)
+        cards.evictAll()
+        screens.evictAll()
+    }
+
+    /** Downloaded pictures (and anything else whose server allows it) stay on this TV. */
+    fun keepOnDisk(c: Context) = android.net.http.HttpResponseCache.install(java.io.File(c.cacheDir, "http"), 250L * 1024 * 1024)
 
     fun cached(url: String, widthPx: Int, look: Look? = null) = cache(widthPx).get(key(url, widthPx, look)) != null
 
