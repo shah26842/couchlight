@@ -10,8 +10,8 @@ import java.util.concurrent.TimeoutException
  * search still leads somewhere: to titles like the one that's named in it, or of the genre it asks for.
  */
 internal object Descriptions {
-    /** [trouble]: why Gemini didn't answer, when it should have. */
-    class Answer(val titles: List<Meta>, val trouble: Throwable?)
+    /** [trouble]: why Gemini didn't answer, when it should have. [byGemini]: the titles are its own, so it can find more. */
+    class Answer(val titles: List<Meta>, val trouble: Throwable?, val byGemini: Boolean = false)
 
     private const val SOON = 8_000L
     private val asking = Executors.newCachedThreadPool { Thread(it, "description").apply { isDaemon = true } }
@@ -32,7 +32,7 @@ internal object Descriptions {
                 gemini.get()
             }
         }
-        found.getOrNull()?.takeIf { it.isNotEmpty() }?.let { return Answer(it, null) }
+        found.getOrNull()?.takeIf { it.isNotEmpty() }?.let { return Answer(it, null, byGemini = true) }
         return Answer(closest, found.exceptionOrNull()?.let { if (it is ExecutionException) it.cause ?: it else it })
     }
 

@@ -32,6 +32,8 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.exp
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
@@ -220,7 +222,32 @@ internal class PosterWall(private val look: SearchLook) : FrameLayout(look.scree
     private companion object { const val COLUMNS = 5; const val ROWS = 5 }
 }
 
-/** The light along the bottom edge and the bars in it, which follow the voice. */
+/** The light that goes to and fro along a row of dots while something is looked up: where it is, 0 to 1, and how fast it goes. */
+internal class Seeker {
+    var at = 0f; private set
+    private var pace = 0f
+    private var since = 0.0
+
+    /** [start] when it isn't seen yet: it sets out from the left. */
+    fun move(start: Boolean) {
+        val now = System.nanoTime() / 1e9
+        if (start) since = now
+        val turn = (now - since) / SWEEP * PI
+        at = (.5 - .5 * cos(turn)).toFloat()
+        pace = sin(turn).toFloat()
+    }
+
+    /** How much of the light falls on the dot at [place], 0 to 1. It draws a tail behind it, longer the faster it goes. */
+    fun on(place: Float): Float {
+        val ahead = (place - at) * if (pace < 0) -1 else 1
+        val reach = if (ahead > 0) .03f else .03f + .16f * abs(pace)
+        return exp(-(ahead / reach) * (ahead / reach))
+    }
+
+    private companion object { const val SWEEP = 1.3 } // seconds from one end to the other
+}
+
+/** The light along the bottom edge and the dots in it: waves that follow the voice, then a light that goes along them while it looks. */
 @SuppressLint("ViewConstructor")
 internal class VoiceLight(private val look: SearchLook, private val barsLeft: Int) : View(look.screen) {
     enum class State { STILL, LISTENING, FINDING }
@@ -232,7 +259,9 @@ internal class VoiceLight(private val look: SearchLook, private val barsLeft: In
     var level = 0f
 
     private var shown = 0f // follows [level] smoothly
-    private var strength = 0f // follows [state]
+    private var strength = 0f // of the waves; follows [state]
+    private var seeking = 0f // how far the dots have turned from waves to the travelling light
+    private val seeker = Seeker()
     private val bar = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = SearchLook.WARM }
     private val glow = Paint(Paint.DITHER_FLAG)
     private val box = RectF()
@@ -243,13 +272,16 @@ internal class VoiceLight(private val look: SearchLook, private val barsLeft: In
 
     override fun onDraw(canvas: Canvas) {
         shown += (level - shown) * .25f
-        val want = when (state) { State.STILL -> 0f; State.LISTENING -> .45f + .55f * shown; State.FINDING -> .3f }
+        val want = if (state == State.LISTENING) .45f + .55f * shown else 0f
         strength += (want - strength) * .15f
+        seeker.move(start = seeking < .01f)
+        seeking += ((if (state == State.FINDING) 1f else 0f) - seeking) * .1f
 
+        // The glow is under the voice, or goes along with the light that looks.
         canvas.save()
-        canvas.translate(width / 2f, height - look.of(15).toFloat())
-        canvas.scale(width / 2f, look.of(225).toFloat())
-        glow.alpha = (255 * (.22f + (if (state == State.FINDING) .5f else .4f) * strength)).roundToInt()
+        canvas.translate(width * (.5f + (.12f + .76f * seeker.at - .5f) * seeking), height - look.of(15).toFloat())
+        canvas.scale(width * (.5f - .14f * seeking), look.of(225).toFloat())
+        glow.alpha = (255 * (.22f + .4f * strength + .16f * seeking)).roundToInt()
         canvas.drawRect(-1f, -1f, 1f, 1f, glow)
         canvas.restore()
 
@@ -260,10 +292,14 @@ internal class VoiceLight(private val look: SearchLook, private val barsLeft: In
         for (i in 0 until BARS) {
             val wave = abs(sin(i * .55 + time * 5.1) * .6 + sin(i * 1.31 + 1 - time * 3.7) * .4)
             val tall = look.of(5) + look.of(68) * strength * wave.toFloat() * sin((i + .5) / BARS * PI).toFloat()
-            box.set(from + i * each, middle - tall / 2, from + i * each + look.of(4.5), middle + tall / 2)
-            canvas.drawRoundRect(box, look.of(2.5).toFloat(), look.of(2.5).toFloat(), bar)
+            val lit = seeker.on(i / (BARS - 1f)) * seeking
+            val more = look.of(4.5) * lit / 2 // a lit dot is larger, and hops
+            val hop = look.of(13) * lit
+            bar.alpha = (255 * (1 - .68f * seeking * (1 - lit))).roundToInt().coerceIn(0, 255)
+            box.set(from + i * each - more, middle - tall / 2 - more - hop, from + i * each + look.of(4.5) + more, middle + tall / 2 + more - hop)
+            canvas.drawRoundRect(box, look.of(2.5) + more, look.of(2.5) + more, bar)
         }
-        if (isShown && (state != State.STILL || strength > .01f)) postInvalidateOnAnimation()
+        if (isShown && (state != State.STILL || strength > .01f || seeking > .01f)) postInvalidateOnAnimation()
     }
 
     private companion object { const val BARS = 76 }
@@ -539,15 +575,15 @@ internal class SearchKeys(
 
 /**
  * Movies and Shows. The row with the remote is tall, and its title opens from a poster into its wide picture, with its
- * logo, facts and story. The other row waits below or above it, small.
+ * logo, facts and story. The other row waits below or above it, small. A row that can go on ends in a tile for more.
  */
 @SuppressLint("ViewConstructor")
 internal class SearchRows(
     private val look: SearchLook, private val label: (String) -> String,
     private val onFocus: (Meta) -> Unit, private val onOpen: (Meta) -> Unit,
-    private val facts: (Meta) -> String, private val details: (Meta, (Meta) -> Unit) -> Unit,
+    private val facts: (Meta) -> String, private val details: (Meta, (Meta) -> Unit) -> Unit, private val onMore: (String) -> Unit,
 ) : FrameLayout(look.screen) {
-    private inner class Row(val type: String, val name: TextView, var cards: List<Card>) { var at = 0; val y = Slide(); val size = Slide() }
+    private inner class Row(val type: String, val name: TextView, var cards: List<Tile>) { var at = 0; val y = Slide(); val size = Slide() }
 
     /** A value on its way from one place to the next. */
     private class Slide {
@@ -573,7 +609,16 @@ internal class SearchRows(
     }
 
     val isEmpty get() = rows.isEmpty()
-    val first get() = rows.firstOrNull()?.cards?.firstOrNull()?.meta
+    fun has(meta: Meta) = rows.any { row -> row.cards.any { it.key == key(meta) } }
+
+    private fun key(m: Meta) = "${m.type}:${m.id}"
+    private fun moreOf(type: String) = rows.firstOrNull { it.type == type }?.cards?.lastOrNull() as? More
+
+    /** The tile at the end of [type]'s row waits for its titles… */
+    fun looking(type: String) { moreOf(type)?.look() }
+
+    /** …or says why none came; with [again], OK tries once more. */
+    fun tell(type: String, words: String, again: Boolean) { moreOf(type)?.tell(words, again) }
 
     fun clear() {
         glide?.cancel()
@@ -586,23 +631,28 @@ internal class SearchRows(
 
     /**
      * Shows [next]. Titles already there keep their card, and the remote stays on its title once it has moved; until
-     * then it's on the best match, also when a slower add-on brings a better one.
+     * then it's on the best match, also when a slower add-on brings a better one. The rows of the types in [more] end in
+     * the tile that finds more for [query]; once they're there, the remote goes from it to the first of them.
      */
-    fun show(next: List<Pair<String, List<Meta>>>) {
-        fun key(m: Meta) = "${m.type}:${m.id}"
+    fun show(next: List<Pair<String, List<Meta>>>, more: Set<String> = emptySet(), query: String = "") {
+        fun keys(type: String, list: List<Meta>) = list.map(::key) + if (type in more) listOf("more:$type") else emptyList()
         // Once the remote is in a row, a late answer doesn't swap the rows around under it.
         val order = if (moved) next.sortedBy { (type, _) -> rows.indexOfFirst { it.type == type }.let { if (it < 0) rows.size else it } } else next
-        if (order.map { (type, list) -> type to list.map(::key) } == rows.map { row -> row.type to row.cards.map { key(it.meta) } }) return
+        if (order.map { (type, list) -> type to keys(type, list) } == rows.map { row -> row.type to row.cards.map { it.key } }) return
         val had = strip.hasFocus()
         val before = rows
-        val spare = before.flatMap { it.cards }.associateBy { key(it.meta) }.toMutableMap()
+        val spare = before.flatMap { it.cards }.associateBy { it.key }.toMutableMap()
         val on = before.getOrNull(active)?.type
         rows = order.map { (type, list) ->
             val old = before.firstOrNull { it.type == type }
-            val cards = list.map { spare.remove(key(it)) ?: Card(it) }
+            val cards = list.map { spare.remove(key(it)) ?: Card(it) } +
+                if (type in more) listOf(spare.remove("more:$type") ?: More(type, query, list.take(FAN))) else emptyList()
             Row(type, old?.name ?: name(type), cards).apply {
                 if (old != null) { y.aim(old.y.now, true); size.aim(old.size.now, true) }
-                if (moved && old != null) at = placeInRedrawnRow(old.cards.map { key(it.meta) }, old.at, list.map(::key)).coerceAtLeast(0)
+                val tile = old?.cards?.getOrNull(old.at)
+                if (moved && old != null) at = if (tile is More && cards.size > old.cards.size) old.at.also { tile.rest() }
+                    else placeInRedrawnRow(old.cards.map { it.key }, old.at, keys(type, list)).coerceAtLeast(0)
+                if (old != null && cards.size > old.cards.size) (cards.last() as? More)?.rest()
             }
         }
         active = if (moved) rows.indexOfFirst { it.type == on }.coerceAtLeast(0) else 0
@@ -641,7 +691,7 @@ internal class SearchRows(
     }
 
     /** Sets where everything goes; [fresh] cards come in from the right. */
-    private fun aim(fresh: List<Card> = emptyList()) {
+    private fun aim(fresh: List<Tile> = emptyList()) {
         val gap = look.of(12)
         rows.forEachIndexed { r, row ->
             val on = r == active
@@ -664,9 +714,10 @@ internal class SearchRows(
                 val near = card.left.within(-w - gap, look.width.toFloat())
                 card.visibility = if (near || card.isFocused) VISIBLE else INVISIBLE
                 if (card.left.within(-3 * w, look.width + 4 * w)) card.load()
+                else if (!card.left.within(-12 * w, look.width + 12 * w)) card.unload()
                 if (on && i == row.at) card.widen()
             }
-            for (near in listOf(row.at + 1, row.at - 1)) if (on) row.cards.getOrNull(near)?.let { Images.prefetch(it.meta.widePicture(), open) }
+            for (near in listOf(row.at + 1, row.at - 1)) if (on) (row.cards.getOrNull(near) as? Card)?.let { Images.prefetch(it.meta.widePicture(), open) }
         }
     }
 
@@ -687,20 +738,16 @@ internal class SearchRows(
         row.cards.forEach { it.step(t) }
     }
 
-    private inner class Card(val meta: Meta) : FrameLayout(look.screen) {
+    /** One place in a row: as large as a poster, and wide while the remote is on it. */
+    private abstract inner class Tile(val key: String) : FrameLayout(look.screen) {
         val left = Slide(); val top = Slide(); val size = Slide(); val opened = Slide(); val shown = Slide()
-        private val picture = ImageView(look.screen).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
-        private var wide: Wide? = null
-        private var loaded = false
-        private var edge = poster // the card's width as drawn
+        private var edge = poster // the tile's width as drawn
 
         init {
             isFocusable = true
-            contentDescription = "${meta.name}, ${kindAndYear(look.screen, meta)}"
             setBackgroundColor(SearchLook.EMPTY_CARD)
             pivotX = 0f; pivotY = 0f
             look.round(this, 11) { edge }
-            addView(picture, LayoutParams(poster, tall))
             setOnFocusChangeListener { _, has ->
                 if (!has) return@setOnFocusChangeListener
                 val r = rows.indexOfFirst { this in it.cards }
@@ -709,36 +756,184 @@ internal class SearchRows(
                 rows[r].at = rows[r].cards.indexOf(this)
                 aim()
                 run()
-                onFocus(meta)
+                reached()
             }
-            setOnClickListener { onOpen(meta) }
         }
-
-        override fun hasOverlappingRendering() = false
 
         fun take(): Boolean { visibility = VISIBLE; return requestFocus() }
 
-        fun load() {
-            if (loaded) return
-            loaded = true
-            fun name() = addView(look.words(meta.name, 15).apply { maxLines = 4; ellipsize = TextUtils.TruncateAt.END },
-                1, LayoutParams(poster - look.of(24), -2, Gravity.BOTTOM).apply { leftMargin = look.of(12); bottomMargin = look.of(12) })
-            Images.load(meta.poster, picture, poster, orElse = meta.background, failed = ::name)
-        }
+        open fun reached() {}
+        abstract fun load()
+        /** Far from the screen: a long row doesn't keep all its pictures. */
+        open fun unload() {}
+        open fun widen() {}
 
-        fun widen() {
-            val made = wide ?: Wide(meta).also { wide = it; it.alpha = 0f; addView(it, LayoutParams(open, tall)) }
-            made.fill()
-        }
-
-        fun step(t: Float) {
+        open fun step(t: Float) {
             for (s in listOf(left, top, size, opened, shown)) s.step(t)
             translationX = left.now; translationY = top.now
             scaleX = size.now; scaleY = size.now
             alpha = shown.now
             val width = (poster + (open - poster) * opened.now).roundToInt()
             if (width != edge) { edge = width; invalidateOutline() }
+        }
+    }
+
+    private inner class Card(val meta: Meta) : Tile(key(meta)) {
+        private val picture = ImageView(look.screen).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
+        private var name: View? = null
+        private var wide: Wide? = null
+        private var loaded = false
+
+        init {
+            contentDescription = "${meta.name}, ${kindAndYear(look.screen, meta)}"
+            addView(picture, LayoutParams(poster, tall))
+            setOnClickListener { onOpen(meta) }
+        }
+
+        override fun hasOverlappingRendering() = false
+
+        override fun reached() = onFocus(meta)
+
+        override fun load() {
+            if (loaded) return
+            loaded = true
+            Images.load(meta.poster, picture, poster, orElse = meta.background, failed = {
+                if (name == null) name = look.words(meta.name, 15).apply { maxLines = 4; ellipsize = TextUtils.TruncateAt.END }
+                    .also { addView(it, 1, LayoutParams(poster - look.of(24), -2, Gravity.BOTTOM).apply { leftMargin = look.of(12); bottomMargin = look.of(12) }) }
+            })
+        }
+
+        override fun unload() {
+            if (!loaded) return
+            loaded = false
+            picture.tag = null // a picture still on its way is for nobody
+            picture.setImageDrawable(null)
+            wide?.let(::removeView)
+            wide = null
+        }
+
+        override fun widen() {
+            val made = wide ?: Wide(meta).also { wide = it; it.alpha = 0f; addView(it, LayoutParams(open, tall)) }
+            made.fill()
+        }
+
+        override fun step(t: Float) {
+            super.step(t)
             wide?.let { it.alpha = opened.now; it.visibility = if (opened.now > 0f) VISIBLE else INVISIBLE }
+        }
+    }
+
+    /**
+     * The end of a row that Gemini can go on with: the row's best posters as a hand of cards, in the light of Speak. With
+     * the remote on it the hand spreads. OK looks for more, and the light goes along the dots as it does in Speak.
+     */
+    private inner class More(private val type: String, private val query: String, best: List<Meta>) : Tile("more:$type") {
+        private val hand = best.asReversed().map { meta -> // the best one lies on top, in the middle
+            meta to ImageView(look.screen).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                setBackgroundColor(SearchLook.EMPTY_CARD)
+                look.round(this, 7)
+                elevation = look.of(8).toFloat()
+            }
+        }
+        private val title = look.words(look.screen.getString(if (type == "movie") R.string.search_more_movies else R.string.search_more_shows), 30).apply {
+            letterSpacing = -.03f
+            gravity = Gravity.BOTTOM
+            maxLines = 3
+            val room = (poster - look.of(24)).toFloat()
+            val size = listOf(30, 27, 24, 21, 18).firstOrNull { size ->
+                setTextSize(TypedValue.COMPLEX_UNIT_PX, look.of(size).toFloat())
+                text.split(' ').all { paint.measureText(it) <= room }
+            } ?: 18
+            setLineSpacing(look.of(size * 1.06) - paint.getFontMetricsInt(null).toFloat(), 1f)
+        }
+        private val line = look.words("", 12, SearchLook.SOFT, bold = false).apply {
+            maxLines = 3
+            ellipsize = TextUtils.TruncateAt.END
+            gravity = Gravity.BOTTOM
+            setLineSpacing(look.of(15.5) - paint.getFontMetricsInt(null).toFloat(), 1f)
+        }
+        private var busy = false
+        private var over = false
+        private var seeking = 0f
+        private val seeker = Seeker()
+        private var loaded = false
+        private val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = SearchLook.WARM }
+        private val glow = Paint(Paint.DITHER_FLAG).apply {
+            shader = RadialGradient(0f, 0f, 1f, intArrayOf(0xFFFFBE69.toInt(), 0x59FF9646, 0x00FF9646), floatArrayOf(0f, .55f, 1f), Shader.TileMode.CLAMP)
+        }
+
+        init {
+            contentDescription = title.text
+            hand.forEach { (_, picture) -> addView(picture, LayoutParams(look.of(CARD_W), look.of(CARD_H))) }
+            addView(title, LayoutParams(poster - look.of(24), -2, Gravity.BOTTOM).apply { leftMargin = look.of(14); bottomMargin = look.of(14) })
+            addView(line, LayoutParams(look.of(160), look.of(48), Gravity.BOTTOM).apply { leftMargin = look.of(17); bottomMargin = look.of(34) })
+            // Above the posters' shadows, which would otherwise put them over the words.
+            title.elevation = look.of(9).toFloat(); title.outlineProvider = null
+            line.elevation = look.of(9).toFloat(); line.outlineProvider = null
+            setWillNotDraw(false)
+            rest()
+            setOnClickListener { if (!busy && !over) onMore(type) }
+        }
+
+        fun rest() { busy = false; over = false; words("“$query”", SearchLook.SOFT) }
+
+        fun look() { busy = true; words(look.screen.getString(R.string.gemini_looking), SearchLook.WARM) }
+
+        fun tell(said: String, again: Boolean) { busy = false; over = !again; words(said, SearchLook.WARM) }
+
+        private fun words(said: String, color: Int) {
+            line.text = said
+            line.setTextColor(color)
+            if (color == SearchLook.WARM && isFocused) announceForAccessibility(said)
+            invalidate()
+        }
+
+        override fun load() {
+            if (loaded) return
+            loaded = true
+            hand.forEach { (meta, picture) -> Images.load(meta.poster, picture, poster, orElse = meta.background) } // the row's own size, so it's there already
+        }
+
+        override fun step(t: Float) {
+            super.step(t)
+            val on = opened.now
+            fun mix(a: Number, b: Number) = a.toFloat() + (b.toFloat() - a.toFloat()) * on
+            hand.forEachIndexed { i, (_, picture) ->
+                val side = if (hand.size - 1 - i == 0) 0f else if ((hand.size - 1 - i) % 2 == 1) -1f else 1f
+                picture.scaleX = mix(.92, 1.2); picture.scaleY = picture.scaleX
+                picture.rotation = side * mix(11, 13)
+                picture.translationX = look.of(mix(TALL / 3.0 - CARD_W / 2.0, 286 - CARD_W / 2.0) + side * mix(20, 46)).toFloat()
+                picture.translationY = look.of(mix(14, 41) + (if (side == 0f) 0f else mix(6, 9))).toFloat()
+            }
+            title.translationY = -look.of(68) * on
+            title.translationX = look.of(3) * on
+            line.alpha = ((on - .4f) / .6f).coerceIn(0f, 1f)
+            invalidate()
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            val on = opened.now
+            seeker.move(start = seeking < .01f)
+            seeking += ((if (busy) 1f else 0f) - seeking) * .1f
+            val wide = poster + (open - poster) * on
+            canvas.save()
+            canvas.translate(wide * (.5f + (seeker.at - .5f) * .8f * seeking), height.toFloat())
+            canvas.scale(wide * (.95f - .3f * seeking), look.of(190).toFloat())
+            glow.alpha = (255 * (.3f + .12f * on + .2f * seeking)).roundToInt()
+            canvas.drawRect(-1f, -1f, 1f, 1f, glow)
+            canvas.restore()
+
+            val from = look.of(17).toFloat()
+            val each = (open - 2 * from) / DOTS
+            val middle = height - look.of(19).toFloat()
+            if (on > 0f) for (i in 0 until DOTS) {
+                val lit = seeker.on(i / (DOTS - 1f)) * seeking
+                val radius = look.of(3.6) / 2f * (1 + .9f * lit)
+                dot.alpha = (255 * on * (1 - .68f * seeking * (1 - lit))).roundToInt().coerceIn(0, 255)
+                canvas.drawCircle(from + i * each + look.of(3.6) / 2f, middle - look.of(8) * lit, radius, dot)
+            }
+            if (isShown && on > 0f && (busy || seeking > .01f)) postInvalidateOnAnimation()
         }
     }
 
@@ -789,5 +984,9 @@ internal class SearchRows(
         const val TALL = 220
         const val OPEN = 391
         const val SMALL = 120 / 220f
+        const val FAN = 3 // posters in the tile for more
+        const val CARD_W = 74
+        const val CARD_H = 111
+        const val DOTS = 42
     }
 }

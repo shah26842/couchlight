@@ -460,6 +460,9 @@
     <string name="search_popular_unavailable">Popular titles are unavailable.</string>
     <string name="search_popular">Popular</string>
     <string name="search_closest">Here are the closest matches.</string>
+    <string name="search_more_movies">More movies</string>
+    <string name="search_more_shows">More shows</string>
+    <string name="search_more_none">That’s everything that fits.</string>
     <string name="search_popular_instead">No match for that. Here’s what’s popular.</string>
     <string name="search_unavailable">Search is unavailable right now.</string>
     <string name="search_no_matches">No matches · Try a shorter title</string>

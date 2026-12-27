@@ -90,11 +90,21 @@ internal object Gemini {
     fun find(query: String, early: (List<Meta>) -> Unit = {}): List<Meta> {
         val asked = query.trim().take(LONGEST_QUERY)
         answers[asked]?.let { return it }
+        return titles(request(asked), early).also { if (it.isNotEmpty()) answers[asked] = it }
+    }
+
+    /** Blocks. Films ([movie]) or series that fit [query] too, besides those Gemini has [given]; none when that was all. */
+    fun more(query: String, movie: Boolean, given: List<Meta>): List<Meta> {
+        val had = given.map { it.id }.toSet()
+        return titles(request(query.trim().take(LONGEST_QUERY), given.map { it.name to it.year?.take(4) }, movie)) {}
+            .filter { it.type == (if (movie) "movie" else "series") && it.id !in had }
+    }
+
+    private fun titles(request: String, early: (List<Meta>) -> Unit): List<Meta> {
         val key = key ?: return emptyList()
-        val request = request(asked)
         // Asked in the last week: the answer is still on the TV, also when the limit is reached.
         runCatching { suggestions(JSONObject(Http.savedAnswer(ADDRESS, request, KEPT)!!)) }.getOrNull()?.takeIf { it.isNotEmpty() }
-            ?.let { return Tmdb.find(it, early).also { found -> if (found.isNotEmpty()) answers[asked] = found } }
+            ?.let { return Tmdb.find(it, early) }
         trouble?.let { throw it }
         val answer = try {
             persist(google, LONGEST_WAIT.toLong(), ASK_AGAIN, TRIES, passes = ::passes) {
@@ -102,7 +112,7 @@ internal object Gemini {
             }
         } catch (e: InterruptedException) { throw e } catch (e: Exception) { failed(e); throw e }
         rest = null
-        return Tmdb.find(suggestions(answer), early).also { if (it.isNotEmpty()) answers[asked] = it }
+        return Tmdb.find(suggestions(answer), early)
     }
 
     private fun checked(text: String): JSONObject {
@@ -112,7 +122,8 @@ internal object Gemini {
         throw Refused(reason ?: error.text("status") ?: error.optInt("code").toString())
     }
 
-    internal fun request(query: String): String {
+    /** [given]: the names and years of Gemini's own titles so far, to get other films ([movie]) or series than those. */
+    internal fun request(query: String, given: List<Pair<String, String?>> = emptyList(), movie: Boolean = true): String {
         // Names only, a list for each row: twenty of both take Gemini hardly longer than a dozen with every field named.
         val names = JSONObject().put("type", "ARRAY").put("items", JSONObject().put("type", "STRING"))
         val order = JSONArray(listOf("best", "movies", "series"))
@@ -121,10 +132,19 @@ internal object Gemini {
                 .put("best", JSONObject().put("type", "STRING").put("enum", JSONArray(listOf("movies", "series"))))
                 .put("movies", names).put("series", names))
             .put("required", order).put("propertyOrdering", order)
+        fun says(who: String, words: String) = JSONObject().put("role", who).put("parts", JSONArray().put(JSONObject().put("text", words)))
+        val talk = JSONArray().put(says("user", query))
+        if (given.isNotEmpty()) {
+            val list = if (movie) "movies" else "series"
+            val before = JSONArray(given.map { (name, year) -> if (year == null) name else "$name ($year)" })
+            talk.put(says("model", JSONObject().put("best", list).put("movies", if (movie) before else JSONArray())
+                .put("series", if (movie) JSONArray() else before).toString()))
+            talk.put(says("user", "Up to $PER_KIND other ${if (movie) "films" else "series"} that fit what I asked for first, best match first. " +
+                "None that you have already named, and leave the other list empty. If no more fit, leave both empty."))
+        }
         return JSONObject()
             .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", INSTRUCTION))))
-            .put("contents", JSONArray().put(JSONObject().put("role", "user")
-                .put("parts", JSONArray().put(JSONObject().put("text", query)))))
+            .put("contents", talk)
             .put("generationConfig", JSONObject().put("responseMimeType", "application/json")
                 .put("responseSchema", answer))
             .toString()

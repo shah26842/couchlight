@@ -519,7 +519,7 @@ class SearchActivity : Screen() {
 
     private fun resultsPane() = FrameLayout(this).apply {
         rows = SearchRows(look, label = { getString(if (it == "movie") R.string.tab_movies else R.string.tab_shows) },
-            onFocus = { ambient(it) }, onOpen = { openTitle(it, asked) }, facts = ::facts, details = ::details)
+            onFocus = { ambient(it) }, onOpen = { openTitle(it, asked) }, facts = ::facts, details = ::details, onMore = { more(it) })
         addView(rows, FrameLayout.LayoutParams(-1, -1))
         message = column(Gravity.START).apply { visibility = View.GONE }
         addView(message, FrameLayout.LayoutParams(look.of(640), -2).apply { leftMargin = look.left; topMargin = look.of(118) })
@@ -528,6 +528,7 @@ class SearchActivity : Screen() {
     }
 
     private var asked = ""
+    private var more: (String) -> Unit = {} // OK on the tile at the end of a row
 
     private fun facts(meta: Meta): String {
         val length = if (hasEpisodes(meta.type, meta.videos)) {
@@ -555,9 +556,9 @@ class SearchActivity : Screen() {
     }
 
     /** The titles, on the results screen; from Speak it opens now, with the first ones. */
-    private fun show(titles: List<Pair<String, List<Meta>>>) {
+    private fun show(titles: List<Pair<String, List<Meta>>>, more: Set<String> = emptySet()) {
         clearMessage()
-        rows.show(titles)
+        rows.show(titles, more, asked)
         if (mode != Mode.RESULTS) open(Mode.RESULTS) else if (!menu.hasFocus() && (parked || !switch.hasFocus())) focusPage()
     }
 
@@ -637,6 +638,8 @@ class SearchActivity : Screen() {
             var described = emptyList<Meta>()
             var lead: String? = null
             var trouble: Throwable? = null
+            var byGemini = false
+            val extra = mutableMapOf<String, List<Meta>>() // what More brought, by type
             var asking = false
             var waiting = false
             lateinit var update: () -> Unit
@@ -661,6 +664,7 @@ class SearchActivity : Screen() {
                     waiting = false
                     described = answer.getOrNull()?.titles.orEmpty()
                     trouble = answer.getOrNull()?.trouble
+                    byGemini = answer.getOrNull()?.byGemini == true
                     update()
                 }
             }
@@ -674,7 +678,10 @@ class SearchActivity : Screen() {
                     return@update
                 }
                 val titles = searchRows(query, found, described, PER_TYPE, lead)
-                if (titles.isNotEmpty()) show(titles)
+                    .map { (type, list) -> type to (list + extra[type].orEmpty()).distinctBy { it.id } }
+                val endless = if (!byGemini) emptySet() else
+                    titles.filter { (type, list) -> list.size < LONGEST_ROW && described.any { it.type == type } }.map { it.first }.toSet()
+                if (titles.isNotEmpty()) show(titles, endless)
                 if (!settled() || waiting) return@update
                 val failure = searchFailure(failures.filterNotNull(), completed, addons.size)
                 if (failure != null) FailureLog.record(FailureLog.Operation.SEARCH, failure)
@@ -689,6 +696,18 @@ class SearchActivity : Screen() {
                         note.text = gemini + getString(R.string.search_popular_instead)
                     }
                     else -> say(getString(R.string.search_no_matches))
+                }
+            }
+            more = { type ->
+                rows.looking(type)
+                val given = (described + extra[type].orEmpty()).filter { it.type == type }
+                background({ Gemini.more(query, type == "movie", given) }) { answer ->
+                    if (token != request) return@background
+                    val new = answer.getOrNull().orEmpty().filterNot { rows.has(it) }
+                    val failure = answer.exceptionOrNull()
+                    if (new.isEmpty()) return@background rows.tell(type, failure?.let(::geminiFailure) ?: getString(R.string.search_more_none), again = failure != null)
+                    extra[type] = extra[type].orEmpty() + new
+                    update()
                 }
             }
             if (addons.isEmpty()) { finished = true; return@background update() }
@@ -860,6 +879,7 @@ class SearchActivity : Screen() {
         const val RECENT = 4
         const val RECENT_X = 372 // right of "Movie or show"
         const val PER_TYPE = 20
+        const val LONGEST_ROW = 100
         const val NAMES = 8
         const val KNOWN = 400
         const val LONGEST = 80

@@ -455,6 +455,9 @@
     <string name="search_popular_unavailable">Beliebte Titel sind nicht verfügbar.</string>
     <string name="search_popular">Beliebt</string>
     <string name="search_closest">Hier sind die nächsten Treffer.</string>
+    <string name="search_more_movies">Mehr Filme</string>
+    <string name="search_more_shows">Mehr Serien</string>
+    <string name="search_more_none">Mehr passt nicht dazu.</string>
     <string name="search_popular_instead">Kein Treffer. Das ist gerade beliebt.</string>
     <string name="search_unavailable">Die Suche ist gerade nicht verfügbar.</string>
     <string name="search_no_matches">Keine Treffer · Versuche einen kürzeren Titel</string>

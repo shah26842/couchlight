@@ -72,6 +72,21 @@ class GeminiTest {
         assertEquals(setOf("systemInstruction", "contents", "generationConfig"), request.keys().asSequence().toSet())
     }
 
+    @Test fun asksForOtherTitlesThanItsOwnSoFar() {
+        val request = JSONObject(Gemini.request("something like Ludwig", listOf("Monk" to "2002", "Psych" to null), movie = false))
+        val talk = request.getJSONArray("contents")
+        fun said(i: Int) = talk.getJSONObject(i).getJSONArray("parts").getJSONObject(0).getString("text")
+        assertEquals(listOf("user", "model", "user"), (0 until talk.length()).map { talk.getJSONObject(it).getString("role") })
+        assertEquals("something like Ludwig", said(0))
+        val before = JSONObject(said(1))
+        assertEquals("""["Monk (2002)","Psych"]""", before.getJSONArray("series").toString())
+        assertEquals(0, before.getJSONArray("movies").length())
+        assertTrue(said(2).contains("other series"))
+        assertFalse(said(2).contains("films"))
+        // The same words and titles make the same request, so the answer kept on the TV is found again.
+        assertEquals(request.toString(), Gemini.request("something like Ludwig", listOf("Monk" to "2002", "Psych" to null), movie = false))
+    }
+
     @Test fun aKeyThatCannotBeOneIsRefusedAndNotKept() {
         val prefs = TestPrefs()
         Gemini.init(prefs)

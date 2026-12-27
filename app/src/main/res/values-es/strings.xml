@@ -456,6 +456,9 @@
     <string name="search_popular_unavailable">Los títulos populares no están disponibles.</string>
     <string name="search_popular">Populares</string>
     <string name="search_closest">Estos son los títulos más parecidos.</string>
+    <string name="search_more_movies">Más películas</string>
+    <string name="search_more_shows">Más series</string>
+    <string name="search_more_none">Eso es todo lo que encaja.</string>
     <string name="search_popular_instead">No hay resultados. Esto es lo más popular.</string>
     <string name="search_unavailable">La búsqueda no está disponible ahora.</string>
     <string name="search_no_matches">Sin resultados · Prueba con un título más corto</string>
