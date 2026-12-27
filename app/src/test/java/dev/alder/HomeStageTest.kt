@@ -9,7 +9,7 @@ class HomeStageTest {
 
     @Test
     fun aTagStandsOnlyBeforeARating() {
-        assertEquals(listOf(17..20), tagsIn("Drama, Mystery · IMDb 8.6 · Ends 8:21 PM"))
+        assertEquals(listOf(17..20), tagsIn("Drama, Mystery · IMDb 8.6 · Ends 20:21"))
         assertEquals(listOf(0..3, 11..20), tagsIn("IMDb 8.7 · Letterboxd 3.9"))
         assertEquals(emptyList<IntRange>(), tagsIn("IMDb · Drama"))
     }

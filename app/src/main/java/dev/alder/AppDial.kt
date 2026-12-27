@@ -29,7 +29,7 @@ internal class AppDial(private val look: SearchLook, middle: Int, clockFrom: Int
     private val round = look.of(36)
     private val step = look.of(43)
     private val top = middle - round / 2
-    private val end = minOf(look.of(828), clockFrom - look.of(20)) // the right side of the last circle
+    private val end = clockFrom - look.of(26) // the right side of the last circle
     private var apps: List<TvApps.App>? = null
     private var discs = emptyList<Disc>()
     private var at = 0

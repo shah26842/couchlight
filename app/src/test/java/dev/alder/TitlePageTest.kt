@@ -35,7 +35,7 @@ class TitlePageTest {
         assertEquals(listOf(LIST, PLAY, TRAILER, LIKE, NOT_FOR_ME), order(waiting = true, watched = false)) // before the premiere
     }
 
-    /** What "Ends 8:50 PM" on the main button is reckoned from. */
+    /** What "Ends 20:50" on the main button is reckoned from. */
     @Test
     fun whatIsLeftComesFromTheFileOnceItWasOpenedAndElseFromTheUsualLength() {
         val minute = 60_000L

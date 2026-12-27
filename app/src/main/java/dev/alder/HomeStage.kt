@@ -88,7 +88,7 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
     private val slices = FrameLayout(look.screen)
     private val words = FrameLayout(look.screen)
     private val shelf = Shelf()
-    private val dial = AppDial(look, middle, look.width - look.screen.dp(Screen.PAD) - clock.paint.measureText(if (android.text.format.DateFormat.is24HourFormat(look.screen)) "00:00" else "00:00 PM").roundToInt())
+    private val dial = AppDial(look, middle, look.width - look.screen.dp(Screen.PAD) - clock.paint.measureText("00:00").roundToInt())
     private val title = look.oneLine("", TITLE).apply { letterSpacing = -.026f }
     private val ink = android.text.TextPaint(title.paint) // measures a line before it's there
     private var greeting: String? = null

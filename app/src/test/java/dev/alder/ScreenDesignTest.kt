@@ -556,9 +556,9 @@ class ScreenDesignTest {
     }
 
     @Test fun playerEndTimeAndFormats() {
-        assertEquals("Ends 7:18 PM", playerEndTime("7:18 PM", isTrailer = false, isLive = false))
-        assertEquals("", playerEndTime("7:18 PM", isTrailer = true, isLive = false))
-        assertEquals("", playerEndTime("7:18 PM", isTrailer = false, isLive = true))
+        assertEquals("Ends 19:18", playerEndTime("19:18", isTrailer = false, isLive = false))
+        assertEquals("", playerEndTime("19:18", isTrailer = true, isLive = false))
+        assertEquals("", playerEndTime("19:18", isTrailer = false, isLive = true))
         assertEquals("", playerEndTime(null, isTrailer = false, isLive = false))
 
         val dvAtmosRd = Stream(

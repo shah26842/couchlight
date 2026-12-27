@@ -31,7 +31,7 @@ After that, Couchlight updates itself: **Settings › About › Updates**.
 
 ### Home and Discover
 
-- A menu of slim icons on the left, instead of a bar at the top. OK on a name opens the page and closes the menu. Its pages are in the middle of the screen: Search, Discover, My library, Home, Movies and Shows. The profile, with Settings, is at the bottom. The clock is at the top right on every page and in the player (with the end time below it). Over a picture, a little of the page's colour follows the shape of its digits.
+- A menu of slim icons on the left, instead of a bar at the top. OK on a name opens the page and closes the menu. Its pages are in the middle of the screen: Search, Discover, My library, Home, Movies and Shows. The profile, with Settings, is at the bottom. The clock is at the top right on every page and in the player (with the end time below it), always in 24-hour style. Over a picture, a little of the page's colour follows the shape of its digits.
 - No logo beside the player's controls.
 - A Home of its own. Continue Watching fills the screen with the picture of the title in use, over small posters. The one in use is a ticket in the colour of its poster, over the episode's own picture, or another one of the film's than the one that fills the screen. It says where you stopped, or how long the next episode is. The line at the top left changes each time.
 - The apps on the TV are circles beside the clock, five at a time, one Up from Continue Watching. While the remote is there, the rest of the page is darker, and the app in use has the colour of its icon.
@@ -83,7 +83,6 @@ After that, Couchlight updates itself: **Settings › About › Updates**.
 - Text subtitles always use the viewer's style, not the file's, and come before Blu-ray's picture subtitles.
 - Subtitle size and position in percent of the screen, the same for every film. Picture subtitles are scaled to match. Lines that a file gives apart for the same moment are stacked. Subtitles move to the top while the controls show.
 - An Episodes button with pictures, and the episode's year.
-- The end time in 24-hour style when the TV's clock is.
 - Only two labels, after a dot: the resolution, and the video and audio format.
 - Play in the middle between Start over (new) and Next, Like, then Not for me, at the right end, the other buttons at the left end, without separators.
 - In Audio & subtitles only the remote's place is filled in: a line marks the open tab, a dot the active choice. The remote stays in that window, and the controls stay hidden behind it.

@@ -868,12 +868,11 @@ abstract class Screen : Activity() {
         }
     }
 
-    /** "Ends 8:50 PM", for something with [left] ms to go; null when that isn't known. */
+    /** "Ends 20:50", for something with [left] ms to go; null when that isn't known. */
     protected fun endsIn(left: Long): String? = if (left <= 0) null else getString(R.string.player_ends_at, timeIn(left))
 
     /** The time of day in [ms] from now, as the clocks show it. */
-    protected fun timeIn(ms: Long): String = java.text.SimpleDateFormat(if (android.text.format.DateFormat.is24HourFormat(this)) "HH:mm" else "h:mm a",
-        java.util.Locale.getDefault()).format(java.util.Date(System.currentTimeMillis() + ms))
+    protected fun timeIn(ms: Long): String = java.text.SimpleDateFormat(TIME, java.util.Locale.getDefault()).format(java.util.Date(System.currentTimeMillis() + ms))
 
     protected fun isInside(v: View, parent: View): Boolean = generateSequence(v) { it.parent as? View }.any { it === parent }
 
@@ -1334,6 +1333,7 @@ abstract class Screen : Activity() {
         const val ROW_H2 = 48 // two-line list row (name over what it does)
         const val PANEL_W = 0.573f // share of the screen a list panel takes, beside its side note
         const val DOT = "  ·  "
+        const val TIME = "HH:mm" // every clock and time of day, also on a TV that has AM and PM
 
         const val WORDMARK = 22f // sp, "Couchlight" beside its mark
         const val SERIF_HERO = 38f

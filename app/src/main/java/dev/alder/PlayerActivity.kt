@@ -2250,7 +2250,7 @@ class PlayerActivity : Screen() {
                     intArrayOf(0xBF0E0C0A.toInt(), 0x590E0C0A, 0x000E0C0A))
             }, FrameLayout.LayoutParams(-1, dp(220), Gravity.BOTTOM))
             addView(TextClock(this@PlayerActivity).apply {
-                format12Hour = "h:mm a"; format24Hour = "HH:mm"
+                format12Hour = TIME; format24Hour = TIME
                 textSize = BODY; setTextColor(TEXT); typeface = text("", BODY).typeface
                 onArt()
             }, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply {

@@ -1362,7 +1362,7 @@ class MainActivity : Screen() {
             addView(dots, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(30) })
             cinemaClock = TextClock(context).apply {
                 alpha = 0f
-                format12Hour = "h:mm a"; format24Hour = "HH:mm"
+                format12Hour = TIME; format24Hour = TIME
                 typeface = text("", SERIF_TITLE, serif = true).typeface
                 textSize = SERIF_TITLE
                 setTextColor(TEXT)

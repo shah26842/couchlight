@@ -20,8 +20,8 @@ internal class SoftClock(private val screen: Screen) : TextClock(screen) {
         set(value) { if (field != value) { field = value; invalidate() } }
 
     init {
-        format12Hour = "h:mm a"
-        format24Hour = "HH:mm"
+        format12Hour = Screen.TIME
+        format24Hour = Screen.TIME
         typeface = screen.text("", Screen.BODY).typeface
         textSize = Screen.BODY
         setTextColor(Screen.TEXT)
