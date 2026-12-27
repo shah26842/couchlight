@@ -89,10 +89,10 @@ class TitleNamesTest {
     }
 
     @Test fun silenceKeepsThePageListeningItself() {
-        assertFalse(voiceUnavailable(7)) // no match
-        assertFalse(voiceUnavailable(6)) // nothing said
-        assertTrue(voiceUnavailable(9)) // no permission
-        assertTrue(voiceUnavailable(5)) // the recogniser refused
+        assertEquals(VoiceError.NOTHING, voiceError(7)) // no match
+        assertEquals(VoiceError.NOTHING, voiceError(6)) // nothing said
+        assertTrue(voiceError(9) != VoiceError.NOTHING) // no permission
+        assertTrue(voiceError(5) != VoiceError.NOTHING) // the recogniser refused
         assertEquals(0f, voiceLevel(-5f), 0f)
         assertEquals(1f, voiceLevel(20f), 0f)
     }

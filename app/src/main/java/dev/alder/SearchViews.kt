@@ -518,19 +518,20 @@ internal class SearchKeys(
 
     private fun at(row: Int, column: Int) = rows[row].first { column < it.column + it.span }
 
-    /** One key further; false when the remote leaves the keyboard at its top or left. */
-    fun step(code: Int): Boolean {
+    /** One key further, round from one end of a row to the other; [held], it stops there. False when the remote leaves at the top. */
+    fun step(code: Int, held: Boolean): Boolean {
         val key = at(row, column)
         when (code) {
             KeyEvent.KEYCODE_DPAD_UP -> if (row == 0) return false else return at(row - 1, column).view.requestFocus()
             KeyEvent.KEYCODE_DPAD_DOWN -> if (row == rows.lastIndex) onShowAll() else return at(row + 1, column).view.requestFocus()
-            KeyEvent.KEYCODE_DPAD_LEFT -> if (key.column == 0) return false else return at(row, key.column - 1).view.requestFocus()
-            KeyEvent.KEYCODE_DPAD_RIGHT -> if (key.column + key.span < 12) return at(row, key.column + key.span).view.requestFocus()
+            KeyEvent.KEYCODE_DPAD_LEFT -> if (key.column > 0 || !held) at(row, (key.column + COLUMNS - 1) % COLUMNS).view.requestFocus()
+            KeyEvent.KEYCODE_DPAD_RIGHT -> if (key.column + key.span < COLUMNS || !held) at(row, (key.column + key.span) % COLUMNS).view.requestFocus()
         }
         return true
     }
 
     private companion object {
+        const val COLUMNS = 12
         val LETTERS = listOf("qwertyuiop", "asdfghjkl'", "zxcvbnm-&:")
         val SIGNS = listOf("1234567890", "@#$%&*()!?", ".,:/+='-&\"")
     }

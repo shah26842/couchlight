@@ -131,8 +131,9 @@ data. The TV keeps a session, not your password. You can change the password or 
 3. On the TV, open **Settings › Add-ons › Gemini in Search** and enter the key with your phone.
 
 The key stays on the TV. Google gets the words you search for, not what you watch. The free tier has a daily limit, and Google's terms decide what
-it may be used for. At the limit, or when Gemini doesn't answer, Search says so and shows the closest titles it finds by itself. It then leaves
-Gemini alone for a while, from a minute up to half an hour.
+it may be used for. A search takes one request, and up to three when Gemini is slow or busy. The TV keeps each answer for a week, so the same search
+again takes none. At the limit, or when Gemini doesn't answer, Search says so and shows the closest titles it finds by itself. After a refusal, such as
+at the limit, it leaves Gemini alone for a minute up to half an hour.
 
 ## Build
 

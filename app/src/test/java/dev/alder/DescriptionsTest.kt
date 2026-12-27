@@ -65,7 +65,12 @@ class DescriptionsTest {
         assertNull(kindsIn("a movie or a show"))
     }
 
-    @Test fun geminiIsLeftAloneForAWhileAfterAFailure() {
+    @Test fun aSlowOrBusyGeminiIsAskedAgainNextTime() {
+        for (why in listOf(Gemini.Refused("UNAVAILABLE"), HttpError(502), java.net.SocketTimeoutException(), java.net.UnknownHostException())) Gemini.failed(why)
+        assertNull(Gemini.trouble)
+    }
+
+    @Test fun geminiIsLeftAloneForAWhileAfterARefusal() {
         val refused = Gemini.Refused("RESOURCE_EXHAUSTED")
         assertNull(Gemini.trouble)
         Gemini.failed(refused)

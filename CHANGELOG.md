@@ -16,6 +16,19 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
+## Unreleased
+
+### Easier to use
+
+- **More titles for what you describe.** Gemini brings up to 20 movies and 20 shows, instead of 12 titles in all.
+- **The keyboard goes round.** In **Search**, Right at the end of a row takes you to its start, and Left to its end.
+- **The same search costs nothing.** Your TV remembers what Gemini found for a week, also when you're at the limit.
+
+### Fixes
+
+- **Search keeps listening on its own page.** Google's voice window came up after the microphone was busy once.
+- **Gemini answers more often.** When it's slow or busy, **Search** asks again, and shows you the closest titles in the meantime.
+
 ## 2.37
 
 ### New

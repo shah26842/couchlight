@@ -14,11 +14,51 @@ class GeminiTest {
 
     private fun words(text: String) = JSONObject().put("text", text)
 
-    @Test fun readsTheListAndSkipsThoughtsFencesAndRepeats() {
-        val list = """[{"title":"Monk","year":2002,"type":"series"},{"title":" Knives Out ","year":2019,"type":"movie"},
-            {"title":"Monk","year":2002,"type":"series"},{"title":"","year":1,"type":"movie"}]"""
-        val found = Gemini.suggestions(answer(words("[thinking]").put("thought", true), words("```json\n$list\n```")))
-        assertEquals(listOf(Gemini.Suggestion("Monk", 2002, false), Gemini.Suggestion("Knives Out", 2019, true)), found)
+    @Test fun readsBothListsAndSkipsThoughtsFencesAndRepeats() {
+        val lists = """{"best":"series","movies":[" Knives Out (2019) ","1917 (2019)",""],"series":["Monk (2002)","Monk (2002)","Ludwig (2024–)","Psych"]}"""
+        val found = Gemini.suggestions(answer(words("{thinking}").put("thought", true), words("```json\n$lists\n```")))
+        assertEquals(listOf(Gemini.Suggestion("Monk", 2002, false), Gemini.Suggestion("Ludwig", 2024, false), Gemini.Suggestion("Psych", null, false),
+            Gemini.Suggestion("Knives Out", 2019, true), Gemini.Suggestion("1917", 2019, true)), found)
+    }
+
+    @Test fun takesAFullRowOfEach() {
+        fun list(name: String) = JSONArray((1..30).map { "$name $it (2001)" })
+        val found = Gemini.suggestions(answer(words(JSONObject().put("best", "movies").put("movies", list("Film")).put("series", list("Show")).toString())))
+        assertEquals(20, found.count { it.movie })
+        assertEquals(20, found.count { !it.movie })
+        assertTrue(found.first().movie)
+    }
+
+    private val pool = java.util.concurrent.Executors.newCachedThreadPool()
+
+    /** Asks [answers] in turn; each gives its answer or its failure. Returns what came, and how often it was asked. */
+    private fun ask(vararg answers: () -> String, longest: Long = 3_000): Pair<Result<String>, Int> {
+        val asked = java.util.concurrent.atomic.AtomicInteger()
+        val got = runCatching { persist(pool, longest, again = 80, tries = 3, pause = 5, passes = Gemini::passes) { answers[asked.getAndIncrement()]() } }
+        return got to asked.get()
+    }
+
+    private fun slow(): String { Thread.sleep(2_000); return "late" }
+    private fun busy(): String = throw Gemini.Refused("UNAVAILABLE")
+
+    @Test fun asksAgainWhenGeminiIsBusyOrSlow() {
+        assertEquals("titles" to 1, ask({ "titles" }).let { it.first.getOrNull() to it.second })
+        assertEquals("titles" to 3, ask(::busy, { throw HttpError(502) }, { "titles" }).let { it.first.getOrNull() to it.second })
+        assertEquals("titles" to 2, ask(::slow, { "titles" }).let { it.first.getOrNull() to it.second })
+        assertEquals("titles" to 3, ask(::slow, ::busy, { "titles" }).let { it.first.getOrNull() to it.second })
+    }
+
+    @Test fun givesUpInTheEndAndAtOnceWhenAskingAgainIsNoUse() {
+        val (busy, times) = ask(::busy, ::busy, ::busy)
+        assertEquals("UNAVAILABLE", (busy.exceptionOrNull() as Gemini.Refused).reason)
+        assertEquals(3, times)
+        val (limit, once) = ask({ throw Gemini.Refused("RESOURCE_EXHAUSTED") }, { "titles" })
+        assertEquals("RESOURCE_EXHAUSTED", (limit.exceptionOrNull() as Gemini.Refused).reason)
+        assertEquals(1, once)
+        assertEquals(1, ask({ throw java.net.UnknownHostException() }, { "titles" }).second)
+        val before = System.nanoTime()
+        assertTrue(ask(::slow, ::slow, ::slow, longest = 400).first.exceptionOrNull() is java.io.IOException)
+        assertTrue((System.nanoTime() - before) / 1_000_000 < 1_500)
     }
 
     @Test fun anAnswerThatIsNoListGivesNothing() {

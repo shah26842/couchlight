@@ -218,7 +218,6 @@ class SearchActivity : Screen() {
      * about something watched lately, read from the library that's saved on this TV.
      */
     private fun freshen() {
-        val store = getSharedPreferences("search", MODE_PRIVATE)
         val shown = store.getString("spokenLines", "").orEmpty().split("\n")
         val random = kotlin.random.Random.Default
         fun lines(array: Int) = resources.getStringArray(array).toList()
@@ -296,24 +295,30 @@ class SearchActivity : Screen() {
     private fun listensItself() = !popUpOnly && SpeechRecognizer.isRecognitionAvailable(this)
     private fun canListen() = hasPopUp() || listensItself()
 
-    /** On the page itself where the TV allows it, else in Google's own window. */
+    private val store get() = getSharedPreferences("search", MODE_PRIVATE)
+
+    /**
+     * On the page itself. Google's own window opens only on a press of OK, and only when there's no other way: on a TV
+     * that has never managed to listen on the page, or when the microphone was refused twice.
+     */
     private fun listen(pressed: Boolean) {
-        val store = getSharedPreferences("search", MODE_PRIVATE)
+        val refused = store.getInt("micRefused", 0)
         when {
             !listensItself() -> if (pressed) listenInPopUp()
             checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED -> listenHere()
-            hasPopUp() && store.getBoolean("askedMic", false) -> if (pressed) listenInPopUp() // refused once: Google's window needs no permission
-            else -> {
-                store.edit().putBoolean("askedMic", true).apply()
-                requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), MIC_REQUEST)
-            }
+            refused >= 2 && hasPopUp() -> if (pressed) listenInPopUp() // Android doesn't ask a third time
+            // Also when it was allowed "only this time": Android has taken that back since.
+            refused == 0 || pressed -> requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), MIC_REQUEST)
         }
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode != MIC_REQUEST || mode != Mode.SPEAK) return
-        if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) listenHere() // else the page says to press OK
+        val answer = grantResults.firstOrNull() ?: return // no answer yet: the question was interrupted
+        if (requestCode != MIC_REQUEST) return
+        val granted = answer == PackageManager.PERMISSION_GRANTED
+        store.edit().putInt("micRefused", if (granted) 0 else store.getInt("micRefused", 0) + 1).apply()
+        if (granted && mode == Mode.SPEAK) listenHere() // else the page says to press OK
     }
 
     private fun listenHere() {
@@ -321,13 +326,15 @@ class SearchActivity : Screen() {
         light.state = VoiceLight.State.LISTENING
         status.setText(R.string.speak_listening)
         val voice = voice ?: Voice(this, object : Voice.Listener {
+            override fun onListening() { if (!store.getBoolean("listensHere", false)) store.edit().putBoolean("listensHere", true).apply() }
             override fun onLevel(level: Float) { light.level = level }
             override fun onWords(words: String) = hear(words)
             override fun onSaid(words: String) = said(words)
             override fun onNothing() = still(R.string.speak_nothing)
             override fun onUnavailable() {
-                popUpOnly = hasPopUp()
-                still()
+                // A TV that has listened here before can do it again: the next press of OK tries here.
+                popUpOnly = hasPopUp() && !store.getBoolean("listensHere", false)
+                still(if (popUpOnly) R.string.speak_press_ok else R.string.speak_nothing)
             }
         }).also { voice = it }
         voice.start()
@@ -637,7 +644,12 @@ class SearchActivity : Screen() {
                 if (asking || carriesName(query, found) || !describesTitles(query, found.map { it.name }, true, settled())) return
                 asking = true
                 waiting = true
-                background({ Descriptions.answer(query, addons.firstOrNull { it.id == CINEMETA }, own) }) { answer ->
+                fun early(titles: List<Meta>) = main.post {
+                    if (isDestroyed || token != request || !waiting) return@post
+                    described = titles
+                    update()
+                }
+                background({ Descriptions.answer(query, addons.firstOrNull { it.id == CINEMETA }, own, ::early) }) { answer ->
                     if (token != request) return@background
                     waiting = false
                     described = answer.getOrNull()?.titles.orEmpty()
@@ -650,7 +662,7 @@ class SearchActivity : Screen() {
                 if (settled()) describe()
                 val found = found()
                 // Add-ons only match the words of a description: those titles wait for the ones that fit it, within reason.
-                if (patient && query.contains(' ') && !carriesName(query, found) && (waiting || !asking && !settled())) {
+                if (patient && query.contains(' ') && !carriesName(query, found) && (waiting && described.isEmpty() || !asking && !settled())) {
                     if (by == Mode.TYPE && rows.isEmpty && waiting && Gemini.isReady) say(getString(R.string.gemini_looking), busy = true)
                     return@update
                 }
@@ -660,7 +672,7 @@ class SearchActivity : Screen() {
                 val failure = searchFailure(failures.filterNotNull(), completed, addons.size)
                 if (failure != null) FailureLog.record(FailureLog.Operation.SEARCH, failure)
                 else previous?.let { FailureLog.record(FailureLog.Operation.SEARCH, it, recovered = true) }
-                val gemini = trouble?.let { geminiFailure(it) + " " }.orEmpty()
+                val gemini = trouble?.takeIf { it !is Tmdb.Unreachable }?.let { geminiFailure(it) + " " }.orEmpty()
                 when {
                     titles.isNotEmpty() -> note.text = if (trouble != null) gemini + getString(R.string.search_closest)
                         else failure?.let { failureMessage(R.string.search_incomplete, it) }.orEmpty()
@@ -821,8 +833,8 @@ class SearchActivity : Screen() {
                 else -> keys.focus()
             }
             // Holding Down runs through the keys, not out of them.
-            keys.hasFocus() -> if ((!held || !down || !keys.isLastRow) && !keys.step(code)) {
-                if (left) { if (!held) openMenu() } else if (!names.focus() && !focusRecent()) focusSwitch()
+            keys.hasFocus() -> if ((!held || !down || !keys.isLastRow) && !keys.step(code, held)) {
+                if (!names.focus() && !focusRecent()) focusSwitch()
             }
             else -> focusPage()
         }
@@ -848,12 +860,12 @@ class SearchActivity : Screen() {
         const val VOICE_REQUEST = 101
         const val MIC_REQUEST = 102
         const val DESCRIBE_AFTER = 1_500L
-        const val PATIENCE = 13_000L // Gemini's own wait, and then time for the closest titles
+        const val PATIENCE = 13_000L // the closest titles come before this, however slow Gemini is
         const val DETAILS_AGE = 7 * 24 * 60 * 60_000L
         const val CINEMETA = "com.linvo.cinemeta"
         val DIRECTIONS = setOf(KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN)
         val searchPool = Images.newestFirst(8)
-        /** This TV's recogniser doesn't work inside an app: Google's own window from then on, until Couchlight restarts. */
+        /** This TV's recogniser has never worked inside an app: Google's own window from then on, until Couchlight restarts. */
         var popUpOnly = false
     }
 }

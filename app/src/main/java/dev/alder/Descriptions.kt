@@ -1,5 +1,10 @@
 package dev.alder
 
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
+
 /**
  * The titles that fit a description. Gemini finds them when it can. Without it (no key, no quota left, no answer) the
  * search still leads somewhere: to titles like the one that's named in it, or of the genre it asks for.
@@ -8,11 +13,27 @@ internal object Descriptions {
     /** [trouble]: why Gemini didn't answer, when it should have. */
     class Answer(val titles: List<Meta>, val trouble: Throwable?)
 
-    /** Blocks. [watched]: the viewer's own titles, the latest first; a name that several titles share means theirs. */
-    fun answer(query: String, catalog: Addon?, watched: List<Meta>): Answer {
-        val gemini = if (Gemini.isOn) runCatching { Gemini.find(query) } else null
-        gemini?.getOrNull()?.takeIf { it.isNotEmpty() }?.let { return Answer(it, null) }
-        return Answer(closest(query, catalog, watched), gemini?.exceptionOrNull())
+    private const val SOON = 8_000L
+    private val asking = Executors.newCachedThreadPool { Thread(it, "description").apply { isDaemon = true } }
+
+    /**
+     * Blocks. [watched]: the viewer's own titles, the latest first; a name that several titles share means theirs.
+     * [early] gets titles to show before the answer is complete: Gemini's first ones, or the closest while it takes long.
+     */
+    fun answer(query: String, catalog: Addon?, watched: List<Meta>, early: (List<Meta>) -> Unit): Answer {
+        val closest by lazy { closest(query, catalog, watched) }
+        if (!Gemini.isOn) return Answer(closest, null)
+        var came = false // Gemini's own titles: the closest ones don't take their place any more
+        val gemini = asking.submit<List<Meta>> { Gemini.find(query) { synchronized(this) { came = true; early(it) } } }
+        val found = runCatching {
+            try { gemini.get(SOON, TimeUnit.MILLISECONDS) } catch (e: TimeoutException) {
+                val meanwhile = closest
+                synchronized(this) { if (!came && meanwhile.isNotEmpty()) early(meanwhile) }
+                gemini.get()
+            }
+        }
+        found.getOrNull()?.takeIf { it.isNotEmpty() }?.let { return Answer(it, null) }
+        return Answer(closest, found.exceptionOrNull()?.let { if (it is ExecutionException) it.cause ?: it else it })
     }
 
     private fun closest(query: String, catalog: Addon?, watched: List<Meta>): List<Meta> {

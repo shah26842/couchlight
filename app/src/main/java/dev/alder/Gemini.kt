@@ -5,11 +5,14 @@ import android.content.SharedPreferences
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
+import java.util.concurrent.Callable
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutionException
+import java.util.concurrent.ExecutorCompletionService
+import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.Future
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.TimeoutException
 
 /**
  * Finds titles from a description ("something like Ludwig, but funnier"), with the viewer's own Google AI Studio key.
@@ -18,9 +21,13 @@ import java.util.concurrent.TimeoutException
  */
 internal object Gemini {
     private const val MODEL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite"
-    private const val TITLES = 12
+    private const val ADDRESS = "$MODEL:generateContent"
+    private const val KEPT = 7 * 24 * 3600_000L
+    private const val PER_KIND = 20 // films, and as many series: a full row of each
     private const val LONGEST_QUERY = 300
-    private const val LONGEST_WAIT = 6_000 // ms; it usually takes two seconds
+    private const val LONGEST_WAIT = 20_000 // ms; it usually takes a few seconds, and Descriptions shows other titles meanwhile
+    private const val ASK_AGAIN = 5_000L // a request this slow is often stuck, and a second one overtakes it
+    private const val TRIES = 3
     private val google = Executors.newCachedThreadPool { Thread(it, "gemini").apply { isDaemon = true } }
 
     /** Why Google refused, by its own code (API_KEY_INVALID, RESOURCE_EXHAUSTED…). */
@@ -38,8 +45,8 @@ internal object Gemini {
     val key: String? get() = prefs?.getString("key", null)
     val isOn get() = key != null
 
-    // After a failure (no quota left, a key that Google refuses, no answer) searches do without Gemini for a while, instead
-    // of waiting on it every time.
+    // After a refusal that stays for a while (no quota left, a key that Google doesn't accept) searches do without Gemini
+    // for some time. One that was only slow or busy is asked again at the next search.
     private class Rest(val failures: Int, val until: Long, val why: Throwable)
     @Volatile private var rest: Rest? = null
 
@@ -48,6 +55,7 @@ internal object Gemini {
     val isReady get() = isOn && trouble == null
 
     internal fun failed(why: Throwable) {
+        if (why !is Refused || passes(why)) return
         val failures = (rest?.failures ?: 0) + 1
         rest = Rest(failures, System.currentTimeMillis() + restMinutes(failures) * 60_000L, why)
     }
@@ -67,21 +75,34 @@ internal object Gemini {
         prefs?.edit()?.putString("key", typed)?.apply()
     }
 
-    /** Blocks. The titles [query] describes, best first; only those TMDB knows, so each opens and plays like any other. */
-    fun find(query: String): List<Meta> {
+    /** Whether the same request may well work a moment later: Google was busy, or the answer got lost on the way. */
+    internal fun passes(why: Throwable): Boolean = when (why) {
+        is Refused -> why.reason in setOf("UNAVAILABLE", "INTERNAL", "DEADLINE_EXCEEDED", "500", "503", "504")
+        is HttpError -> why.code >= 500 || why.code == 408
+        is java.net.UnknownHostException -> false // no internet
+        else -> why is IOException || why is org.json.JSONException
+    }
+
+    /**
+     * Blocks. The titles [query] describes, best first; only those TMDB knows, so each opens and plays like any other.
+     * [early] gets the first ones as soon as TMDB has confirmed them.
+     */
+    fun find(query: String, early: (List<Meta>) -> Unit = {}): List<Meta> {
         val asked = query.trim().take(LONGEST_QUERY)
         answers[asked]?.let { return it }
         val key = key ?: return emptyList()
+        val request = request(asked)
+        // Asked in the last week: the answer is still on the TV, also when the limit is reached.
+        runCatching { suggestions(JSONObject(Http.savedAnswer(ADDRESS, request, KEPT)!!)) }.getOrNull()?.takeIf { it.isNotEmpty() }
+            ?.let { return Tmdb.find(it, early).also { found -> if (found.isNotEmpty()) answers[asked] = found } }
         trouble?.let { throw it }
         val answer = try {
-            val call = google.submit<JSONObject> { checked(Http.post("$MODEL:generateContent", request(asked), timeoutMs = LONGEST_WAIT, headers = mapOf("x-goog-api-key" to key))) }
-            try { call.get(LONGEST_WAIT.toLong(), TimeUnit.MILLISECONDS) } catch (e: ExecutionException) { throw e.cause ?: e } catch (e: TimeoutException) {
-                call.cancel(true)
-                throw IOException("Gemini took too long", e)
+            persist(google, LONGEST_WAIT.toLong(), ASK_AGAIN, TRIES, passes = ::passes) {
+                checked(Http.post(ADDRESS, request, keep = true, timeoutMs = LONGEST_WAIT, headers = mapOf("x-goog-api-key" to key)))
             }
         } catch (e: InterruptedException) { throw e } catch (e: Exception) { failed(e); throw e }
         rest = null
-        return Tmdb.find(suggestions(answer)).also { if (it.isNotEmpty()) answers[asked] = it }
+        return Tmdb.find(suggestions(answer), early).also { if (it.isNotEmpty()) answers[asked] = it }
     }
 
     private fun checked(text: String): JSONObject {
@@ -92,42 +113,81 @@ internal object Gemini {
     }
 
     internal fun request(query: String): String {
-        val title = JSONObject().put("type", "OBJECT")
+        // Names only, a list for each row: twenty of both take Gemini hardly longer than a dozen with every field named.
+        val names = JSONObject().put("type", "ARRAY").put("items", JSONObject().put("type", "STRING"))
+        val order = JSONArray(listOf("best", "movies", "series"))
+        val answer = JSONObject().put("type", "OBJECT")
             .put("properties", JSONObject()
-                .put("title", JSONObject().put("type", "STRING"))
-                .put("year", JSONObject().put("type", "INTEGER"))
-                .put("type", JSONObject().put("type", "STRING").put("enum", JSONArray(listOf("movie", "series")))))
-            .put("required", JSONArray(listOf("title", "year", "type")))
+                .put("best", JSONObject().put("type", "STRING").put("enum", JSONArray(listOf("movies", "series"))))
+                .put("movies", names).put("series", names))
+            .put("required", order).put("propertyOrdering", order)
         return JSONObject()
             .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", INSTRUCTION))))
             .put("contents", JSONArray().put(JSONObject().put("role", "user")
                 .put("parts", JSONArray().put(JSONObject().put("text", query)))))
             .put("generationConfig", JSONObject().put("responseMimeType", "application/json")
-                .put("responseSchema", JSONObject().put("type", "ARRAY").put("items", title)))
+                .put("responseSchema", answer))
             .toString()
     }
 
     private const val INSTRUCTION = "You are the search of a TV app. The user's message is what a viewer typed or said, in any " +
-        "language, perhaps misheard by speech recognition. List the real films and TV series that fit it, best match first, " +
-        "$TITLES at most. If it describes one particular title, put that first and add only close alternatives. If it asks for " +
-        "something like a title, leave that title itself out. If it asks for only films or only series, list only those. " +
-        "Give each title's English name as TMDB has it, or its original name if it has none, and the year it first came out. " +
-        "Never invent a title."
+        "language, perhaps misheard by speech recognition. List the real films (movies) and TV series (series) that fit it, " +
+        "each list best match first and up to $PER_KIND titles long. Fill both lists as far as titles really fit, and add none " +
+        "that don't. If it describes one particular title, put that first and add only close alternatives. If it asks for " +
+        "something like a title, leave that title itself out. If it asks for only films or only series, leave the other list " +
+        "empty. In best, name the list with the best match. Write each title's English name as TMDB has it, or its original " +
+        "name if it has none, and then the year it first came out in brackets, like this: Knives Out (2019). Never invent a title."
 
-    /** The titles in Gemini's [answer]. An answer that isn't the list we asked for gives none. */
+    private val named = Regex("(.*\\S)\\s*\\((\\d{4})[^)]*\\)")
+
+    /** The titles in Gemini's [answer], the list with the best match first. An answer that isn't what we asked for gives none. */
     internal fun suggestions(answer: JSONObject): List<Suggestion> {
         val words = answer.optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts").objects()
             .filterNot { it.optBoolean("thought") }.joinToString("") { it.optString("text") }
-        val list = runCatching { JSONArray(words.substring(words.indexOf('['), words.lastIndexOf(']') + 1)) }.getOrNull()
-        return list.objects().mapNotNull { o ->
-            o.text("title")?.trim()?.takeIf { it.isNotEmpty() }?.let { title ->
-                Suggestion(title, o.optInt("year").takeIf { it > 1800 }, o.optString("type") != "series")
-            }
-        }.distinct().take(TITLES)
+        val lists = runCatching { JSONObject(words.substring(words.indexOf('{'), words.lastIndexOf('}') + 1)) }.getOrNull() ?: return emptyList()
+        return listOf("movies", "series").sortedBy { if (it == lists.optString("best")) 0 else 1 }.flatMap { list ->
+            lists.optJSONArray(list).strings().map { it.trim() }.filter { it.isNotEmpty() }.map { title ->
+                val (name, year) = named.matchEntire(title)?.destructured ?: return@map Suggestion(title, null, list == "movies")
+                Suggestion(name, year.toInt(), list == "movies")
+            }.distinct().take(PER_KIND)
+        }
     }
 }
 
-/** How long to do without Gemini after so many [failures] in a row: a minute, then twice as long each time, up to half an hour. */
+/**
+ * Blocks. What [ask] gives, asked up to [tries] times within [longest] ms: again when there's no answer after [again] ms,
+ * with the first request still under way, and after a [pause] when it failed in a way that [passes]. The first answer counts.
+ */
+internal fun <T> persist(pool: ExecutorService, longest: Long, again: Long, tries: Int, pause: Long = 700, passes: (Throwable) -> Boolean, ask: () -> T): T {
+    fun now() = System.nanoTime() / 1_000_000
+    val end = now() + longest
+    val answers = ExecutorCompletionService<T>(pool)
+    val asked = mutableListOf<Future<T>>()
+    var failed = 0
+    var why: Throwable = IOException("no answer in time")
+    try {
+        while (true) {
+            if (asked.size < tries) asked += answers.submit(Callable { ask() })
+            // Until an answer comes, or it's time to ask again.
+            do {
+                val left = end - now()
+                if (left <= 0) throw why
+                val answer = answers.poll(if (asked.size < tries) minOf(again, left) else left, TimeUnit.MILLISECONDS) ?: break
+                try { return answer.get() } catch (e: ExecutionException) { why = e.cause ?: e }
+                if (!passes(why)) throw why
+                failed++
+            } while (failed < asked.size)
+            if (failed == asked.size) {
+                if (asked.size == tries) throw why
+                Thread.sleep((pause shl (failed - 1)).coerceIn(0, maxOf(0, end - now())))
+            }
+        }
+    } finally {
+        asked.forEach { it.cancel(true) }
+    }
+}
+
+/** How long to do without Gemini after so many refusals ([failures]) in a row: a minute, then twice as long each time, up to half an hour. */
 internal fun restMinutes(failures: Int) = minOf(30, 1 shl (failures - 1).coerceIn(0, 5))
 
 /**

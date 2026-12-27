@@ -465,7 +465,7 @@ abstract class Screen : Activity() {
 
     /** Why Gemini gave nothing, in words. */
     protected fun geminiFailure(error: Throwable): String = when (val reason = (error as? Gemini.Refused)?.reason) {
-        null, "UNAVAILABLE", "INTERNAL", "DEADLINE_EXCEEDED" -> getString(R.string.gemini_unreachable) // Google's side, for the moment
+        null, "UNAVAILABLE", "INTERNAL", "DEADLINE_EXCEEDED", "500", "503", "504" -> getString(R.string.gemini_unreachable) // Google's side, for the moment
         "API_KEY_INVALID" -> getString(R.string.gemini_wrong)
         "RESOURCE_EXHAUSTED", "RATE_LIMIT_EXCEEDED" -> getString(R.string.gemini_limit)
         else -> getString(R.string.gemini_refused, reason)

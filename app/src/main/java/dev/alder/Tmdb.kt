@@ -172,8 +172,25 @@ object Tmdb {
         return Page(titles, answer.optInt("total_results"), page >= answer.optInt("total_pages"))
     }
 
-    /** The titles behind Gemini's [suggestions], in the same order; one that TMDB doesn't know is left out. */
-    internal fun find(suggestions: List<Gemini.Suggestion>): List<Meta> {
+    /** TMDB couldn't be asked about any of Gemini's titles. */
+    class Unreachable(cause: Throwable?) : java.io.IOException("TMDB didn't answer", cause)
+
+    private const val FIRST = 6
+    private const val LOOKUP_SECONDS = 10L
+
+    /**
+     * The titles behind Gemini's [suggestions], in the same order; one that TMDB doesn't know is left out. [early] gets
+     * the first few films and series, what fits on the screen, before the rest is looked up.
+     */
+    internal fun find(suggestions: List<Gemini.Suggestion>, early: (List<Meta>) -> Unit = {}): List<Meta> {
+        val kinds = suggestions.groupBy { it.movie }.values
+        val first = confirmed(kinds.flatMap { it.take(FIRST) })
+        val rest = kinds.flatMap { it.drop(FIRST) }.ifEmpty { return first }
+        if (first.isNotEmpty()) early(first)
+        return (first + runCatching { confirmed(rest) }.getOrDefault(emptyList())).distinctBy { it.type to it.id }
+    }
+
+    private fun confirmed(suggestions: List<Gemini.Suggestion>): List<Meta> {
         val names = suggestions.map { it.movie }.distinct().associateWith { movie ->
             runCatching { genres(if (movie) "movie" else "tv").toMap() }.getOrDefault(emptyMap())
         }
@@ -188,9 +205,9 @@ object Tmdb {
                         ?.takeIf { it.startsWith("tt") }?.let { discoverMeta(t, it, wanted.movie, names[wanted.movie].orEmpty()) }
                 }
             }
-        }).map { done -> runCatching { done.get() } }
+        }, LOOKUP_SECONDS, java.util.concurrent.TimeUnit.SECONDS).map { done -> runCatching { done.get() } } // one slow title doesn't hold up the others
         // Every lookup failing is a lost connection, not a description that fits nothing.
-        if (asked.isNotEmpty() && asked.all { it.isFailure }) throw java.io.IOException("TMDB didn't answer", asked.first().exceptionOrNull())
+        if (asked.isNotEmpty() && asked.all { it.isFailure }) throw Unreachable(asked.first().exceptionOrNull())
         return asked.mapNotNull { it.getOrNull() }.distinctBy { it.type to it.id }
     }
 
