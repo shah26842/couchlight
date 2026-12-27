@@ -307,10 +307,10 @@ object Tmdb {
 /** Discover's list from an add-on, only there while such an add-on is installed ([Addon.Catalog.isForYou]). */
 const val FOR_YOU = "foryou"
 
-/** Discover's filters: [type] is [FOR_YOU] (an add-on's own list, so none of the filters apply), movie, series or anime; [decade] a year like 2010 (0: before 1980); [year] an exact year; [sort] popular, top or new; [language] an original language code. */
+/** Discover's filters: [type] is [FOR_YOU] (an add-on's own list, so none of the filters apply), movie, series or anime; [decade] a year like 2010 (0: before 1980); [year] an exact year; [sort] popular, top or new; [language] an original language code; [alsoGenre] a second genre a title must have too. */
 data class DiscoverQuery(val type: String = FOR_YOU, val genre: Int? = null, val decade: Int? = null,
                          val service: Int? = null, val sort: String = "popular", val year: Int? = null,
-                         val language: String? = null) {
+                         val language: String? = null, val alsoGenre: Int? = null) {
     val media get() = if (type == "movie") "movie" else "tv"
 }
 
@@ -327,7 +327,7 @@ internal fun discoverUrl(q: DiscoverQuery, page: Int, region: String, language: 
     val movie = q.type == "movie"
     val date = if (movie) "primary_release_date" else "first_air_date"
     val params = linkedMapOf<String, String?>("api_key" to key, "language" to language, "include_adult" to "false", "page" to "$page")
-    params["with_genres"] = listOfNotNull(16.takeIf { q.type == "anime" }, q.genre).distinct().joinToString(",").ifEmpty { null }
+    params["with_genres"] = listOfNotNull(16.takeIf { q.type == "anime" }, q.genre, q.alsoGenre).distinct().joinToString(",").ifEmpty { null }
     params["with_original_language"] = q.language ?: "ja".takeIf { q.type == "anime" }
     when {
         q.year != null -> { params["$date.gte"] = "${q.year}-01-01"; params["$date.lte"] = "${q.year}-12-31" }

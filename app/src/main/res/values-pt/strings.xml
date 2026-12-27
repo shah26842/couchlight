@@ -387,22 +387,78 @@
     <string name="preset_fast_start">Início rápido</string>
 
     <!-- Search -->
-    <string name="search_clear">Limpar busca</string>
+    <string name="search_speak">Falar</string>
+    <string name="search_type">Digitar</string>
+    <string name="search_show_all">Ver todos os resultados</string>
+    <string name="search_delete">Apagar. Segure OK para apagar tudo</string>
+    <string name="speak_prompt_describe">Esqueceu o nome? Descreva.</string>
+    <string-array name="speak_prompts">
+        <item>O que você quer ver hoje?</item>
+        <item>Então, o que vamos ver?</item>
+        <item>Algo novo ou um velho favorito?</item>
+        <item>Rir, chorar ou se esconder?</item>
+        <item>Me diga do que está a fim.</item>
+    </string-array>
+    <string-array name="speak_prompts_morning">
+        <item>Bom dia. Algo leve?</item>
+        <item>Café e um episódio?</item>
+    </string-array>
+    <string-array name="speak_prompts_afternoon">
+        <item>Uma tarde no sofá?</item>
+        <item>Que tal uma matinê?</item>
+    </string-array>
+    <string-array name="speak_prompts_evening">
+        <item>Dia longo? Vamos achar algo bom.</item>
+        <item>O que tem para hoje à noite?</item>
+    </string-array>
+    <string-array name="speak_prompts_night">
+        <item>Mais um antes de dormir?</item>
+        <item>Sem sono? Nós também.</item>
+    </string-array>
+    <string-array name="speak_prompts_weekend">
+        <item>É fim de semana. O que vamos ver?</item>
+        <item>Sem pressa. Algo longo?</item>
+    </string-array>
+    <string-array name="speak_examples">
+        <item>“Um filme com menos de duas horas, nada assustador”</item>
+        <item>“Aquele filme em que o mesmo dia se repete”</item>
+        <item>“Uma série com episódios curtos”</item>
+        <item>“Uma história de detetive numa cidade pequena”</item>
+        <item>“Algo de que a família toda goste”</item>
+        <item>“Um suspense baseado em fatos reais”</item>
+        <item>“Aquele do homem preso em Marte”</item>
+        <item>“Uma série engraçada para ver num fim de semana”</item>
+        <item>“Um filme antigo que continua bom”</item>
+        <item>“Um filme no espaço com um bom final”</item>
+    </string-array>
+    <string-array name="speak_examples_like">
+        <item>“Algo como %1$s, mas mais engraçado”</item>
+        <item>“Tão bom quanto %1$s, mas mais curto”</item>
+        <item>“Adorei %1$s. E agora?”</item>
+        <item>“O mesmo clima que %1$s”</item>
+    </string-array>
+    <string name="speak_names">Diga o nome de um filme ou série.</string>
+    <string name="speak_listening">Ouvindo…</string>
+    <string name="speak_finding">Procurando…</string>
+    <string name="speak_press_ok">Aperte OK e fale</string>
+    <string name="speak_nothing">Não ouvi. Aperte OK</string>
+    <string name="type_hint">Filme ou série</string>
+    <string name="type_none">Nenhum título começa assim.</string>
+    <string name="type_none_describe">Descreva e o Gemini procura.</string>
+    <string name="type_none_add_ons">Ver todos os resultados também consulta seus complementos.</string>
+    <string name="kind_movie">Filme</string>
+    <string name="kind_show">Série</string>
     <string name="search_space">Espaço</string>
-    <string name="search_recent">Recentes</string>
     <string name="search_recent_hint">%1$s. Segure OK para remover das buscas recentes</string>
     <string name="search_remove_recent">Remover busca recente?</string>
     <string name="search_remove_query">Remover %1$s</string>
     <string name="search_hold_to_remove">Segure OK para remover</string>
     <string name="search_popular_unavailable">Os títulos populares estão indisponíveis.</string>
     <string name="search_popular">Populares</string>
+    <string name="search_closest">Estes são os títulos mais próximos.</string>
+    <string name="search_popular_instead">Nada encontrado. Veja o que está em alta.</string>
     <string name="search_unavailable">A busca está indisponível no momento.</string>
     <string name="search_no_matches">Nenhum resultado · Tente um título mais curto</string>
-    <plurals name="search_titles">
-        <item quantity="one">%1$d título</item>
-        <item quantity="many">%1$d títulos</item>
-        <item quantity="other">%1$d títulos</item>
-    </plurals>
 
     <!-- Sources -->
     <string name="streams_quality">Qualidade</string>
@@ -646,7 +702,6 @@
     <string name="own_database_not_allowed">Você entrou, mas as regras do banco de dados não permitem este usuário. ID do usuário: %1$s</string>
     <string name="gemini">Gemini na busca</string>
     <string name="gemini_hint">Fale ou digite uma descrição, e o Gemini encontra os títulos. Usa a sua própria chave do Google AI Studio.</string>
-    <string name="gemini_found">Encontrado pelo Gemini</string>
     <string name="gemini_looking">O Gemini está procurando…</string>
     <string name="gemini_key">Sua chave termina em %1$s. Ela fica só nesta TV. O Google recebe o que você busca, não o que você assiste.</string>
     <string name="gemini_change">Mudar chave</string>

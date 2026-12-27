@@ -1,31 +1,27 @@
 package dev.alder
 
+import android.Manifest
 import android.content.Intent
-import android.content.res.ColorStateList
-import android.graphics.Rect
+import android.content.pm.PackageManager
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.speech.RecognizerIntent
-import android.text.Editable
+import android.speech.SpeechRecognizer
 import android.text.TextUtils
-import android.text.TextWatcher
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
-import android.view.ViewOutlineProvider
-import android.view.inputmethod.EditorInfo
-import android.view.inputmethod.InputMethodManager
-import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.TextView
 import java.util.Locale
 import java.text.Normalizer
 import java.util.concurrent.Future
 
-private fun searchWords(s: String) = Normalizer.normalize(s.lowercase(Locale.ROOT), Normalizer.Form.NFD)
+internal fun searchWords(s: String) = Normalizer.normalize(s.lowercase(Locale.ROOT), Normalizer.Form.NFD)
     .replace(Regex("\\p{M}+"), "").split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }
 
 /** Whether [query] is (part of) this [title]: every word of it is in there. In other scripts, the text itself. */
@@ -52,14 +48,6 @@ internal fun <T> rankSearchTitles(items: List<T>, query: String, rating: (T) -> 
     }.thenByDescending { rating(it) ?: 0.0 })
 }
 
-/**
- * What a render of [sections] shows, in order: the same key means the same rows, so a late add-on that adds nothing
- * redraws nothing. Each card is given by its id, poster and name, so a preferred add-on's answer with another poster
- * for the same title still redraws.
- */
-internal fun searchRenderKey(sections: Map<String, List<String>>, query: String): String =
-    query + "|" + sections.entries.joinToString("|") { (label, cards) -> label + ":" + cards.joinToString(",") }
-
 internal fun <T> searchAnswersInAddonOrder(answers: Array<List<T>?>): List<T> = answers.filterNotNull().flatten()
 
 // An AI search add-on takes longer than 5 s; the screen waits slightly past the add-on timeout so late answers render.
@@ -67,236 +55,658 @@ internal const val SEARCH_TIMEOUT_MS = 20_000
 internal const val SEARCH_WAIT = SEARCH_TIMEOUT_MS + 5_000L
 
 /**
- * Enter in the search field belongs to the search. Both actions are taken so TextView never runs its default Enter
- * focus search, which crashed in touch mode where our keyboard keys can't take focus.
+ * Search, by voice or by keyboard. Both lead to the same results: a row of movies and a row of shows. Speak listens on
+ * the page itself; Type predicts the title from its first letters. The switch at the top goes from one to the other.
  */
-internal fun searchFieldEnter(focused: Boolean, keyCode: Int, action: Int, noModifiers: Boolean): Boolean =
-    focused && noModifiers && (keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER) &&
-        (action == KeyEvent.ACTION_DOWN || action == KeyEvent.ACTION_UP)
-
-
-/** House Lights search: remote keyboard on the left, focused title and poster rows on the right. */
 class SearchActivity : Screen() {
+    private enum class Mode { SPEAK, TYPE, RESULTS }
+
+    private lateinit var look: SearchLook
+    private lateinit var menu: SideMenu
+    private lateinit var switch: ModeSwitch
+    private lateinit var beside: TextView
+    private lateinit var panes: Map<Mode, FrameLayout>
+    private var mode = Mode.TYPE
+    private var from = Mode.TYPE // the mode that Back returns to from the results
+    private var navTabIds = emptyList<String>()
+
+    // The picture behind Type and the results, blurred; two, so one fades into the next.
+    private lateinit var scene: FrameLayout
     private lateinit var art: ImageView
     private lateinit var artBack: ImageView
-    private lateinit var input: EditText
-    private lateinit var clearSearch: View
-    private lateinit var resultCount: TextView
-    private lateinit var recentBox: LinearLayout
-    private lateinit var results: LinearLayout
-    private lateinit var resultsScroll: ScrollView
-    private lateinit var hero: View
-    private lateinit var heroLogo: ImageView
-    private lateinit var heroName: TextView
-    private lateinit var heroFacts: TextView
-    private lateinit var heroAbout: TextView
-    private lateinit var heroRatings: LinearLayout
-    private lateinit var keyboard: LinearLayout
-    private lateinit var field: LinearLayout
-    private lateinit var menu: SideMenu
-    private var navTabIds = emptyList<String>()
-    private val characterKeys = mutableListOf<TextView>()
-    private val rightEdgeKeys = mutableSetOf<View>()
-    private val cards = mutableListOf<MediaCardView>()
-    private var firstKey: View? = null
-    private var lastKey: View? = null
-    private var lastKeyboardFocus: View? = null
-    private var firstResult: View? = null
-    private var resultsAction: View? = null
-    private var focused: Meta? = null
-    private var rendered: String? = null // [searchRenderKey] of what's on screen
-    private var numeric = false
-    private var request = 0
-    private var userMovedFocus = false
+
     private val searchTasks = mutableListOf<Future<*>>()
-    private val typed = Runnable { search(false) }
-    override val backdrop get() = art
+    private var request = 0
+    private var popular = emptyList<Meta>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val key = authKey ?: return finish()
-        art = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP; alpha = 0f }
-        artBack = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
-        val width = resources.displayMetrics.widthPixels / resources.displayMetrics.density
-        val height = resources.displayMetrics.heightPixels / resources.displayMetrics.density
-        val root = FrameLayout(this).apply { setBackgroundColor(BASE); clipChildren = false }
-        root.addView(artBack, FrameLayout.LayoutParams(-1, -1))
-        root.addView(art, FrameLayout.LayoutParams(-1, -1))
-        root.addView(View(this).apply {
-            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(0xA60E0C0A.toInt(), 0x8C0E0C0A.toInt(), 0x660E0C0A, 0x1A0E0C0A))
-        }, FrameLayout.LayoutParams(-1, -1))
-        root.addView(View(this).apply {
-            background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
-                intArrayOf(0xF70E0C0A.toInt(), 0xBF0E0C0A.toInt(), 0x000E0C0A))
-        }, FrameLayout.LayoutParams(-1, dp(260), Gravity.BOTTOM))
-        root.addView(View(this).apply {
-            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(0x8C0E0C0A.toInt(), 0x000E0C0A))
-        }, FrameLayout.LayoutParams(-1, dp(80), Gravity.TOP))
-        field = LinearLayout(this).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(12), 0, dp(10), 0)
+        authKey ?: return finish()
+        look = SearchLook(this)
+        val root = FrameLayout(this).apply { setBackgroundColor(SearchLook.INK); clipChildren = false }
+        fun art() = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            alpha = 0f
+            colorFilter = ColorMatrixColorFilter(ColorMatrix().apply {
+                setSaturation(1.35f)
+                postConcat(ColorMatrix().apply { setScale(.62f, .62f, .62f, 1f) })
+            })
         }
-        field.addView(ImageView(this).apply {
-            setImageResource(R.drawable.ic_search)
-            imageTintList = ColorStateList.valueOf(TEXT_2)
-        }, LinearLayout.LayoutParams(dp(15), dp(15)))
-        input = EditText(this).apply {
-            id = View.generateViewId()
-            hint = getString(R.string.nav_search)
-            setHintTextColor(TEXT_3)
-            setTextColor(TEXT)
-            textSize = BODY
-            setSingleLine()
-            imeOptions = EditorInfo.IME_ACTION_SEARCH
-            showSoftInputOnFocus = false
-            background = null
-            setPadding(dp(10), 0, dp(5), 0)
-            setSelectAllOnFocus(false)
-        }
-        // The field's own caret shows only while it has focus, and focus lives on our keys: a tungsten bar after the
-        // last letter stands in for it.
-        val inputBox = FrameLayout(this)
-        inputBox.addView(input, FrameLayout.LayoutParams(-1, -1))
-        cursor = View(this).apply { setBackgroundColor(TUNGSTEN) }
-        inputBox.addView(cursor, FrameLayout.LayoutParams(dp(1), dp(15), Gravity.CENTER_VERTICAL))
-        field.addView(inputBox, LinearLayout.LayoutParams(0, dp(34), 1f))
-        resultCount = text("", SMALL, color = TEXT_3)
-        field.addView(resultCount)
-        val clear = ImageView(this).apply {
-            setImageResource(R.drawable.ic_close)
-            imageTintList = ColorStateList.valueOf(TEXT_2)
-            setPadding(dp(4), dp(4), dp(4), dp(4))
-            contentDescription = getString(R.string.search_clear)
+        artBack = art()
+        art = art()
+        scene = FrameLayout(this).apply {
+            addView(artBack, FrameLayout.LayoutParams(-1, -1))
+            addView(art, FrameLayout.LayoutParams(-1, -1))
+            addView(View(context).apply {
+                background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0x8C0B0A09.toInt(), 0xB80B0A09.toInt()))
+            }, FrameLayout.LayoutParams(-1, -1))
             visibility = View.GONE
-            rowFocus(11)
-            setOnClickListener {
-                input.setText("")
-                main.removeCallbacks(typed)
-                search(false)
-                firstKey?.requestFocus()
-            }
         }
-        field.addView(clear, LinearLayout.LayoutParams(dp(22), dp(22)).apply { marginStart = dp(4) })
-        clearSearch = clear
-        val fieldRest = glassOver(field, 17, shade = FROST_DENSE)
-        val fieldFocused = glass(17, focused = true)
-        field.background = fieldRest
-        input.setOnFocusChangeListener { _, has ->
-            field.background = if (has) fieldFocused else fieldRest
-            placeCursor()
-            if (!has) {
-                (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(input.windowToken, 0)
-            }
-        }
-        root.addView(field, FrameLayout.LayoutParams(dp(284), dp(34)).apply { leftMargin = dp(SideMenu.EDGE); topMargin = dp(88) })
+        root.addView(scene, FrameLayout.LayoutParams(-1, -1))
+        panes = mapOf(Mode.SPEAK to speakPane(), Mode.TYPE to typePane(), Mode.RESULTS to resultsPane())
+        panes.values.forEach { root.addView(it.apply { visibility = View.GONE; clipChildren = false }, FrameLayout.LayoutParams(-1, -1)) }
 
-        keyboard = column(Gravity.START).apply {
-            setPadding(dp(10), dp(10), dp(10), dp(10))
-            background = glassOver(this, 14, shade = FROST_DENSE)
-        }
-        buildKeyboard()
-        root.addView(keyboard, FrameLayout.LayoutParams(dp(284), dp(190)).apply { leftMargin = dp(SideMenu.EDGE); topMargin = dp(134) })
-
-        recentBox = column(Gravity.START).apply { clipChildren = false; clipToPadding = false }
-        root.addView(recentBox, FrameLayout.LayoutParams(dp(284), -2).apply { leftMargin = dp(SideMenu.EDGE); topMargin = dp(345) })
-        showRecent()
-
-        heroLogo = ImageView(this).apply {
-            scaleType = ImageView.ScaleType.FIT_START
-            adjustViewBounds = true
-            maxHeight = dp(55)
-        }
-        heroName = text("", SERIF_HERO, serif = true).onArt().apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END }
-        heroFacts = text("", SMALL, color = TEXT_2).onArt()
-        heroRatings = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        heroAbout = text("", BODY, color = TEXT).onArt().apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END }
-        hero = column(Gravity.START).apply {
-            addView(heroLogo, LinearLayout.LayoutParams(-2, dp(55)))
-            addView(heroName, LinearLayout.LayoutParams(-1, -2))
-            addView(LinearLayout(this@SearchActivity).apply {
-                gravity = Gravity.CENTER_VERTICAL
-                addView(heroFacts)
-                addView(heroRatings)
-            }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
-            addView(heroAbout, LinearLayout.LayoutParams(dp(HERO_W), -2).apply { topMargin = dp(6) })
-            visibility = View.INVISIBLE
-        }
-        root.addView(hero, FrameLayout.LayoutParams(dp((width - RESULTS_X - PAD).toInt()), -2).apply {
-            leftMargin = dp(RESULTS_X); topMargin = dp(84)
-        })
-        results = column(Gravity.START).apply { setPadding(dp(RAIL_ROOM), 0, 0, dp(32)); clipToPadding = false }
-        resultsScroll = object : ScrollView(this) {
-            override fun computeScrollDeltaToGetChildRectOnScreen(rect: Rect) = 0
-        }.apply {
-            isVerticalScrollBarEnabled = false
-            outlineProvider = ViewOutlineProvider.BOUNDS
-            clipToOutline = true
-            addView(results)
-        }
-        // Runs to the screen's right edge, as Home's rows do: stopping 48 dp short sliced the last poster in half.
-        root.addView(resultsScroll, FrameLayout.LayoutParams(dp((width - RESULTS_X + RAIL_ROOM).toInt()), dp((height - 232).toInt())).apply {
-            leftMargin = dp(RESULTS_X - RAIL_ROOM); topMargin = dp(232)
-        })
+        switch = ModeSwitch(look, onSpeak = { speak() }, onType = { open(Mode.TYPE) })
+        beside = look.oneLine("", 15, 0xCCFBF7F0.toInt(), bold = false).apply { maxWidth = look.of(440) }
+        root.addView(LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(switch, LinearLayout.LayoutParams(-2, look.of(38)))
+            addView(beside, wrap().apply { marginStart = look.of(15) })
+        }, FrameLayout.LayoutParams(-2, look.of(38)).apply { leftMargin = look.left; topMargin = look.of(26) })
         root.addView(header(), FrameLayout.LayoutParams(-1, -1)) // last: its shade covers the page while it's open
         window.setBackgroundDrawable(null)
         setContentView(root)
-        root.viewTreeObserver.addOnGlobalFocusChangeListener { _, _ ->
-            userMovedFocus = true
-            menu.style()
-            lastKey?.let { key ->
-                if (!key.hasFocus()) updateKeyStyle(key, false)
-            }
-        }
+        root.viewTreeObserver.addOnGlobalFocusChangeListener { _, _ -> menu.style() }
 
-        input.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-            override fun afterTextChanged(s: Editable?) {
-                placeCursor()
-                clear.visibility = if (s.isNullOrEmpty()) View.GONE else View.VISIBLE
-                ++request
-                searchTasks.forEach { it.cancel(true) }
-                searchTasks.clear()
-                main.removeCallbacks(typed)
-                main.postDelayed(typed, TYPING_PAUSE)
-            }
-        })
-        input.setOnEditorActionListener { _, _, _ ->
-            main.removeCallbacks(typed)
-            search(true)
-            true
-        }
-        // Our keyboard first: the field never takes focus on opening, so the Android keyboard stays shut until the keyboard key.
-        window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
-        firstKey?.post { firstKey?.requestFocus() }
-        search(false)
-        // Talking is quicker than typing with a remote: listen right away. Back, or saying nothing, leaves the keyboard.
-        if (savedInstanceState == null) listen()
-    }
-
-    private val voice = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-        .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-
-    private fun canListen() = voice.resolveActivity(packageManager) != null
-
-    private fun listen() {
-        if (canListen()) runCatching { startActivityForResult(voice, VOICE_REQUEST) }
-    }
-
-    private lateinit var cursor: View
-
-    private fun placeCursor() {
-        val empty = input.text.isNullOrEmpty()
-        cursor.visibility = if (empty || input.hasFocus()) View.GONE else View.VISIBLE
-        cursor.translationX = input.paddingStart + input.paint.measureText(input.text.toString())
+        loadPopular()
+        if (!canListen()) {
+            switch.visibility = View.GONE // a TV without speech recognition only types
+            open(Mode.TYPE)
+        } else speak(listen = savedInstanceState == null, pressed = false) // talking is quicker than typing with a remote
     }
 
     override fun onResume() {
         super.onResume()
-        if (::menu.isInitialized) updateNavTabs()
+        if (!::menu.isInitialized) return
+        updateNavTabs()
+        wall.drift(mode == Mode.SPEAK)
     }
+
+    override fun onPause() {
+        super.onPause()
+        if (!::menu.isInitialized) return
+        wall.drift(false)
+        if (listening) hush()
+    }
+
+    override fun onDestroy() {
+        voice?.stop()
+        stopSearch()
+        lookup?.cancel(true)
+        super.onDestroy()
+    }
+
+    /** Shows [next] and puts the remote on it. The page that goes keeps its focus until the new one has it. */
+    private fun open(next: Mode) {
+        if (next != Mode.SPEAK) hush()
+        val before = mode
+        mode = next
+        if (next != Mode.RESULTS) from = next
+        switch.here = if ((if (next == Mode.RESULTS) from else next) == Mode.SPEAK) switch.speak else switch.type
+        beside.visibility = if (next == Mode.RESULTS) View.VISIBLE else View.GONE
+        val pane = panes.getValue(next)
+        if (pane.visibility != View.VISIBLE) {
+            pane.visibility = View.VISIBLE
+            pane.alpha = 0f
+        }
+        pane.enter().alpha(1f).withEndAction(null).start()
+        scene.visibility = if (next == Mode.SPEAK) View.GONE else View.VISIBLE
+        wall.drift(next == Mode.SPEAK)
+        if (next == Mode.TYPE) predict() // its background too
+        focusPage()
+        if (before != next) panes.getValue(before).let { old ->
+            old.exit().alpha(0f).withEndAction { if (mode != before) old.visibility = View.GONE }.start()
+        }
+    }
+
+    private var parked = false // the remote is on the switch only because the page had nothing for it yet
+
+    /** Where the remote belongs on the page that's open. */
+    private fun focusPage() {
+        parked = false
+        when (mode) {
+            Mode.SPEAK -> switch.speak.requestFocus()
+            Mode.TYPE -> keys.focus()
+            Mode.RESULTS -> if (!rows.focus() && retry?.requestFocus() != true) parked = switch.here.requestFocus()
+        }
+    }
+
+    // ---------- Speak ----------
+
+    private lateinit var wall: PosterWall
+    private lateinit var light: VoiceLight
+    private lateinit var headline: TextView
+    private lateinit var examples: LinearLayout
+    private lateinit var status: TextView
+    private var voice: Voice? = null
+    private val listening get() = light.state == VoiceLight.State.LISTENING
+
+    private fun speakPane() = FrameLayout(this).apply {
+        wall = PosterWall(look)
+        addView(wall, FrameLayout.LayoutParams(-1, -1))
+        light = VoiceLight(look, look.left + look.of(125))
+        addView(light, FrameLayout.LayoutParams(-1, look.of(240), Gravity.BOTTOM))
+        headline = look.words("", 58).apply {
+            letterSpacing = -.034f
+            if (android.os.Build.VERSION.SDK_INT >= 26) fontVariationSettings = "'wght' 700"
+            textAlignment = View.TEXT_ALIGNMENT_VIEW_START // Arabic too starts above its examples
+        }
+        examples = column(Gravity.START)
+        addView(column(Gravity.START).apply {
+            addView(headline, LinearLayout.LayoutParams(-1, -2))
+            addView(examples, LinearLayout.LayoutParams(-1, -2).apply { topMargin = look.of(24) })
+        }, FrameLayout.LayoutParams(look.of(HEADLINE_W), -2).apply { leftMargin = look.left; topMargin = look.of(118) })
+        status = look.words("", 16, SearchLook.WARM).apply { gravity = Gravity.CENTER_VERTICAL; maxLines = 4; textAlignment = View.TEXT_ALIGNMENT_VIEW_START }
+        addView(status, FrameLayout.LayoutParams(look.of(112), look.of(75), Gravity.BOTTOM).apply { leftMargin = look.left; bottomMargin = look.of(32) })
+    }
+
+    private var prompt = ""
+    private var watched: List<Meta>? = null // the latest first
+
+    /**
+     * Another question and other examples than last time. The question goes with the time of day, and one example is
+     * about something watched lately, read from the library that's saved on this TV.
+     */
+    private fun freshen() {
+        val store = getSharedPreferences("search", MODE_PRIVATE)
+        val shown = store.getString("spokenLines", "").orEmpty().split("\n")
+        val random = kotlin.random.Random.Default
+        fun lines(array: Int) = resources.getStringArray(array).toList()
+        fun keep(lines: List<String>) = store.edit()
+            .putString("spokenLines", (store.getString("spokenLines", "").orEmpty().split("\n") + lines).takeLast(SHOWN_LINES).joinToString("\n")).apply()
+        val now = java.util.Calendar.getInstance()
+        // While Gemini can't help, the page doesn't ask for a description: names, and titles like another, still work.
+        val describe = if (Gemini.isReady) listOf(getString(R.string.speak_prompt_describe)) else emptyList()
+        prompt = speakPrompt(lines(R.array.speak_prompts) + describe, momentsAt(now.get(java.util.Calendar.DAY_OF_WEEK), now.get(java.util.Calendar.HOUR_OF_DAY)).flatMap {
+            lines(when (it) {
+                Moment.MORNING -> R.array.speak_prompts_morning
+                Moment.AFTERNOON -> R.array.speak_prompts_afternoon
+                Moment.EVENING -> R.array.speak_prompts_evening
+                Moment.NIGHT -> R.array.speak_prompts_night
+                Moment.WEEKEND -> R.array.speak_prompts_weekend
+            })
+        }, shown, random)
+        keep(listOf(prompt))
+        fun show(said: List<String>) {
+            examples.removeAllViews()
+            said.forEach { examples.addView(look.words(it, 16, SearchLook.SOFT, bold = false), wrap().apply { bottomMargin = look.of(9) }) }
+            examples.alpha = 0f
+            examples.enter(ART_MS).alpha(1f).start()
+        }
+        val general = if (Gemini.isReady) lines(R.array.speak_examples) else listOf(getString(R.string.speak_names))
+        fun examples(titles: List<Meta>) = show(speakExamples(general, lines(R.array.speak_examples_like),
+            titles.map { it.name }.filter { it.length <= LONGEST_TITLE }.distinct().take(WATCHED), shown, random).also(::keep))
+        watched?.let { return examples(it) }
+        examples.removeAllViews()
+        val profile = Profiles.active(this) ?: return examples(emptyList())
+        background({
+            val notForMe = Library.savedNotForMe(this, profile.id)
+            Stremio.savedLibrary(profile.authKey).orEmpty()
+                .filter { (it.optString("type") == "movie" || it.optString("type") == "series") && it.optString("_id") !in notForMe }
+                .mapNotNull { item -> item.optJSONObject("state")?.text("lastWatched")?.let { it to item } }
+                .sortedByDescending { it.first }.mapNotNull { (_, item) ->
+                    item.text("name")?.let { Meta(org.json.JSONObject().put("id", item.optString("_id")).put("type", item.optString("type")).put("name", it)) }
+                }
+        }) { found -> examples(found.getOrDefault(emptyList()).also { watched = it }) }
+    }
+
+    /** The words as they're heard, or the question, in the largest letters that leave room for what's below. */
+    private fun hear(words: String) {
+        headline.text = words.ifEmpty { prompt }
+        examples.visibility = if (words.isEmpty()) View.VISIBLE else View.GONE
+        val width = look.of(HEADLINE_W)
+        val room = look.of(if (words.isEmpty()) 190 else 300)
+        for (size in listOf(58, 50, 43, 36, 30, 25)) {
+            headline.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, look.of(size).toFloat())
+            headline.setLineSpacing(look.of(size * 1.05) - headline.paint.getFontMetricsInt(null).toFloat(), 1f)
+            headline.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED)
+            if (headline.measuredHeight <= room && headline.text.split(' ').all { headline.paint.measureText(it) <= width }) break
+        }
+    }
+
+    private fun still(words: Int = R.string.speak_press_ok) {
+        light.state = VoiceLight.State.STILL
+        status.setText(words)
+    }
+
+    /** [pressed]: the viewer pressed OK to talk. Only then may Google's own window open, on a TV that can't do without. */
+    private fun speak(listen: Boolean = true, pressed: Boolean = true) {
+        stopSearch()
+        if (mode != Mode.SPEAK || prompt.isEmpty()) freshen() // other words at each visit, the same ones while it's open
+        hear("")
+        still()
+        if (mode != Mode.SPEAK || !switch.speak.isFocused) open(Mode.SPEAK)
+        if (listen) listen(pressed)
+    }
+
+    private val popUp = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+        .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+
+    private fun hasPopUp() = popUp.resolveActivity(packageManager) != null
+    private fun listensItself() = !popUpOnly && SpeechRecognizer.isRecognitionAvailable(this)
+    private fun canListen() = hasPopUp() || listensItself()
+
+    /** On the page itself where the TV allows it, else in Google's own window. */
+    private fun listen(pressed: Boolean) {
+        val store = getSharedPreferences("search", MODE_PRIVATE)
+        when {
+            !listensItself() -> if (pressed) listenInPopUp()
+            checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED -> listenHere()
+            hasPopUp() && store.getBoolean("askedMic", false) -> if (pressed) listenInPopUp() // refused once: Google's window needs no permission
+            else -> {
+                store.edit().putBoolean("askedMic", true).apply()
+                requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), MIC_REQUEST)
+            }
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != MIC_REQUEST || mode != Mode.SPEAK) return
+        if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) listenHere() // else the page says to press OK
+    }
+
+    private fun listenHere() {
+        hear("")
+        light.state = VoiceLight.State.LISTENING
+        status.setText(R.string.speak_listening)
+        val voice = voice ?: Voice(this, object : Voice.Listener {
+            override fun onLevel(level: Float) { light.level = level }
+            override fun onWords(words: String) = hear(words)
+            override fun onSaid(words: String) = said(words)
+            override fun onNothing() = still(R.string.speak_nothing)
+            override fun onUnavailable() {
+                popUpOnly = hasPopUp()
+                still()
+            }
+        }).also { voice = it }
+        voice.start()
+    }
+
+    private fun listenInPopUp() {
+        still()
+        runCatching { @Suppress("DEPRECATION") startActivityForResult(popUp, VOICE_REQUEST) }
+    }
+
+    /** Stops listening, without searching. */
+    private fun hush(): Unit {
+        voice?.stop()
+        if (listening) still()
+    }
+
+    @Deprecated("Activity API")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != VOICE_REQUEST || resultCode != RESULT_OK) return
+        data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim()?.takeIf { it.isNotEmpty() }?.let(::said)
+    }
+
+    /** The words stay on screen, with the light still moving, until there's something to show for them. */
+    private fun said(words: String) {
+        hear(words)
+        light.state = VoiceLight.State.FINDING
+        status.setText(R.string.speak_finding)
+        search(words, Mode.SPEAK)
+    }
+
+    // ---------- Type ----------
+
+    private lateinit var line: TypedLine
+    private lateinit var names: NameCards
+    private lateinit var keys: SearchKeys
+    private lateinit var none: LinearLayout
+    private lateinit var recentRow: LinearLayout
+    private lateinit var recentHint: TextView
+    private var typed = ""
+    private var known = emptyList<Meta>() // every title the predictions have seen, the latest answer first
+    private val answered = mutableSetOf<String>()
+    private var lookup: Future<*>? = null
+    private val ask = Runnable { lookUp(typed.trim()) }
+
+    private fun typePane() = FrameLayout(this).apply {
+        line = TypedLine(look)
+        addView(line, FrameLayout.LayoutParams(look.width - look.left - look.of(20), look.of(64)).apply { leftMargin = look.left; topMargin = look.of(77) })
+        recentRow = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; clipChildren = false }
+        addView(recentRow, FrameLayout.LayoutParams(-2, look.of(64)).apply { leftMargin = look.left + look.of(RECENT_X); topMargin = look.of(77) })
+        recentHint = look.oneLine(getString(R.string.search_hold_to_remove), 11, SearchLook.SOFT, bold = false).apply { visibility = View.INVISIBLE }
+        addView(recentHint, FrameLayout.LayoutParams(-2, -2).apply { leftMargin = look.left + look.of(RECENT_X + 4); topMargin = look.of(129) })
+        names = NameCards(look, onFocus = { ambient(it) }, onOpen = { openTitle(it, it.name) })
+        addView(names, names.place())
+        none = column(Gravity.START).apply { visibility = View.GONE }
+        addView(none, FrameLayout.LayoutParams(-2, -2).apply { leftMargin = look.left; topMargin = look.of(178) })
+        keys = SearchKeys(look, canListen(), onLetter = { type(typed + it) }, onDelete = { type(typed.dropLast(1)) }, onClear = { type("") },
+            onSpeak = { speak() }, onShowAll = { search(typed.trim(), Mode.TYPE) })
+        addView(keys, keys.place())
+        showRecent()
+        predict()
+    }
+
+    private fun type(text: String) {
+        typed = text.trimStart().replace(Regex(" {2,}"), " ").take(LONGEST)
+        main.removeCallbacks(ask)
+        lookup?.cancel(true)
+        predict()
+        if (typed.isNotBlank() && typed.trim() !in answered) main.postDelayed(ask, TYPING_PAUSE)
+    }
+
+    /** Asks Stremio's own catalog, which finds a title from half its name, and in the viewer's language. */
+    private fun lookUp(query: String) {
+        lookup = searchPool.submit {
+            fun show(titles: List<Meta>, lead: String?, failure: Failure? = null) = main.post {
+                if (isDestroyed) return@post
+                if (failure == null) {
+                    answered += query
+                    known = (inTurn(titles, lead) + known).distinctBy { it.type to it.id }.take(KNOWN)
+                }
+                if (query == typed.trim() && !(lead != null && names.hasFocus())) predict(failure)
+            }
+            runCatching {
+                val addons = Stremio.savedAddons(authKey.orEmpty()) ?: Stremio.addons(authKey.orEmpty())
+                val catalog = addons.firstOrNull { it.id == CINEMETA } ?: addons.first { it.official }
+                val titles = catalog.search(query).filterNot { isAddonMessage(it.name) }
+                show(titles, null) // at once; which of the movie and the show is better known takes another question
+                val lead = lead(query, titles, catalog)
+                if (lead != null && lead != titles.first().type) show(titles, lead)
+            }.onFailure { show(emptyList(), null, failureOf(it)) }
+        }
+    }
+
+    /** Blocks. */
+    private fun lead(query: String, titles: List<Meta>, catalog: Addon) =
+        betterKnown(query, titles) { runCatching { catalog.popularity(it.type, it.id) }.getOrDefault(0.0) }
+
+    /** Shows what's known for the letters so far, at once; an answer on its way adds to it. */
+    private fun predict(failure: Failure? = null) {
+        val empty = typed.isBlank()
+        val matches = predictTitles(typed, known) { it.name }
+        val best = matches.firstOrNull()?.takeIf { !it.late }
+        when {
+            empty -> line.show("", getString(R.string.type_hint))
+            best == null -> line.show(typed, "")
+            else -> line.show(best.name.substring(best.from, best.end) + (if (typed.endsWith(' ')) " " else ""), best.rest(typed))
+        }
+        recentRow.visibility = if (empty) View.VISIBLE else View.GONE
+        if (!empty) recentHint.visibility = View.INVISIBLE
+        keys.light(if (empty) emptySet() else nextLetters(typed, matches))
+        val shown = if (empty) popular.take(NAMES) else matches.take(NAMES).map { it.item }
+        // Between two letters nothing may match yet: the cards stay until the answer says that nothing does.
+        val waiting = !empty && shown.isEmpty() && failure == null && typed.trim() !in answered
+        if (!waiting) {
+            if (shown.isEmpty() && names.hasFocus()) keys.focus()
+            names.show(shown)
+        }
+        none.visibility = if (!empty && !waiting && shown.isEmpty()) View.VISIBLE else View.GONE
+        if (none.visibility == View.VISIBLE) {
+            none.removeAllViews()
+            none.addView(look.words(if (failure == null) getString(R.string.type_none) else failureMessage(R.string.search_unavailable, failure), 20))
+            if (failure == null) none.addView(look.words(getString(if (Gemini.isReady) R.string.type_none_describe else R.string.type_none_add_ons), 16, SearchLook.SOFT, bold = false),
+                wrap().apply { topMargin = look.of(8) })
+        }
+        if (mode == Mode.TYPE && !names.hasFocus()) shown.firstOrNull()?.let(::ambient)
+    }
+
+    private fun recentKey() = "recent:${Profiles.active(this)?.id.orEmpty()}"
+
+    private fun recent() = getSharedPreferences("search", MODE_PRIVATE).getString(recentKey(), "").orEmpty()
+        .split("\n").filter { it.isNotBlank() }
+
+    private fun remember(query: String) = keepRecent(listOf(query) + recent().filterNot { it.equals(query, ignoreCase = true) })
+
+    private fun keepRecent(values: List<String>) {
+        getSharedPreferences("search", MODE_PRIVATE).edit().putString(recentKey(), values.take(RECENT).joinToString("\n")).apply()
+        showRecent()
+    }
+
+    /** The last searches, beside the empty line. Hold OK to take one away. */
+    private fun showRecent() {
+        recentRow.removeAllViews()
+        recent().take(RECENT).forEach { query ->
+            recentRow.addView(chip(query).apply {
+                maxWidth = look.of(112)
+                setSingleLine()
+                ellipsize = TextUtils.TruncateAt.END
+                contentDescription = getString(R.string.search_recent_hint, query)
+                val style = onFocusChangeListener
+                setOnFocusChangeListener { v, has ->
+                    style.onFocusChange(v, has)
+                    recentHint.visibility = if (has) View.VISIBLE else View.INVISIBLE
+                }
+                setOnClickListener { type(query); search(query, Mode.TYPE) }
+                setOnLongClickListener {
+                    choose(getString(R.string.search_remove_recent),
+                        listOf(getString(R.string.search_remove_query, query), getString(R.string.action_cancel))) { picked ->
+                        if (picked != 0) return@choose
+                        keys.focus()
+                        keepRecent(recent().filterNot { it == query })
+                    }
+                    true
+                }
+            }, wrap().apply { marginEnd = look.of(7) })
+        }
+    }
+
+    // ---------- Results ----------
+
+    private lateinit var rows: SearchRows
+    private lateinit var message: LinearLayout
+    private lateinit var note: TextView
+    private var retry: View? = null
+    private val details = HashMap<String, Meta>()
+
+    private fun resultsPane() = FrameLayout(this).apply {
+        rows = SearchRows(look, label = { getString(if (it == "movie") R.string.tab_movies else R.string.tab_shows) },
+            onFocus = { ambient(it) }, onOpen = { openTitle(it, asked) }, facts = ::facts, details = ::details)
+        addView(rows, FrameLayout.LayoutParams(-1, -1))
+        message = column(Gravity.START).apply { visibility = View.GONE }
+        addView(message, FrameLayout.LayoutParams(look.of(640), -2).apply { leftMargin = look.left; topMargin = look.of(118) })
+        note = look.oneLine("", 12, SearchLook.SOFT, bold = false)
+        addView(note, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM).apply { leftMargin = look.left; bottomMargin = look.of(16) })
+    }
+
+    private var asked = ""
+
+    private fun facts(meta: Meta): String {
+        val length = if (hasEpisodes(meta.type, meta.videos)) {
+            meta.videos.map { it.season }.filter { it > 0 }.distinct().size.takeIf { it > 0 }?.let { plural(R.plurals.seasons, it) }
+        } else meta.runtime
+        return (listOfNotNull(meta.year, meta.genres.firstOrNull(), length) +
+            shownRatings(Settings.ratings(this), meta.rating, null).map { (source, value) -> "$source $value" }).joinToString("  ·  ") { "\u2068$it\u2069" } // each stays whole in Arabic
+    }
+
+    /** The story and facts that a search answer leaves out, from the add-on with the title's details. */
+    private fun details(meta: Meta, show: (Meta) -> Unit) {
+        val key = "${meta.type}:${meta.id}"
+        details[key]?.let { return show(it) }
+        val account = authKey.orEmpty()
+        background({
+            Stremio.savedAddons(account).orEmpty().savedMeta(meta.type, meta.id, DETAILS_AGE) ?: Stremio.addons(account).meta(meta.type, meta.id)
+        }) { answer -> answer.getOrNull()?.let { details[key] = it; show(it) } }
+    }
+
+    private fun openTitle(meta: Meta, query: String) {
+        if (query.isNotEmpty()) remember(query)
+        startActivity(Intent(this, DetailsActivity::class.java)
+            .putExtra("type", meta.type).putExtra("id", meta.id).putExtra("name", meta.name)
+            .putExtra("poster", meta.poster).putExtra("background", meta.background))
+    }
+
+    /** The titles, on the results screen; from Speak it opens now, with the first ones. */
+    private fun show(titles: List<Pair<String, List<Meta>>>) {
+        clearMessage()
+        rows.show(titles)
+        if (mode != Mode.RESULTS) open(Mode.RESULTS) else if (!menu.hasFocus() && (parked || !switch.hasFocus())) focusPage()
+    }
+
+    private fun clearMessage() {
+        message.visibility = View.GONE
+        retry = null
+    }
+
+    /** Words in place of the rows: still looking, nothing found, or what went wrong. */
+    private fun say(words: String, busy: Boolean = false, again: (() -> Unit)? = null) {
+        rows.clear()
+        val had = message.hasFocus()
+        message.removeAllViews()
+        if (busy) message.addView(ring(), LinearLayout.LayoutParams(look.of(34), look.of(34)).apply { bottomMargin = look.of(16) })
+        message.addView(look.words(words, 24))
+        retry = again?.let { run -> pill(R.string.action_try_again).apply { setOnClickListener { run() } } }
+        retry?.let { message.addView(it, wrap().apply { topMargin = look.of(18) }) }
+        message.visibility = View.VISIBLE
+        if (mode != Mode.RESULTS) open(Mode.RESULTS) else if (had || currentFocus == null || parked || !(menu.hasFocus() || switch.hasFocus())) focusPage()
+    }
+
+    private fun stopSearch() {
+        ++request
+        searchTasks.forEach { it.cancel(true) }
+        searchTasks.clear()
+    }
+
+    private fun loadPopular() = background({
+        val addons = Stremio.savedAddons(authKey.orEmpty()).orEmpty().ifEmpty { Stremio.addons(authKey.orEmpty()) }
+        // Popular or trending first, then any other; one that fails or comes back empty gives way to the next.
+        var failure: Throwable? = null
+        fun best(type: String) = addons.flatMap { it.catalogs }.filter { it.type == type }
+            .sortedByDescending { it.name.contains("popular", true) || it.name.contains("trending", true) }.take(4).asSequence()
+            .map { c ->
+                runCatching { c.addon.savedCatalog(c)?.takeIf { it.isNotEmpty() } ?: c.addon.catalog(c) }.onFailure { failure = it }
+                    .getOrDefault(emptyList()).filterNot { isAddonMessage(it.name) }.take(PER_TYPE)
+            }.firstOrNull { it.isNotEmpty() }.orEmpty()
+        inTurn(best("movie") + best("series")).ifEmpty { throw failure ?: java.io.IOException("no popular titles") }
+    }) { answer ->
+        answer.onFailure { FailureLog.record(FailureLog.Operation.SEARCH, failureOf(it)) }
+        popular = answer.getOrDefault(emptyList())
+        known = (known + popular).distinctBy { it.type to it.id }
+        wall.show(popular.mapNotNull { it.poster })
+        predict()
+    }
+
+    private fun search(query: String, by: Mode, previous: Failure? = null) {
+        stopSearch()
+        val token = request
+        from = by
+        asked = query
+        note.text = ""
+        beside.text = "“${query.ifEmpty { getString(R.string.search_popular) }}”"
+        rows.clear()
+        if (query.isEmpty()) {
+            if (popular.isNotEmpty()) return show(searchRows("", popular, emptyList()))
+            return say(getString(R.string.search_popular_unavailable)) { loadPopular(); open(Mode.TYPE) }
+        }
+        // What the predictions found already is there at once; the other add-ons add to it.
+        val predicted = predictTitles(query, known) { it.name }.map { it.item }
+        if (by == Mode.TYPE) {
+            if (predicted.isNotEmpty()) show(searchRows(query, predicted, emptyList())) else say(getString(R.string.speak_finding), busy = true)
+        }
+        background({ Stremio.savedAddons(authKey.orEmpty()) ?: Stremio.addons(authKey.orEmpty()) }) { loaded ->
+            if (token != request) return@background
+            val addons = loaded.getOrElse {
+                val failure = failureOf(it)
+                FailureLog.record(FailureLog.Operation.SEARCH, failure)
+                return@background say(failureMessage(R.string.search_unavailable, failure, source = "Stremio")) { search(query, by, failure) }
+            }
+            val answers = arrayOfNulls<List<Meta>>(addons.size)
+            val failures = arrayOfNulls<Failure>(addons.size)
+            var completed = 0
+            var finished = false
+            var patient = true
+            val own = watched.orEmpty()
+            var described = emptyList<Meta>()
+            var lead: String? = null
+            var trouble: Throwable? = null
+            var asking = false
+            var waiting = false
+            lateinit var update: () -> Unit
+            fun found() = (predicted + searchAnswersInAddonOrder(answers))
+                .filter { it.type == "movie" || it.type == "series" }
+                .filterNot { isAddonMessage(it.name) }
+                .distinctBy { it.type to it.id }
+            fun settled() = finished || completed == addons.size
+            // A description, not a name: Gemini knows what it means, or else what comes closest without it.
+            fun describe() {
+                val found = found()
+                if (asking || carriesName(query, found) || !describesTitles(query, found.map { it.name }, true, settled())) return
+                asking = true
+                waiting = true
+                background({ Descriptions.answer(query, addons.firstOrNull { it.id == CINEMETA }, own) }) { answer ->
+                    if (token != request) return@background
+                    waiting = false
+                    described = answer.getOrNull()?.titles.orEmpty()
+                    trouble = answer.getOrNull()?.trouble
+                    update()
+                }
+            }
+            update = update@{
+                if (token != request) return@update
+                if (settled()) describe()
+                val found = found()
+                // Add-ons only match the words of a description: those titles wait for the ones that fit it, within reason.
+                if (patient && query.contains(' ') && !carriesName(query, found) && (waiting || !asking && !settled())) {
+                    if (by == Mode.TYPE && rows.isEmpty && waiting && Gemini.isReady) say(getString(R.string.gemini_looking), busy = true)
+                    return@update
+                }
+                val titles = searchRows(query, found, described, PER_TYPE, lead)
+                if (titles.isNotEmpty()) show(titles)
+                if (!settled() || waiting) return@update
+                val failure = searchFailure(failures.filterNotNull(), completed, addons.size)
+                if (failure != null) FailureLog.record(FailureLog.Operation.SEARCH, failure)
+                else previous?.let { FailureLog.record(FailureLog.Operation.SEARCH, it, recovered = true) }
+                val gemini = trouble?.let { geminiFailure(it) + " " }.orEmpty()
+                when {
+                    titles.isNotEmpty() -> note.text = if (trouble != null) gemini + getString(R.string.search_closest)
+                        else failure?.let { failureMessage(R.string.search_incomplete, it) }.orEmpty()
+                    failure != null -> say(failureMessage(R.string.search_unavailable, failure)) { search(query, by, failure) }
+                    popular.isNotEmpty() -> { // never an empty page
+                        show(searchRows("", popular, emptyList()))
+                        note.text = gemini + getString(R.string.search_popular_instead)
+                    }
+                    else -> say(getString(R.string.search_no_matches))
+                }
+            }
+            if (addons.isEmpty()) { finished = true; return@background update() }
+            main.postDelayed({ if (!isDestroyed && token == request && !finished) { finished = true; update() } }, SEARCH_WAIT)
+            // A slow add-on shouldn't hold a description up, nor a slow answer to it what the add-ons found.
+            main.postDelayed({ if (!isDestroyed && token == request) { describe(); update() } }, DESCRIBE_AFTER)
+            main.postDelayed({ if (!isDestroyed && token == request) { patient = false; update() } }, PATIENCE)
+            addons.forEachIndexed { index, addon ->
+                searchTasks += searchPool.submit {
+                    val answer = runCatching { addon.searchCatalogs(query) }
+                    val kind = answer.getOrNull()?.takeIf { addon.id == CINEMETA }?.let { lead(query, it.first, addon) }
+                    main.post {
+                        if (isDestroyed || token != request || finished) return@post
+                        completed++
+                        kind?.let { lead = it }
+                        answer.fold({ (titles, error) ->
+                            answers[index] = titles
+                            failures[index] = error?.let(::failureOf)
+                        }, { failures[index] = failureOf(it) })
+                        update()
+                    }
+                }
+            }
+        }
+    }
+
+    /** The blurred picture behind the page takes the colours of [meta]. */
+    private fun ambient(meta: Meta) {
+        val url = meta.widePicture() ?: return
+        if (url == art.tag) return
+        art.animate().cancel()
+        if (art.drawable != null) { artBack.setImageDrawable(art.drawable); artBack.alpha = art.alpha.coerceAtLeast(artBack.alpha) }
+        art.alpha = 0f
+        Images.load(url, art, 480, orElse = meta.poster, look = Images.blurred) { art.enter(ART_MS).alpha(1f).start() }
+    }
+
+    // ---------- the menu and the remote ----------
 
     // The add-ons' catalog types, for Live and the per-type tabs that Home shows too.
     private var catalogTypes: List<String> = emptyList()
@@ -305,7 +715,7 @@ class SearchActivity : Screen() {
         menu = SideMenu(this, Profiles.active(this)?.name?.take(1)?.uppercase() ?: "A",
             onSettings = { startActivity(Intent(this, SettingsActivity::class.java)) })
         menu.updateDot.visibility = if (Updates.hasUpdate(this)) View.VISIBLE else View.GONE
-        menu.here = menu.item(getString(R.string.nav_search), R.drawable.ic_search).apply { setOnClickListener { input.requestFocus() } }
+        menu.here = menu.item(getString(R.string.nav_search), R.drawable.ic_search).apply { setOnClickListener { focusPage() } }
         updateNavTabs()
         background({ Stremio.savedAddons(authKey.orEmpty()).orEmpty().flatMap { a -> a.catalogs.map { it.type } } }) { r ->
             r.getOrNull()?.takeIf { it.isNotEmpty() }?.let { catalogTypes = it; updateNavTabs() }
@@ -345,627 +755,105 @@ class SearchActivity : Screen() {
         if (focusedId != null) menu.pages.getChildAt(ids.indexOf(focusedId))?.requestFocus()
     }
 
-    private fun buildKeyboard() {
-        val letterRows = listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")
-        val letters = letterRows.joinToString("")
-        val rows = mutableListOf<List<View>>()
-        letterRows.forEach { rowLetters ->
-            val row = keyRow()
-            val built = mutableListOf<View>()
-            rowLetters.forEachIndexed { column, letter ->
-                val index = characterKeys.size
-                val key = key(letter.toString(), row, 1, column == rowLetters.lastIndex) {
-                    append(characterKeys[index].text.toString())
-                }
-                characterKeys += key
-                built += key
-            }
-            rows += built
-        }
-        val controls = keyRow()
-        val mode = key("123", controls, 3, false) {
-            numeric = !numeric
-            val symbols = "1234567890@#$%&*()!?.,:/+"
-            characterKeys.forEachIndexed { index, view ->
-                view.text = if (numeric) symbols.getOrNull(index)?.toString() ?: "·" else letters[index].toString()
-            }
-            modeLabel?.text = if (numeric) "ABC" else "123"
-        }
-        modeLabel = mode
-        val hyphen = key("−", controls, 2, false) { append("-") }
-        val backspace = key("⌫", controls, 5, true) { delete() }
-        rows += listOf(mode, hyphen, backspace)
-
-        val last = keyRow()
-        val speechAvailable = canListen()
-        val space = key(getString(R.string.search_space).uppercase(), last, if (speechAvailable) 8 else 10, !speechAvailable) { append(" ") }
-        if (speechAvailable) {
-            val mic = ImageView(this).apply {
-                id = View.generateViewId()
-                setImageResource(R.drawable.ic_mic)
-                imageTintList = ColorStateList.valueOf(TEXT_2)
-                scaleType = ImageView.ScaleType.CENTER
-                isFocusable = true
-                contentDescription = getString(R.string.nav_search)
-                setOnFocusChangeListener { v, has ->
-                    if (has) lastKeyboardFocus = v
-                    updateKeyStyle(v, has)
-                    imageTintList = ColorStateList.valueOf(if (has) TEXT else TEXT_2)
-                }
-                setOnClickListener { listen() }
-            }
-            rightEdgeKeys += mic
-            last.addView(mic, LinearLayout.LayoutParams(dp(49), -1).apply { marginStart = dp(3) })
-            rows += listOf(space, mic)
-        } else {
-            rows += listOf(space)
-        }
-
-        val r0 = rows[0]
-        val r1 = rows[1]
-        val r2 = rows[2]
-        val r3 = rows[3]
-        val r4 = rows[4]
-        r0.forEachIndexed { i, v ->
-            v.nextFocusUpId = input.id
-            v.nextFocusDownId = r1[(i * r1.size) / r0.size].id
-        }
-        r1.forEachIndexed { i, v ->
-            v.nextFocusUpId = r0[(i * r0.size + r1.size / 2) / r1.size].id
-            v.nextFocusDownId = r2[(i - 1).coerceIn(0, r2.lastIndex)].id
-        }
-        r2.forEachIndexed { i, v ->
-            v.nextFocusUpId = r1[(i + 1).coerceIn(0, r1.lastIndex)].id
-            v.nextFocusDownId = r3[when { i <= 1 -> 0; i <= 3 -> 1; else -> 2 }].id
-        }
-        r3[0].nextFocusUpId = r2[0].id
-        r3[1].nextFocusUpId = r2[2].id
-        r3[2].nextFocusUpId = r2[5].id
-        r3.forEachIndexed { i, v ->
-            v.nextFocusDownId = if (r4.size > 1 && i == 2) r4[1].id else r4[0].id
-        }
-        r4[0].nextFocusUpId = r3[1].id
-        if (r4.size > 1) r4[1].nextFocusUpId = r3[2].id
-    }
-
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == VOICE_REQUEST && resultCode == RESULT_OK) {
-            val spoken = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim() ?: return
-            input.setText(spoken)
-            input.setSelection(spoken.length)
-            main.removeCallbacks(typed)
-            search(true)
-        }
-    }
-
-    private var modeLabel: TextView? = null
-
-    private fun keyRow() = LinearLayout(this).apply {
-        gravity = Gravity.CENTER
-        keyboard.addView(this, LinearLayout.LayoutParams(-1, dp(30)).apply { if (keyboard.childCount > 0) topMargin = dp(4) })
-    }
-
-    private fun updateKeyStyle(view: View, has: Boolean) {
-        view.background = if (has) rounded(GLASS_FOCUSED, 7) else null
-        if (view is TextView) view.setTextColor(if (has) TEXT else TEXT_2)
-    }
-
-    private fun key(label: String, row: LinearLayout, span: Int, rightEdge: Boolean, click: () -> Unit): TextView {
-        val view = text(label, if (label.length > 1) SMALL else BODY, color = TEXT_2).apply {
-            id = View.generateViewId()
-            gravity = Gravity.CENTER
-            isFocusable = true
-        }
-        view.setOnFocusChangeListener { v, has ->
-            if (has) lastKeyboardFocus = view
-            updateKeyStyle(v, has)
-        }
-        view.setOnClickListener {
-            val previous = lastKey
-            lastKey = view
-            if (previous != null && previous !== view && !previous.hasFocus()) updateKeyStyle(previous, false)
-            click()
-        }
-        row.addView(view, LinearLayout.LayoutParams(dp(23 * span + 3 * (span - 1)), -1).apply {
-            if (row.childCount > 0) marginStart = dp(3)
-        })
-        if (firstKey == null) firstKey = view
-        if (rightEdge) rightEdgeKeys += view
-        return view
-    }
-
-    private fun append(value: String) {
-        val at = input.selectionStart.coerceIn(0, input.length())
-        input.text.insert(at, value)
-        input.setSelection(at + value.length)
-    }
-
-    private fun delete() {
-        val at = input.selectionStart.coerceIn(0, input.length())
-        if (at > 0) {
-            input.text.delete(at - 1, at)
-            input.setSelection(at - 1)
-        }
-    }
-
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (::input.isInitialized && searchFieldEnter(currentFocus === input, event.keyCode, event.action, event.hasNoModifiers())) {
-            if (event.action == KeyEvent.ACTION_UP) {
-                main.removeCallbacks(typed)
-                search(true)
-            }
+        if (!::menu.isInitialized || event.action != KeyEvent.ACTION_DOWN) return super.dispatchKeyEvent(event)
+        if (menu.onKey(event, leave = ::focusPage)) return true
+        val back = event.keyCode == KeyEvent.KEYCODE_BACK
+        if (menu.hasFocus() && (back || event.unicodeChar == 0)) return super.dispatchKeyEvent(event) // Back leaves Search
+        if (back) {
+            if (event.repeatCount == 0) goBack()
             return true
         }
-        if (event.action == KeyEvent.ACTION_DOWN) {
-            val focus = currentFocus
-            if (event.keyCode == KeyEvent.KEYCODE_BACK &&
-                (resultsScroll.hasFocus() || recentBox.hasFocus() || menu.hasFocus() || input.hasFocus() || clearSearch.hasFocus())) {
-                if ((lastKeyboardFocus ?: firstKey)?.requestFocus() == true) return true
-            }
-            if (event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT && focus === input && clearSearch.visibility == View.VISIBLE && clearSearch.requestFocus()) return true
-            if (event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT && focus === clearSearch && input.requestFocus()) return true
-            if (event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN && (focus === input || focus === clearSearch)) {
-                if ((lastKeyboardFocus ?: firstKey)?.requestFocus() == true) return true
-            }
-            if (event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT && focus in rightEdgeKeys) {
-                if ((firstResult ?: resultsAction)?.requestFocus() == true) return true
-            }
-            if (event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT && cards.any { it === focus }) {
-                if (firstResult === focus || cards.indexOfFirst { it === focus } == 0) {
-                    if ((lastKeyboardFocus ?: firstKey)?.requestFocus() == true) return true
-                }
-            }
-            if (menu.onKey(event, leave = { (lastKeyboardFocus ?: firstKey)?.requestFocus() })) return true
-            // Left from the keyboard's first column or the first recent search: the menu. In the field it moves the caret.
-            if (event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT && event.repeatCount == 0 && focus != null && focus !== input &&
-                focus.focusSearch(View.FOCUS_LEFT).let { it == null || it === focus || isInside(it, menu) } && menu.here?.requestFocus() == true) return true
-            if (event.keyCode == KeyEvent.KEYCODE_DEL) { delete(); return true }
-            if (event.keyCode == KeyEvent.KEYCODE_SPACE) { append(" "); return true }
-            val char = event.unicodeChar.takeIf { it in 32..126 }?.toChar()
-            if (char != null && !event.isCtrlPressed && !event.isAltPressed) {
-                append(char.toString())
-                return true
-            }
-        }
+        if (event.keyCode == KeyEvent.KEYCODE_SEARCH && canListen()) { speak(); return true } // some remotes' mic button
+        if (event.keyCode in DIRECTIONS) return steer(event.keyCode, event.repeatCount > 0)
+        // A real keyboard types from anywhere on the page.
+        if (event.keyCode == KeyEvent.KEYCODE_DEL) { write(typed.dropLast(1)); return true }
+        val char = event.unicodeChar.takeIf { it in 32..0xFFFF }?.toChar()
+        if (char != null && !char.isISOControl() && !event.isCtrlPressed && !event.isAltPressed) { write(typed + char); return true }
         return super.dispatchKeyEvent(event)
     }
 
-    private fun recentKey() = "recent:${Profiles.active(this)?.id.orEmpty()}"
-
-    private fun recent() = getSharedPreferences("search", MODE_PRIVATE).getString(recentKey(), "").orEmpty()
-        .split("\n").filter { it.isNotBlank() }
-
-    private fun remember(query: String) {
-        val values = (listOf(query) + recent().filterNot { it.equals(query, ignoreCase = true) }).take(RECENT)
-        getSharedPreferences("search", MODE_PRIVATE).edit().putString(recentKey(), values.joinToString("\n")).apply()
-        showRecent()
+    private fun write(text: String) {
+        if (mode != Mode.TYPE) open(Mode.TYPE)
+        type(text)
     }
 
-    private fun showRecent(restoreFocus: Boolean = false) {
-        recentBox.removeAllViews()
-        val values = recent().take(RECENT)
-        if (values.isEmpty()) {
-            if (restoreFocus) (lastKeyboardFocus ?: firstKey)?.requestFocus()
-            return
-        }
-        recentBox.addView(caps(R.string.search_recent, TEXT_3), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
-        var firstChip: View? = null
-        values.chunked(2).forEach { pair ->
-            val line = LinearLayout(this).apply { clipChildren = false; clipToPadding = false }
-            pair.forEach { query ->
-                val chipView = chip(query).apply {
-                    textSize = SMALL
-                    maxWidth = dp(110)
-                    maxLines = 1
-                    ellipsize = TextUtils.TruncateAt.END
-                    contentDescription = getString(R.string.search_recent_hint, query)
-                    setOnClickListener {
-                        input.setText(query)
-                        input.setSelection(query.length)
-                        main.removeCallbacks(typed)
-                        search(true)
-                    }
-                    setOnLongClickListener {
-                        choose(getString(R.string.search_remove_recent),
-                            listOf(getString(R.string.search_remove_query, query), getString(R.string.action_cancel))) { picked ->
-                            if (picked == 0) {
-                                getSharedPreferences("search", MODE_PRIVATE).edit()
-                                    .putString(recentKey(), recent().filterNot { it == query }.joinToString("\n")).apply()
-                                showRecent(restoreFocus = true)
-                            }
-                        }
-                        true
-                    }
-                }
-                if (firstChip == null) firstChip = chipView
-                line.addView(chipView, LinearLayout.LayoutParams(-2, dp(24)).apply { if (line.childCount > 0) marginStart = dp(5) })
-            }
-            recentBox.addView(line, LinearLayout.LayoutParams(-1, dp(27)))
-        }
-        recentBox.addView(text(R.string.search_hold_to_remove, SMALL, color = TEXT_3),
-            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(5) })
-        if (restoreFocus) (firstChip ?: lastKeyboardFocus ?: firstKey)?.requestFocus()
+    /** From the results to where they came from, from Type to Speak, and from Speak to the menu. Going back never starts the mic. */
+    private fun goBack() = when {
+        mode == Mode.RESULTS && from == Mode.TYPE -> { stopSearch(); open(Mode.TYPE) }
+        mode != Mode.SPEAK && canListen() -> speak(listen = false)
+        else -> openMenu()
     }
 
-    private fun resetBackdrop() {
-        art.animate().cancel()
-        art.tag = null
-        art.setImageDrawable(null)
-        artBack.setImageDrawable(null)
-        art.alpha = 0f
-        refrost()
-    }
+    private fun openMenu() { menu.here?.requestFocus() }
 
-    private fun showLoading() {
-        resultsAction = null
-        results.removeAllViews()
-        results.addView(ring(), LinearLayout.LayoutParams(dp(40), dp(40)).apply {
-            topMargin = dp(24)
-            marginStart = dp(16)
-        })
-    }
-
-    private fun showEmpty() {
-        resetBackdrop()
-        hero.visibility = View.INVISIBLE
-        results.removeAllViews()
-        val clearBtn = pill(R.string.search_clear).apply {
-            setOnClickListener {
-                input.setText("")
-                main.removeCallbacks(typed)
-                search(false)
-                firstKey?.requestFocus()
+    /** One press of the remote's ring. The page moves the remote itself: what's nearest on screen isn't always what's next. */
+    private fun steer(code: Int, held: Boolean): Boolean {
+        parked = false
+        val left = code == KeyEvent.KEYCODE_DPAD_LEFT
+        val right = code == KeyEvent.KEYCODE_DPAD_RIGHT
+        val up = code == KeyEvent.KEYCODE_DPAD_UP
+        val down = code == KeyEvent.KEYCODE_DPAD_DOWN
+        when {
+            mode == Mode.SPEAK -> if (left) { if (!held) openMenu() } else if (!up && !held) open(Mode.TYPE)
+            switch.hasFocus() -> when {
+                down -> if (mode != Mode.TYPE || !focusRecent() && !names.focus()) focusPage()
+                left && switch.speak.isFocused -> if (!held) openMenu()
+                left -> if (mode == Mode.TYPE) speak(pressed = false) else switch.speak.requestFocus()
+                right -> switch.type.requestFocus()
             }
-            setOnKeyListener { _, code, event ->
-                if (event.action == KeyEvent.ACTION_DOWN && code == KeyEvent.KEYCODE_DPAD_LEFT)
-                    (lastKeyboardFocus ?: firstKey)?.requestFocus() == true
-                else false
-            }
-        }
-        resultsAction = clearBtn
-        results.addView(column(Gravity.START,
-            text(R.string.search_no_matches, BODY, color = TEXT),
-            clearBtn.marginTop(14),
-        ).apply {
-            setPadding(dp(18), dp(16), dp(18), dp(16))
-            background = glassOver(this, 14, shade = FROST_DENSE)
-        })
-    }
-
-    private fun showFailed(message: String, retry: () -> Unit): View {
-        val card = failed(message, retry)
-        val btn = card.getChildAt(1)?.apply {
-            setOnKeyListener { _, code, event ->
-                if (event.action == KeyEvent.ACTION_DOWN && code == KeyEvent.KEYCODE_DPAD_LEFT)
-                    (lastKeyboardFocus ?: firstKey)?.requestFocus() == true
-                else false
-            }
-        }
-        resultsAction = btn
-        results.addView(card)
-        return card
-    }
-
-    private fun search(moveFocus: Boolean, previous: Failure? = null) {
-        val query = input.text.toString().trim()
-        val token = ++request
-        userMovedFocus = false
-        searchTasks.forEach { it.cancel(true) }
-        searchTasks.clear()
-        cards.forEach { it.unload() }
-        firstResult = null
-        resultsAction = null
-        cards.clear()
-        focused = null
-        rendered = null
-        hero.visibility = View.INVISIBLE
-        resetBackdrop()
-        resultsScroll.scrollTo(0, 0)
-        resultCount.text = ""
-        showLoading()
-        if (query.isEmpty()) {
-            background({
-                val addons = Stremio.savedAddons(authKey.orEmpty()).orEmpty().ifEmpty { Stremio.addons(authKey.orEmpty()) }
-                val catalogs = addons.flatMap { it.catalogs }
-                    .filter { it.type == "movie" || it.type == "series" }
-                // Popular or trending first, then any other; one that fails or comes back empty gives way to the next.
-                var lastError: Throwable? = null
-                val found = catalogs.sortedByDescending { it.name.contains("popular", true) || it.name.contains("trending", true) }
-                    .take(4).asSequence()
-                    .map { c ->
-                        runCatching { c.addon.savedCatalog(c)?.takeIf { it.isNotEmpty() } ?: c.addon.catalog(c) }
-                            .onFailure { lastError = it }
-                            .getOrDefault(emptyList())
-                            .filterNot { isAddonMessage(it.name) }.take(PER_TYPE)
-                    }
-                    .firstOrNull { it.isNotEmpty() }.orEmpty()
-                if (found.isEmpty() && lastError != null) throw lastError!!
-                found
-            }) { answer ->
-                if (token != request) return@background
-                val error = answer.exceptionOrNull()
-                if (error != null) FailureLog.record(FailureLog.Operation.SEARCH, failureOf(error))
-                val titles = answer.getOrNull().orEmpty()
-                if (titles.isEmpty()) {
-                    results.removeAllViews()
-                    val msg = error?.let { failureMessage(R.string.search_popular_unavailable, failureOf(it)) }
-                        ?: getString(R.string.search_popular_unavailable)
-                    showFailed(msg) { search(false) }
-                } else render(linkedMapOf(getString(R.string.search_popular) to titles), "", false)
-            }
-            return
-        }
-        background({ Stremio.savedAddons(authKey.orEmpty()) ?: Stremio.addons(authKey.orEmpty()) }) { loaded ->
-            if (token != request) return@background
-            val addons = loaded.getOrElse {
-                val failure = failureOf(it)
-                FailureLog.record(FailureLog.Operation.SEARCH, failure)
-                results.removeAllViews()
-                showFailed(failureMessage(R.string.search_unavailable, failure, source = "Stremio")) { search(true, failure) }
-                return@background
-            }
-            val answers = arrayOfNulls<List<Meta>>(addons.size)
-            var completed = 0
-            val failures = arrayOfNulls<Failure>(addons.size)
-            var finished = false
-            var failureCard: View? = null
-            var fromGemini = emptyList<Meta>()
-            var askedGemini = false
-            var waitingForGemini = false
-            lateinit var askGemini: (List<String>, Boolean) -> Unit
-            fun update(final: Boolean = false) {
-                if (token != request) return
-                val found = searchAnswersInAddonOrder(answers)
-                    .filter { it.type == "movie" || it.type == "series" }
-                    .filterNot { isAddonMessage(it.name) }
-                    .distinctBy { it.type to it.id }
-                val ranked = rankSearchTitles(found, query, rating = { it.rating?.toDoubleOrNull() }) { it.name }
-                    .filterNot { title -> fromGemini.any { it.type == title.type && it.id == title.id } }
-                val byName = listOf(getString(R.string.tab_movies) to ranked.filter { it.type == "movie" }.take(PER_TYPE),
-                    getString(R.string.tab_shows) to ranked.filter { it.type == "series" }.take(PER_TYPE))
-                val described = listOf(getString(R.string.gemini_found) to fromGemini)
-                // Add-ons only match words, so for a description theirs go below, unless one turned out to carry the name.
-                val sections = (if (found.any { namesTitle(query, it.name) }) byName + described else described + byName)
-                    .filter { it.second.isNotEmpty() }.toMap()
-                val settled = final || completed == addons.size
-                if (settled && moveFocus) askGemini(found.map { it.name }, true)
-                if (sections.isNotEmpty()) render(sections, query, moveFocus && settled && !waitingForGemini && !userMovedFocus)
-                else if (waitingForGemini) showLoading()
-                resultCount.text = when {
-                    waitingForGemini -> getString(R.string.gemini_looking)
-                    sections.isEmpty() -> ""
-                    else -> sections.values.sumOf { it.size }.let { plural(R.plurals.search_titles, it) }
-                }
-                if (!settled || waitingForGemini) return
-                val failure = searchFailure(failures.filterNotNull(), completed, addons.size)
-                if (sections.isEmpty()) {
-                    results.removeAllViews()
-                    resultCount.text = ""
-                }
-                if (failure != null) {
-                    if (failureCard?.parent != null) return // Gemini's answer changed nothing on screen
-                    FailureLog.record(FailureLog.Operation.SEARCH, failure)
-                    val message = if (sections.isEmpty() && answers.all { it == null }) R.string.search_unavailable else R.string.search_incomplete
-                    failureCard = showFailed(failureMessage(message, failure)) { search(true, failure) }
-                    if (moveFocus && !userMovedFocus && sections.isEmpty()) resultsAction?.requestFocus()
-                } else {
-                    previous?.let { FailureLog.record(FailureLog.Operation.SEARCH, it, recovered = true) }
-                    if (sections.isEmpty()) showEmpty()
+            mode == Mode.RESULTS -> if (rows.hasFocus()) {
+                if (!rows.step(code)) { if (up) switch.here.requestFocus() else if (left && !held) openMenu() }
+            } else if (up) switch.here.requestFocus() else if (left && !held) openMenu()
+            recentRow.hasFocus() -> {
+                val at = recentRow.indexOfChild(recentRow.focusedChild)
+                when {
+                    left -> if (at > 0) recentRow.getChildAt(at - 1).requestFocus() else if (!held) openMenu()
+                    right -> recentRow.getChildAt(at + 1)?.requestFocus()
+                    up -> focusSwitch()
+                    else -> if (!names.focus()) keys.focus()
                 }
             }
-            askGemini = ask@{ names, settled ->
-                if (askedGemini || !Gemini.isOn || !describesTitles(query, names, moveFocus, settled)) return@ask
-                askedGemini = true
-                waitingForGemini = true
-                background({ Gemini.find(query) }) { answer ->
-                    if (token != request) return@background
-                    waitingForGemini = false
-                    fromGemini = answer.getOrDefault(emptyList())
-                    answer.exceptionOrNull()?.let { toast(geminiFailure(it)) }
-                    update(finished || completed == addons.size)
-                }
+            names.hasFocus() -> when {
+                left -> if (!names.step(-1) && !held) openMenu()
+                right -> names.step(1)
+                up -> if (!focusRecent()) focusSwitch()
+                else -> keys.focus()
             }
-            if (addons.isEmpty()) { update(true); return@background }
-            main.postDelayed({ if (!isDestroyed && token == request && !finished) { finished = true; update(true) } }, SEARCH_WAIT)
-            // A slow add-on shouldn't hold Gemini up; while someone types, it waits until they've stopped for a while.
-            main.postDelayed({
-                if (!isDestroyed && token == request && !askedGemini) {
-                    askGemini(searchAnswersInAddonOrder(answers).map { it.name }, false)
-                    if (askedGemini) update(finished || completed == addons.size)
-                }
-            }, if (moveFocus) GEMINI_AFTER_SEARCH else GEMINI_AFTER_TYPING)
-            addons.forEachIndexed { index, addon ->
-                searchTasks += searchPool.submit {
-                    val answer = runCatching { addon.searchCatalogs(query) }
-                    main.post {
-                        if (isDestroyed || token != request || finished) return@post
-                        completed++
-                        answer.fold({ (titles, error) ->
-                            answers[index] = titles
-                            failures[index] = error?.let(::failureOf)
-                        }, { failures[index] = failureOf(it) })
-                        update()
-                        if (completed == addons.size) finished = true
-                    }
-                }
+            // Holding Down runs through the keys, not out of them.
+            keys.hasFocus() -> if ((!held || !down || !keys.isLastRow) && !keys.step(code)) {
+                if (left) { if (!held) openMenu() } else if (!names.focus() && !focusRecent()) focusSwitch()
             }
+            else -> focusPage()
         }
+        return true
     }
 
-    override fun onDestroy() {
-        searchTasks.forEach { it.cancel(true) }
-        cards.forEach { it.unload() }
-        super.onDestroy()
-    }
+    private fun focusSwitch() { if (switch.visibility == View.VISIBLE) switch.here.requestFocus() }
 
-    private fun render(sections: Map<String, List<Meta>>, query: String, moveFocus: Boolean) {
-        val selected = (currentFocus?.tag as? String)?.takeIf { resultsScroll.hasFocus() }
-        // Each add-on's answer calls this. Rebuilding cards that didn't change cleared their posters (blank tiles while
-        // they loaded again) and could move the remote; the same rows stay as they are.
-        // ponytail: any change still rebuilds the whole pane; diff rows in place if late add-ons reorder a lot.
-        val key = searchRenderKey(sections.mapValues { (_, list) -> list.map { "${it.type}:${it.id}:${it.poster}:${it.background}:${it.name}" } }, query)
-        if (key == rendered) {
-            if (selected == null && moveFocus) firstResult?.requestFocus()
-            return
-        }
-        rendered = key
-        val posters = mutableListOf<() -> Unit>()
-        cards.forEach { it.unload() }
-        cards.clear()
-        firstResult = null
-        resultsAction = null
-        results.removeAllViews()
-        val total = sections.values.sumOf { it.size }
-        resultCount.text = if (total == 0 || query.isEmpty()) "" else plural(R.plurals.search_titles, total) // not for Popular
-        sections.forEach { (label, list) ->
-            val group = column(Gravity.START)
-            group.addView(LinearLayout(this).apply {
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(8), 0, dp(PAD), 0)
-                addView(text(label, BODY, bold = true).onArt())
-                addView(text(list.size.toString(), SMALL, color = TEXT_3).onArt(),
-                    LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(9) })
-            }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
-            val caption = caption("", shade = FROST_DENSE).apply {
-                visibility = View.INVISIBLE
-                maxWidth = dp(280)
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.MIDDLE
-            }
-            val rail = HorizontalCardRail(
-                screen = this,
-                cardGapPx = dp(CARD_GAP_RAIL),
-                paddingStartPx = dp(RAIL_ROOM + 8),
-                paddingTopPx = dp(10),
-                paddingEndPx = dp(PAD),
-                paddingBottomPx = dp(8),
-                stopAtStart = false,
-                cullLeft = true,
-            ).apply {
-                onScroll = {
-                    cards.getOrNull(this.selected)?.takeIf { it.hasFocus() }?.let { card ->
-                        caption.translationX = (card.left - scroller.scrollX - dp(RAIL_ROOM)).toFloat()
-                            .coerceIn(0f, (scroller.width - dp(RAIL_ROOM + PAD) - caption.width).coerceAtLeast(0).toFloat())
-                    }
-                }
-            }
-            list.forEachIndexed { index, meta ->
-                rail.appendCard(card(meta, caption, rail, index, index == 0, posters))
-            }
-            group.addView(rail.scroller, LinearLayout.LayoutParams(-1, dp(POSTER_H + 18)).apply { leftMargin = -dp(RAIL_ROOM) })
-            group.addView(caption, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(6) })
-            results.addView(group, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(24) })
-        }
-        // The first [Images.THREADS] requests start at once on idle threads; the rest wait in a newest-first queue. So the
-        // first cards (the ones on screen) go first, then the rest last card first, which puts the next on-screen card
-        // at the front of the queue.
-        (posters.take(Images.THREADS) + posters.drop(Images.THREADS).asReversed()).forEach { it() }
-        sections.values.firstOrNull()?.firstOrNull()?.let(::show)
-        val target = if (selected != null) cards.firstOrNull { it.tag == selected } ?: firstResult else if (moveFocus) firstResult else null
-        target?.post { target.requestFocus() }
-    }
-
-    private fun card(meta: Meta, caption: TextView, rail: HorizontalCardRail, index: Int, firstInRow: Boolean, posters: MutableList<() -> Unit>): MediaCardView {
-        val card = MediaCardView(this, meta.name, meta.poster, meta.background, fadeIn = false, retryOnFailure = true).apply {
-            tag = "${meta.type}:${meta.id}"
-            dim(true, animate = false)
-            setOnFocusChanged { has ->
-                dim(!has)
-                if (has) {
-                    (rail.scroller.parent as? View)?.let { group ->
-                        resultsScroll.smoothScrollTo(0, group.top)
-                    }
-                    caption.text = meta.name + (meta.year?.let { "$DOT${it.take(4)}" } ?: "")
-                    caption.visibility = View.VISIBLE
-                    rail.scrollToCard(index)
-                    caption.post { rail.onScroll?.invoke() }
-                    show(meta)
-                } else caption.visibility = View.INVISIBLE
-            }
-            setOnClickListener {
-                val query = input.text.toString().trim()
-                if (query.isNotEmpty()) remember(query)
-                startActivity(Intent(this@SearchActivity, DetailsActivity::class.java)
-                    .putExtra("type", meta.type).putExtra("id", meta.id).putExtra("name", meta.name)
-                    .putExtra("poster", meta.poster).putExtra("background", meta.background))
-            }
-            if (firstInRow) setOnKeyListener { _, code, event ->
-                if (event.action == KeyEvent.ACTION_DOWN && code == KeyEvent.KEYCODE_DPAD_LEFT)
-                    (lastKeyboardFocus ?: firstKey)?.requestFocus() == true
-                else false
-            }
-        }
-        cards += card
-        if (firstResult == null) firstResult = card
-        posters += { card.load() }
-        return card
-    }
-
-    private fun show(meta: Meta) {
-        if (focused?.type == meta.type && focused?.id == meta.id) return
-        focused = meta
-        hero.visibility = View.VISIBLE
-        val url = meta.background ?: meta.poster
-        if (url != null && url != art.tag) {
-            art.animate().cancel()
-            if (art.drawable != null) artBack.setImageDrawable(art.drawable)
-            art.alpha = 0f
-            Images.load(url, art, resources.displayMetrics.widthPixels, urgent = true, failed = {
-                if (focused === meta) {
-                    art.setImageDrawable(artBack.drawable)
-                    art.alpha = 1f
-                    refrost()
-                }
-            }) {
-                if (focused === meta) {
-                    art.enter(PAGE_MS).alpha(1f).withEndAction {
-                        if (focused === meta) artBack.setImageDrawable(null)
-                    }.start()
-                    refrost()
-                }
-            }
-        } else if (url == null) {
-            resetBackdrop()
-        }
-        heroName.text = meta.name
-        heroLogo.tag = null
-        heroLogo.setImageDrawable(null)
-        heroName.visibility = View.VISIBLE
-        heroLogo.visibility = View.GONE
-        Images.load(meta.logo ?: Images.logoFor(meta.id), heroLogo, dp(260), urgent = true) {
-            if (focused === meta) { heroLogo.visibility = View.VISIBLE; heroName.visibility = View.GONE }
-        }
-        val length = if (hasEpisodes(meta.type, meta.videos)) {
-            meta.videos.map { it.season }.filter { it > 0 }.distinct().size.takeIf { it > 0 }?.let { plural(R.plurals.seasons, it) }
-        } else meta.runtime?.let(::runtime)
-        val factsText = listOfNotNull(meta.year, meta.genres.firstOrNull(), length).joinToString(DOT)
-        val ratings = shownRatings(Settings.ratings(this), meta.rating, null)
-        heroFacts.text = if (factsText.isNotEmpty() && ratings.isNotEmpty()) "$factsText$DOT" else factsText
-        heroRatings.removeAllViews()
-        addRatings(heroRatings, ratings, firstGap = 0)
-        val description = meta.description.orEmpty()
-        heroAbout.text = description
-        heroAbout.visibility = if (meta.description.isNullOrBlank()) View.GONE else View.VISIBLE
-        heroAbout.post {
-            if (focused !== meta || heroAbout.text.toString() != description) return@post
-            val layout = heroAbout.layout ?: return@post
-            if (layout.lineCount >= 2 && layout.getEllipsisCount(1) > 0) {
-                val end = layout.getLineStart(1) + layout.getEllipsisStart(1)
-                heroAbout.text = synopsisAtSentence(description, end)
-            }
-        }
-    }
+    private fun focusRecent() = recentRow.visibility == View.VISIBLE && recentRow.getChildAt(0)?.requestFocus() == true
 
     private companion object {
-        const val RESULTS_X = SideMenu.EDGE + 312 // dp: right of the keyboard
-        const val RAIL_ROOM = CARD_GAP_RAIL + PEEK - 8 // dp left of the results, for the end of the previous poster
+        const val HEADLINE_W = 510
+        const val SHOWN_LINES = 16 // about four visits
+        const val LONGEST_TITLE = 24
+        const val WATCHED = 8
         const val RECENT = 4
-        const val PER_TYPE = 12
-        const val TYPING_PAUSE = 500L
+        const val RECENT_X = 372 // right of "Movie or show"
+        const val PER_TYPE = 20
+        const val NAMES = 8
+        const val KNOWN = 400
+        const val LONGEST = 80
+        const val TYPING_PAUSE = 150L
         const val VOICE_REQUEST = 101
-        const val GEMINI_AFTER_SEARCH = 1_500L
-        const val GEMINI_AFTER_TYPING = 2_500L
+        const val MIC_REQUEST = 102
+        const val DESCRIBE_AFTER = 1_500L
+        const val PATIENCE = 13_000L // Gemini's own wait, and then time for the closest titles
+        const val DETAILS_AGE = 7 * 24 * 60 * 60_000L
+        const val CINEMETA = "com.linvo.cinemeta"
+        val DIRECTIONS = setOf(KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN)
         val searchPool = Images.newestFirst(8)
+        /** This TV's recogniser doesn't work inside an app: Google's own window from then on, until Couchlight restarts. */
+        var popUpOnly = false
     }
 }

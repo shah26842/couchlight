@@ -6,6 +6,10 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 
 /**
  * Finds titles from a description ("something like Ludwig, but funnier"), with the viewer's own Google AI Studio key.
@@ -16,6 +20,8 @@ internal object Gemini {
     private const val MODEL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite"
     private const val TITLES = 12
     private const val LONGEST_QUERY = 300
+    private const val LONGEST_WAIT = 6_000 // ms; it usually takes two seconds
+    private val google = Executors.newCachedThreadPool { Thread(it, "gemini").apply { isDaemon = true } }
 
     /** Why Google refused, by its own code (API_KEY_INVALID, RESOURCE_EXHAUSTED…). */
     class Refused(val reason: String) : IOException("Gemini: $reason")
@@ -32,7 +38,22 @@ internal object Gemini {
     val key: String? get() = prefs?.getString("key", null)
     val isOn get() = key != null
 
+    // After a failure (no quota left, a key that Google refuses, no answer) searches do without Gemini for a while, instead
+    // of waiting on it every time.
+    private class Rest(val failures: Int, val until: Long, val why: Throwable)
+    @Volatile private var rest: Rest? = null
+
+    /** Why Gemini is left alone at the moment, or null. */
+    val trouble: Throwable? get() = rest?.takeIf { System.currentTimeMillis() < it.until }?.why
+    val isReady get() = isOn && trouble == null
+
+    internal fun failed(why: Throwable) {
+        val failures = (rest?.failures ?: 0) + 1
+        rest = Rest(failures, System.currentTimeMillis() + restMinutes(failures) * 60_000L, why)
+    }
+
     fun forget() {
+        rest = null
         prefs?.edit()?.remove("key")?.apply()
         answers.clear()
     }
@@ -42,6 +63,7 @@ internal object Gemini {
         // A key is plain ASCII without spaces; anything else can't even be sent as a header.
         if (typed.isEmpty() || typed.any { it !in '!'..'~' }) throw Refused("API_KEY_INVALID")
         checked(Http.get(MODEL, headers = mapOf("x-goog-api-key" to typed)))
+        rest = null
         prefs?.edit()?.putString("key", typed)?.apply()
     }
 
@@ -50,7 +72,15 @@ internal object Gemini {
         val asked = query.trim().take(LONGEST_QUERY)
         answers[asked]?.let { return it }
         val key = key ?: return emptyList()
-        val answer = checked(Http.post("$MODEL:generateContent", request(asked), headers = mapOf("x-goog-api-key" to key)))
+        trouble?.let { throw it }
+        val answer = try {
+            val call = google.submit<JSONObject> { checked(Http.post("$MODEL:generateContent", request(asked), timeoutMs = LONGEST_WAIT, headers = mapOf("x-goog-api-key" to key))) }
+            try { call.get(LONGEST_WAIT.toLong(), TimeUnit.MILLISECONDS) } catch (e: ExecutionException) { throw e.cause ?: e } catch (e: TimeoutException) {
+                call.cancel(true)
+                throw IOException("Gemini took too long", e)
+            }
+        } catch (e: InterruptedException) { throw e } catch (e: Exception) { failed(e); throw e }
+        rest = null
         return Tmdb.find(suggestions(answer)).also { if (it.isNotEmpty()) answers[asked] = it }
     }
 
@@ -96,6 +126,9 @@ internal object Gemini {
         }.distinct().take(TITLES)
     }
 }
+
+/** How long to do without Gemini after so many [failures] in a row: a minute, then twice as long each time, up to half an hour. */
+internal fun restMinutes(failures: Int) = minOf(30, 1 shl (failures - 1).coerceIn(0, 5))
 
 /**
  * Whether [query] reads as a description to give to Gemini: some words that no found title carries. A [submitted]

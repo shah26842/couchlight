@@ -16,6 +16,19 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
+## Unreleased
+
+### New
+
+- **Say it or type it.** **Search** listens as soon as it opens. Press right for the new keyboard, and Back to go to the microphone again.
+- **Titles fill in while you type.** A few letters bring up the movies and shows they could be, and the next letters light up.
+- **Movies and shows in rows of their own.** The poster you're on opens into a wide picture with the story.
+
+### Easier to use
+
+- **Another welcome every time.** **Search** greets you with new words and ideas, some about what you watched lately.
+- **Search goes on without Gemini.** When it's at its limit or doesn't answer, you see the closest titles instead of an error.
+
 ## 2.36
 
 ### New

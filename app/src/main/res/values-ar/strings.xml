@@ -391,25 +391,78 @@
     <string name="preset_fast_start">بدء سريع</string>
 
     <!-- Search -->
-    <string name="search_clear">مسح البحث</string>
+    <string name="search_speak">تحدّث</string>
+    <string name="search_type">اكتب</string>
+    <string name="search_show_all">عرض كل النتائج</string>
+    <string name="search_delete">حذف. اضغط مطولًا على OK لمسح الكل</string>
+    <string name="speak_prompt_describe">نسيت الاسم؟ صِفه.</string>
+    <string-array name="speak_prompts">
+        <item>ماذا تودّ أن تشاهد؟</item>
+        <item>إذن، ماذا سنشاهد؟</item>
+        <item>شيء جديد أم مفضّل قديم؟</item>
+        <item>ضحك أم بكاء أم رعب؟</item>
+        <item>قل لي ما يناسب مزاجك.</item>
+    </string-array>
+    <string-array name="speak_prompts_morning">
+        <item>صباح الخير. شيء خفيف؟</item>
+        <item>قهوة وحلقة؟</item>
+    </string-array>
+    <string-array name="speak_prompts_afternoon">
+        <item>ظهيرة على الأريكة؟</item>
+        <item>حان وقت عرض الظهيرة؟</item>
+    </string-array>
+    <string-array name="speak_prompts_evening">
+        <item>يوم طويل؟ لنجد شيئًا جميلًا.</item>
+        <item>ماذا نشاهد الليلة؟</item>
+    </string-array>
+    <string-array name="speak_prompts_night">
+        <item>واحد أخير قبل النوم؟</item>
+        <item>ما زلت مستيقظًا؟ ونحن أيضًا.</item>
+    </string-array>
+    <string-array name="speak_prompts_weekend">
+        <item>إنها عطلة الأسبوع. ماذا نشاهد؟</item>
+        <item>لا استعجال. شيء طويل؟</item>
+    </string-array>
+    <string-array name="speak_examples">
+        <item>«فيلم أقل من ساعتين، وليس مخيفًا»</item>
+        <item>«ذلك الفيلم الذي يتكرر فيه اليوم نفسه»</item>
+        <item>«مسلسل حلقاته قصيرة»</item>
+        <item>«قصة تحقيق في بلدة صغيرة»</item>
+        <item>«شيء يعجب العائلة كلها»</item>
+        <item>«فيلم إثارة مبني على قصة حقيقية»</item>
+        <item>«الذي يعلق فيه رجل على المريخ»</item>
+        <item>«مسلسل مضحك أنهيه في عطلة الأسبوع»</item>
+        <item>«فيلم قديم ما زال جميلًا»</item>
+        <item>«فيلم فضاء نهايته جميلة»</item>
+    </string-array>
+    <string-array name="speak_examples_like">
+        <item>«شيء مثل %1$s لكن أكثر طرافة»</item>
+        <item>«بجودة %1$s لكن أقصر»</item>
+        <item>«أحببت %1$s. ماذا بعد؟»</item>
+        <item>«أجواء مثل %1$s»</item>
+    </string-array>
+    <string name="speak_names">قل اسم فيلم أو مسلسل.</string>
+    <string name="speak_listening">أستمع…</string>
+    <string name="speak_finding">جارٍ البحث…</string>
+    <string name="speak_press_ok">اضغط OK وتحدّث</string>
+    <string name="speak_nothing">لم أسمع. اضغط OK</string>
+    <string name="type_hint">فيلم أو مسلسل</string>
+    <string name="type_none">لا يوجد عنوان يبدأ هكذا.</string>
+    <string name="type_none_describe">صِفه بدلًا من ذلك، وسيبحث عنه Gemini.</string>
+    <string name="type_none_add_ons">عرض كل النتائج يسأل إضافاتك أيضًا.</string>
+    <string name="kind_movie">فيلم</string>
+    <string name="kind_show">مسلسل</string>
     <string name="search_space">مسافة</string>
-    <string name="search_recent">الأخيرة</string>
     <string name="search_recent_hint">%1$s. اضغط مطولًا على موافق لإزالته من عمليات البحث الأخيرة</string>
     <string name="search_remove_recent">هل تريد إزالة عملية البحث الأخيرة؟</string>
     <string name="search_remove_query">إزالة %1$s</string>
     <string name="search_hold_to_remove">اضغط مطولًا على موافق للإزالة</string>
     <string name="search_popular_unavailable">العناوين الرائجة غير متاحة.</string>
     <string name="search_popular">رائج</string>
+    <string name="search_closest">هذه أقرب النتائج.</string>
+    <string name="search_popular_instead">لا نتائج لذلك. إليك الأكثر رواجًا.</string>
     <string name="search_unavailable">البحث غير متاح حاليًا.</string>
     <string name="search_no_matches">لا توجد نتائج مطابقة · جرّب عنوانًا أقصر</string>
-    <plurals name="search_titles">
-        <item quantity="zero">لا عناوين</item>
-        <item quantity="one">عنوان واحد</item>
-        <item quantity="two">عنوانان</item>
-        <item quantity="few">%1$d عناوين</item>
-        <item quantity="many">%1$d عنوانًا</item>
-        <item quantity="other">%1$d عنوان</item>
-    </plurals>
 
     <!-- Sources -->
     <string name="streams_quality">الجودة</string>
@@ -658,7 +711,6 @@
     <string name="own_database_not_allowed">سجّلت الدخول، لكن قواعد قاعدة البيانات لا تسمح لهذا المستخدم. معرّف المستخدم: %1$s</string>
     <string name="gemini">Gemini في البحث</string>
     <string name="gemini_hint">قل وصفًا أو اكتبه، وسيجد Gemini العناوين. يستخدم مفتاحك الخاص من Google AI Studio.</string>
-    <string name="gemini_found">عثر عليه Gemini</string>
     <string name="gemini_looking">يبحث Gemini…</string>
     <string name="gemini_key">ينتهي مفتاحك بـ %1$s. يبقى على هذا التلفزيون فقط. تتلقى Google ما تبحث عنه، لا ما تشاهده.</string>
     <string name="gemini_change">تغيير المفتاح</string>

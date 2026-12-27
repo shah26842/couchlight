@@ -163,6 +163,11 @@ class Addon(val descriptor: JSONObject) {
     fun savedMeta(type: String, id: String, maxAgeMs: Long? = null, episodes: Boolean = false): Meta? =
         saved("meta", type, id, maxAgeMs = maxAgeMs)?.optJSONObject("meta")?.let { meta(it, id, episodes, offline = true) }
 
+    /** How well known a title is, as Cinemeta counts it; 0 when the add-on doesn't say. */
+    fun popularity(type: String, id: String): Double =
+        (saved("meta", type, id, maxAgeMs = 7 * 24 * 3600_000L) ?: get(true, "meta", type, id, strict = true))
+            .optJSONObject("meta")?.optDouble("popularity", 0.0) ?: 0.0
+
     /** Some add-ons leave the title's own id out of its details: it's the one asked for. */
     private fun meta(json: JSONObject, id: String, episodes: Boolean, offline: Boolean): Meta {
         val full = if (json.text("id") == null) json.put("id", id) else json

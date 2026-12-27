@@ -81,8 +81,10 @@ After that, Couchlight updates itself: **Settings › About › Updates**.
 
 ### Search and the TV itself
 
-- Search listens as soon as it opens.
-- With your own key, Gemini finds titles from a description.
+- Search listens as soon as it opens, on the page itself. If the TV doesn't allow that, Google's own window listens once you press OK.
+- A switch at the top goes from speaking to typing. The keyboard fills in the title while you type and lights the letters that come next.
+- Search shows a row of movies and a row of shows.
+- With your own key, Gemini finds titles from a description. Without it, Search shows titles like the one you name, or of the genre you ask for.
 - Up from Home's first row shows the apps you installed on the TV, in circles, then the TV's own home screen, the Play Store, quick settings and the TV's settings. Apps that came with the TV aren't listed. Hold OK on one to move it left or right or see its info. Behind the row is the colour of the app in use.
 - Couchlight can take over the TV's Home button. This is off until you turn it on.
 
@@ -129,7 +131,8 @@ data. The TV keeps a session, not your password. You can change the password or 
 3. On the TV, open **Settings › Add-ons › Gemini in Search** and enter the key with your phone.
 
 The key stays on the TV. Google gets the words you search for, not what you watch. The free tier has a daily limit, and Google's terms decide what
-it may be used for.
+it may be used for. At the limit, or when Gemini doesn't answer, Search says so and shows the closest titles it finds by itself. It then leaves
+Gemini alone for a while, from a minute up to half an hour.
 
 ## Build
 

@@ -391,21 +391,78 @@
     <string name="preset_fast_start">Fast start</string>
 
     <!-- Search -->
-    <string name="search_clear">Clear search</string>
+    <string name="search_speak">Speak</string>
+    <string name="search_type">Type</string>
+    <string name="search_show_all">Show all results</string>
+    <string name="search_delete">Delete. Hold OK to clear everything</string>
+    <string name="speak_prompt_describe">Can’t remember the name? Describe it.</string>
+    <string-array name="speak_prompts">
+        <item>What are you in the mood for?</item>
+        <item>So, what are we watching?</item>
+        <item>Something new, or an old favorite?</item>
+        <item>Laugh, cry or hide behind a pillow?</item>
+        <item>Tell me what you feel like.</item>
+    </string-array>
+    <string-array name="speak_prompts_morning">
+        <item>Good morning. Something easy?</item>
+        <item>Coffee and an episode?</item>
+    </string-array>
+    <string-array name="speak_prompts_afternoon">
+        <item>An afternoon on the couch?</item>
+        <item>Time for a matinee?</item>
+    </string-array>
+    <string-array name="speak_prompts_evening">
+        <item>Long day? Let’s find something good.</item>
+        <item>What’s on tonight?</item>
+    </string-array>
+    <string-array name="speak_prompts_night">
+        <item>One more before bed?</item>
+        <item>Still up? So are we.</item>
+    </string-array>
+    <string-array name="speak_prompts_weekend">
+        <item>It’s the weekend. What are we watching?</item>
+        <item>No rush. Something long?</item>
+    </string-array>
+    <string-array name="speak_examples">
+        <item>“A movie under two hours, nothing scary”</item>
+        <item>“That film where the same day keeps repeating”</item>
+        <item>“A series with short episodes”</item>
+        <item>“A detective story in a small town”</item>
+        <item>“Something the whole family will like”</item>
+        <item>“A thriller based on a true story”</item>
+        <item>“The one with the man stuck on Mars”</item>
+        <item>“A funny show I can finish this weekend”</item>
+        <item>“An old movie that still holds up”</item>
+        <item>“A space movie with a good ending”</item>
+    </string-array>
+    <string-array name="speak_examples_like">
+        <item>“Something like %1$s, but funnier”</item>
+        <item>“As good as %1$s, but shorter”</item>
+        <item>“I loved %1$s. What’s next?”</item>
+        <item>“The same feeling as %1$s”</item>
+    </string-array>
+    <string name="speak_names">Say the name of a movie or show.</string>
+    <string name="speak_listening">Listening…</string>
+    <string name="speak_finding">Finding it…</string>
+    <string name="speak_press_ok">Press OK and talk</string>
+    <string name="speak_nothing">I didn’t catch that. Press OK</string>
+    <string name="type_hint">Movie or show</string>
+    <string name="type_none">No title starts like that.</string>
+    <string name="type_none_describe">Describe it instead, and Gemini looks for it.</string>
+    <string name="type_none_add_ons">Show all results also asks your add-ons.</string>
+    <string name="kind_movie">Movie</string>
+    <string name="kind_show">Show</string>
     <string name="search_space">Space</string>
-    <string name="search_recent">Recent</string>
     <string name="search_recent_hint">%1$s. Hold OK to remove from recent searches</string>
     <string name="search_remove_recent">Remove recent search?</string>
     <string name="search_remove_query">Remove %1$s</string>
     <string name="search_hold_to_remove">Hold OK to remove</string>
     <string name="search_popular_unavailable">Popular titles are unavailable.</string>
     <string name="search_popular">Popular</string>
+    <string name="search_closest">Here are the closest matches.</string>
+    <string name="search_popular_instead">No match for that. Here’s what’s popular.</string>
     <string name="search_unavailable">Search is unavailable right now.</string>
     <string name="search_no_matches">No matches · Try a shorter title</string>
-    <plurals name="search_titles">
-        <item quantity="one">%1$d title</item>
-        <item quantity="other">%1$d titles</item>
-    </plurals>
 
     <!-- Sources -->
     <string name="streams_quality">Quality</string>
@@ -644,7 +701,6 @@
     <string name="own_database_not_allowed">You\'re signed in, but the database\'s rules don\'t let this user in. User ID: %1$s</string>
     <string name="gemini">Gemini in Search</string>
     <string name="gemini_hint">Say or type a description, and Gemini finds the titles. Uses your own Google AI Studio key.</string>
-    <string name="gemini_found">Found by Gemini</string>
     <string name="gemini_looking">Gemini is looking…</string>
     <string name="gemini_key">Your key ends in %1$s. It\'s kept only on this TV. Google gets what you search for, not what you watch.</string>
     <string name="gemini_change">Change key</string>
