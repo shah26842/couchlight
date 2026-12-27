@@ -16,6 +16,17 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
+## 2.43
+
+### Easier to use
+
+- **More like this is only about what's next.** The logo of the title you came from is gone, and the posters sit in the middle of the screen.
+- **Smaller signs.** On a title's page, the names above and below the picture are smaller, with a plain arrow beside them.
+
+### Fixes
+
+- Small fixes: in **Story and cast**, the title is no longer close to the top edge. It's now in line with the clock, which stays in the same place on more pages.
+
 ## 2.42
 
 ### Easier to use

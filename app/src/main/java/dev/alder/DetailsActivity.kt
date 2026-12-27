@@ -129,9 +129,9 @@ class DetailsActivity : Screen() {
             addView(scene, FrameLayout.LayoutParams(-1, -1))
             addView(hero, FrameLayout.LayoutParams(-1, -1))
             for (view in listOf(clock, marks)) view.translationZ = 1f // above the other pages
-            addView(clock, clock.place().apply { // its middle in the middle of the bar that the other pages have; see [placeClock]
+            addView(clock, clock.place().apply { // in line with what's at the top of the page; see [placeClock]
                 clock.addOnLayoutChangeListener { v, _, top, _, bottom, _, oldTop, _, oldBottom ->
-                    if (stage?.barred != false && (top != oldTop || bottom != oldBottom)) v.translationY = look.of(TitleStage.HEAD) / 2f - (top + bottom) / 2f
+                    if (top != oldTop || bottom != oldBottom) v.translationY = clockShift(top, bottom)
                 }
             })
             addView(marks, marks.place())
@@ -484,14 +484,16 @@ class DetailsActivity : Screen() {
         marks.show(listOf(above() != null, true, below() != null), at)
         val look = SearchLook(this)
         // Up there the faces go on to the edge, so the lines are beside the story. The cards below take the whole width: there they go.
-        val y = if (at == 0) look.of(150f) - look.height / 2f else 0f
+        val y = if (at == 0) look.of(158f) - look.height / 2f else 0f
         marks.animate().translationY(y).alpha(if (filmographyOpen) 0f else 1f).setStartDelay(0).setDuration(SearchLook.GLIDE_MS).setInterpolator(SearchLook.GLIDE)
             .withEndAction { if (page != null && at == 2) marks.animate().alpha(0f).setStartDelay(700).setDuration(ENTER_MS).start() }.start()
     }
 
     /** The clock is in line with what's at the top of the page: the logo, or the name of the page above. */
     private fun placeClock() = clock.enter(SearchLook.GLIDE_MS).translationY(
-        if (stage?.barred == false) 0f else SearchLook(this).of(TitleStage.HEAD) / 2f - (clock.top + clock.bottom) / 2f).start()
+        clockShift(clock.top, clock.bottom)).start()
+
+    private fun clockShift(top: Int, bottom: Int) = SearchLook(this).of(stage?.firstLine ?: Stage.FIRST_LINE) - (top + bottom) / 2f
 
     /** The other page comes in from where it is, and the title goes out the other way with its scene a little behind. */
     private fun turnTo(next: Stage?) {
@@ -677,7 +679,7 @@ class DetailsActivity : Screen() {
 
     private fun showSimilar(heading: String, titles: List<Meta>) {
         if (::similar.isInitialized) root.removeView(similar)
-        similar = underneath(TitlesStage(SearchLook(this), meta?.name ?: name, meta?.logo ?: Images.logoFor(metaId),
+        similar = underneath(TitlesStage(SearchLook(this),
             meta?.background ?: initialArt ?: poster, meta?.poster ?: poster, heading, titles, ::openTitle))
         showHero(meta)
     }

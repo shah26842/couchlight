@@ -49,7 +49,7 @@ internal object SceneArt {
     /** From the top of the screen to the bottom. */
     fun shade(h: Int, color: Int): LinearGradient {
         val stops = floatArrayOf(0f, .06f, .12f, .19f, .24f, .36f, .48f, .60f, .68f, 1f)
-        val dark = floatArrayOf(.77f, .56f, .24f, .03f, 0f, .16f, .44f, .70f, 1 - SHINE_THROUGH, .96f)
+        val dark = floatArrayOf(.80f, .70f, .42f, .11f, 0f, .16f, .44f, .70f, 1 - SHINE_THROUGH, .96f)
         return LinearGradient(0f, 0f, 0f, h.toFloat(), IntArray(dark.size) { ((dark[it] * 255).roundToInt() shl 24) or (color and 0xFFFFFF) }, stops, Shader.TileMode.CLAMP)
     }
 

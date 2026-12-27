@@ -64,7 +64,7 @@ internal class StoryPage(look: SearchLook, name: String, logo: String?, private 
         descendantFocusability = FOCUS_AFTER_DESCENDANTS
         addView(art, LayoutParams(-1, -1))
         val title = look.oneLine(name, 25).apply { gravity = Gravity.CENTER_VERTICAL; letterSpacing = -.02f }
-        addView(title, LayoutParams(look.of(700), look.of(TitleStage.HEAD)).apply { leftMargin = inset })
+        addView(title, LayoutParams(look.of(700), look.of(40)).apply { leftMargin = inset; topMargin = look.of(FIRST_LINE - 20) })
         // The name in plain words, in the colour of the logo, which is here already: the title's page shows it at this size.
         val its = ImageView(look.screen)
         Images.load(logo, its, look.of(380), look = SearchLook.lightLogo) {
@@ -250,9 +250,9 @@ internal class StoryPage(look: SearchLook, name: String, logo: String?, private 
     }
 
     private companion object { // units
-        const val TOP = 58
-        const val ROW = 242
-        const val HIGH = 250
+        const val TOP = 68
+        const val ROW = 248
+        const val HIGH = 246
         const val STORY = 650
         const val WIDE = 214
         const val SLIM = 118

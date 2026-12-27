@@ -61,7 +61,7 @@ internal fun ownHue(season: Int, episode: Int): Float = (season * .13f + episode
 internal class SeasonRows(
     look: SearchLook, showName: String, logo: String?, private val showArt: String?,
     private val onOpen: (Video) -> Unit, private val onHold: (Video) -> Unit,
-) : TitleStage(look, showName, logo, showArt) {
+) : TitleStage(look, showArt, showName, logo) {
     private val gap = look.of(12)
     private val slim = look.of(152)
     private val pitch = slim + gap

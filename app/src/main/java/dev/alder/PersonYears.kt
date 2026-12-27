@@ -40,7 +40,6 @@ internal fun openSpan(at: Int, count: Int, width: Int, slim: Int): Pair<Int, Int
 @SuppressLint("ViewConstructor")
 internal class PersonYears(look: SearchLook, private val person: CastMember, years: List<Pair<Int, List<Credit>>>, private val count: String, private val onOpen: (Meta) -> Unit) :
     Stage(look) {
-    override val barred = false // the pictures go up to the edge; the clock stays where it is
     override val glow = SearchLook.INK
 
     private val tall = look.height
