@@ -135,9 +135,10 @@ internal object SceneArt {
 /**
  * The dark colour that goes with a picture: the hue its colourful parts share most, always at the same low lightness,
  * so white text reads on it whatever the picture. A picture with little colour gives a nearly grey one.
- * [most] is the saturation that a colourful picture gets.
+ * [most] is the saturation that a colourful picture gets, and [browns] how much its oranges and browns count: skin, wood
+ * and lamps are in most pictures.
  */
-internal fun sceneColor(pixels: IntArray, most: Float = 0.45f, lightness: Float = 0.12f): Int {
+internal fun sceneColor(pixels: IntArray, most: Float = 0.45f, lightness: Float = 0.12f, browns: Float = 1f): Int {
     val weights = FloatArray(HUES)
     val sums = Array(HUES) { FloatArray(3) }
     var colourfulness = 0f
@@ -145,9 +146,11 @@ internal fun sceneColor(pixels: IntArray, most: Float = 0.45f, lightness: Float 
         val rgb = floatArrayOf((p ushr 16 and 255) / 255f, (p ushr 8 and 255) / 255f, (p and 255) / 255f)
         val chroma = rgb.max() - rgb.min()
         colourfulness += chroma
-        val hue = (hueOf(rgb) * HUES).toInt() % HUES
-        weights[hue] += chroma * chroma
-        for (i in 0..2) sums[hue][i] += rgb[i] * chroma * chroma
+        val exact = hueOf(rgb)
+        val hue = (exact * HUES).toInt() % HUES
+        val weight = chroma * chroma * if (exact in BROWNS) browns else 1f
+        weights[hue] += weight
+        for (i in 0..2) sums[hue][i] += rgb[i] * weight
     }
     fun around(hue: Int) = listOf((hue + HUES - 1) % HUES, hue, (hue + 1) % HUES)
     val best = (0 until HUES).maxByOrNull { hue -> around(hue).sumOf { weights[it].toDouble() } } ?: 0
@@ -157,6 +160,7 @@ internal fun sceneColor(pixels: IntArray, most: Float = 0.45f, lightness: Float 
 }
 
 private const val HUES = 12
+private val BROWNS = 10 / 360f..58 / 360f
 
 /** 0 until 1, red at 0; a grey counts as red. */
 private fun hueOf(rgb: FloatArray): Float {
@@ -172,7 +176,7 @@ private fun hueOf(rgb: FloatArray): Float {
     return ((sixth + 6) % 6) / 6
 }
 
-private fun hsl(hue: Float, saturation: Float, lightness: Float): Int {
+internal fun hsl(hue: Float, saturation: Float, lightness: Float): Int {
     val chroma = (1 - kotlin.math.abs(2 * lightness - 1)) * saturation
     fun channel(n: Int): Int {
         val k = (n + hue * 12) % 12

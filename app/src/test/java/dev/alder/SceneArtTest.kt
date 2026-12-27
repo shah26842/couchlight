@@ -24,6 +24,21 @@ class SceneArtTest {
         }
     }
 
+    @Test fun wordsReadOnEveryEpisodeCard() {
+        for (r in 0..255 step 51) for (g in 0..255 step 51) for (b in 0..255 step 51) {
+            val picture = intArrayOf((0xFF shl 24) or (r shl 16) or (g shl 8) or b)
+            assertTrue("$r $g $b", contrastWithWhite(sceneColor(picture, most = .58f, lightness = .21f, browns = .07f)) > 7)
+        }
+        for (episode in 1..200) assertTrue("$episode", contrastWithWhite(hsl(ownHue(1, episode), .5f, .21f)) > 7)
+    }
+
+    @Test fun skinAndWoodGiveWayToAnotherColour() {
+        val skin = 0xFFC08050.toInt(); val teal = 0xFF206870.toInt()
+        val picture = intArrayOf(skin, skin, skin, teal)
+        val (r, _, b) = rgb(sceneColor(picture)); assertTrue(r > b)
+        val (r2, _, b2) = rgb(sceneColor(picture, browns = .07f)); assertTrue(b2 > r2)
+    }
+
     @Test fun keepsThePicturesHue() {
         val (r, g, b) = rgb(sceneColor(intArrayOf(0xFF2060C0.toInt())))
         assertTrue(b > g && g > r)
