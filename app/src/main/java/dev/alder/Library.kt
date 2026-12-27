@@ -377,6 +377,19 @@ object Library {
         }
     }
 
+    /**
+     * The episode a show is at: [reached], the one its library item names. When that one is watched already, or there is
+     * none (the episodes were marked in another app), it's the next one that's out and not watched.
+     */
+    fun currentEpisode(videos: List<Video>, reached: String?, watched: Set<String>, isAired: (String?) -> Boolean): Video? {
+        val at = videos.firstOrNull { it.id == reached }
+        if (at != null && at.id !in watched) return at
+        val order = videos.filter { it.season > 0 }.sortedWith(compareBy({ it.season }, { it.episode }))
+        val from = if (at != null) order.indexOfFirst { it.id == at.id } else order.indexOfLast { it.id in watched }
+        val next = order.drop(from + 1).firstOrNull { it.id !in watched && isAired(it.released) }.takeIf { from >= 0 }
+        return next ?: at ?: order.getOrNull(from) ?: order.firstOrNull() ?: videos.firstOrNull()
+    }
+
     /** The episode after [target] in series order, or null at the end of the series (not advancing into specials). */
     fun nextEpisode(videos: List<Video>, target: Video): Video? {
         val sorted = videos.sortedWith(compareBy({ it.season }, { it.episode }))

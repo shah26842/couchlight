@@ -80,14 +80,7 @@ object Tmdb {
         creditsCache[cacheKey]?.let { return it }
 
         return runCatching {
-            var targetId = personId
-            if (targetId == null || targetId <= 0) {
-                val searchUrl = "$BASE/search/person?api_key=$KEY&query=${android.net.Uri.encode(personName)}"
-                val searchJson = JSONObject(Http.get(searchUrl, keep = true))
-                val first = searchJson.optJSONArray("results")?.optJSONObject(0)
-                targetId = first?.optInt("id")?.takeIf { it > 0 }
-            }
-            if (targetId == null || targetId <= 0) return emptySet()
+            val targetId = personId(personId, personName) ?: return emptySet()
 
             val combinedUrl = "$BASE/person/$targetId/combined_credits?api_key=$KEY"
             val combinedJson = JSONObject(Http.get(combinedUrl, keep = true))
@@ -119,6 +112,36 @@ object Tmdb {
             set.also { creditsCache[cacheKey] = it }
         }.getOrDefault(emptySet())
     }
+
+    private fun personId(known: Int?, name: String): Int? = known?.takeIf { it > 0 }
+        ?: JSONObject(Http.get("$BASE/search/person?api_key=$KEY&query=${android.net.Uri.encode(name)}", keep = true))
+            .optJSONArray("results")?.optJSONObject(0)?.optInt("id")?.takeIf { it > 0 }
+
+    private val titlesCache = ConcurrentHashMap<String, List<Credit>>()
+
+    /** What [person] directed or played in, the best known first; empty when TMDB doesn't know or doesn't answer. */
+    internal fun personTitles(person: CastMember): List<Credit> {
+        if (person.name.isBlank()) return emptyList()
+        val cacheKey = "${person.tmdbId ?: person.name}_${person.isDirector}_$language".lowercase()
+        titlesCache[cacheKey]?.let { return it }
+        return runCatching {
+            val id = personId(person.tmdbId, person.name) ?: return emptyList()
+            val found = creditsToShow(JSONObject(Http.get("$BASE/person/$id/combined_credits?api_key=$KEY&language=$language", keep = true)),
+                person.isDirector, Library.now().take(10))
+            val names = listOf("movie", "tv").associateWith { media -> runCatching { genres(media).toMap() }.getOrDefault(emptyMap()) }
+            found.zip(imdbIds(found.map { it.optString("media_type") to it.optInt("id") })).mapNotNull { (t, imdb) ->
+                val media = t.optString("media_type")
+                imdb?.let { Credit(discoverMeta(t, it, media == "movie", names[media].orEmpty()), t.text("character"), creditDate(t)!!.take(4).toInt()) }
+            }.also { if (it.isNotEmpty()) titlesCache[cacheKey] = it }
+        }.getOrDefault(emptyList())
+    }
+
+    /** The IMDb ids of films and shows ("movie" or "tv", and TMDB's id), in the same order. */
+    private fun imdbIds(titles: List<Pair<String, Int>>): List<String?> = pool.invokeAll(titles.map { (media, id) ->
+        java.util.concurrent.Callable {
+            runCatching { JSONObject(Http.get("$BASE/$media/$id/external_ids?api_key=$KEY", keep = true)).text("imdb_id") }.getOrNull()?.takeIf { it.startsWith("tt") }
+        }
+    }).map { runCatching { it.get() }.getOrNull() }
 
     // ---------- Discover: every film and show, by TMDB's discover search ----------
 
@@ -235,17 +258,23 @@ object Tmdb {
             val found = JSONObject(Http.get(recUrl, keep = true)).optJSONArray("results").objects().take(12)
             if (found.isEmpty()) return emptyList()
             val genreNames = runCatching { genres(media).toMap() }.getOrDefault(emptyMap())
-            val ids = pool.invokeAll(found.map { t ->
-                java.util.concurrent.Callable {
-                    runCatching {
-                        JSONObject(Http.get("$BASE/$media/${t.optInt("id")}/external_ids?api_key=$KEY", keep = true)).text("imdb_id")
-                    }.getOrNull()?.takeIf { it.startsWith("tt") }
-                }
-            }).map { runCatching { it.get() }.getOrNull() }
+            val ids = imdbIds(found.map { media to it.optInt("id") })
             found.zip(ids).mapNotNull { (t, imdb) ->
                 imdb?.takeIf { it != imdbId }?.let { discoverMeta(t, it, media == "movie", genreNames) }
             }.also { if (it.isNotEmpty()) similarCache[cacheKey] = it }
         }.getOrDefault(emptyList())
+    }
+
+    /** The stills of a title without any words in them, the best rated first, and who created it (a show). */
+    internal class Extras(val stills: List<String>, val creators: List<String>)
+
+    internal fun extras(imdbId: String, type: String): Extras? {
+        if (!imdbId.startsWith("tt")) return null
+        val series = type == "series"
+        val id = answer("$BASE/find/$imdbId?api_key=$KEY&external_source=imdb_id", offline = false)
+            ?.optJSONArray(if (series) "tv_results" else "movie_results")?.optJSONObject(0)?.optInt("id")?.takeIf { it > 0 } ?: return null
+        val url = "$BASE/${if (series) "tv" else "movie"}/$id?api_key=$KEY&append_to_response=images&include_image_language=null"
+        return answer(url, offline = false)?.let { Extras(stillsIn(it), it.optJSONArray("created_by").objects().mapNotNull { c -> c.text("name") }) }
     }
 
     // ---------- Titles in the viewer's language: Cinemeta speaks only English ----------
@@ -364,6 +393,33 @@ internal fun discoverUrl(q: DiscoverQuery, page: Int, region: String, language: 
     return "https://api.themoviedb.org/3/discover/${q.media}?" +
         params.entries.filter { it.value != null }.joinToString("&") { (k, v) -> "$k=${java.net.URLEncoder.encode(v, "UTF-8")}" }
 }
+
+/** The pictures large enough for the whole screen, and not so large that a TV has to work on them. */
+internal fun stillsIn(details: JSONObject): List<String> =
+    details.optJSONObject("images")?.optJSONArray("backdrops").objects()
+        .filter { it.optInt("width") in 1280..3840 && it.text("iso_639_1") == null }
+        .mapNotNull { it.text("file_path") }.take(8).map { "https://image.tmdb.org/t/p/original$it" }
+
+/** When a person was in a title: for a show the first episode with them, which can be years after it began. */
+internal fun creditDate(credit: JSONObject): String? =
+    (credit.text("first_credit_air_date") ?: credit.text("release_date") ?: credit.text("first_air_date"))?.takeIf { Regex("""\d{4}-.*""").matches(it) }
+
+private val asThemselves = Regex("""\b(self|himself|herself|themselves)\b|archive footage|uncredited""", RegexOption.IGNORE_CASE)
+private val talk = setOf(10767, 10763, 10764) // talk shows, news and reality
+
+/**
+ * The titles in TMDB's credits of a person that they directed or played in, the best known first: no talk shows, no
+ * evenings as themselves, nothing that isn't out yet, and nothing so small that hardly anybody has rated it.
+ */
+internal fun creditsToShow(credits: JSONObject, directs: Boolean, today: String): List<JSONObject> =
+    credits.optJSONArray(if (directs) "crew" else "cast").objects()
+        .filter { !directs || it.optString("job") in setOf("Director", "Series Director", "Creator") }
+        .filter { directs || !asThemselves.containsMatchIn(it.optString("character")) }
+        .filter { c -> c.optJSONArray("genre_ids").let { ids -> ids == null || (0 until ids.length()).none { ids.optInt(it) in talk } } }
+        .filter { c -> creditDate(c)?.let { it <= today } == true && (c.text("backdrop_path") ?: c.text("poster_path")) != null && c.optInt("vote_count") >= 15 }
+        .sortedByDescending { it.optInt("vote_count") }
+        .distinctBy { it.optString("media_type") to it.optInt("id") }
+        .take(80)
 
 /** A TMDB result as a Stremio meta, under its IMDb id; the meta add-on fills in the logo, runtime and rating. */
 internal fun discoverMeta(t: JSONObject, imdb: String, movie: Boolean, genreNames: Map<Int, String>): Meta {

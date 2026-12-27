@@ -64,7 +64,9 @@ class SearchActivity : Screen() {
     private lateinit var look: SearchLook
     private lateinit var menu: SideMenu
     private lateinit var switch: ModeSwitch
-    private lateinit var beside: TextView
+    private lateinit var beside: TextView // what was searched for
+    private lateinit var finder: AnsweredBy // who found the titles
+    private lateinit var askedFor: LinearLayout // the two together
     private lateinit var panes: Map<Mode, FrameLayout>
     private var mode = Mode.TYPE
     private var from = Mode.TYPE // the mode that the results came from
@@ -108,10 +110,16 @@ class SearchActivity : Screen() {
 
         switch = ModeSwitch(look, onSpeak = { speak() }, onType = { stopSearch(); open(Mode.TYPE) })
         beside = look.oneLine("", 15, 0xCCFBF7F0.toInt(), bold = false).apply { maxWidth = look.of(440) }
+        finder = AnsweredBy(look)
+        askedFor = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(finder, LinearLayout.LayoutParams(look.of(18), look.of(18)))
+            addView(beside, wrap().apply { marginStart = look.of(7) })
+        }
         root.addView(LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
             addView(switch, LinearLayout.LayoutParams(-2, look.of(38)))
-            addView(beside, wrap().apply { marginStart = look.of(15) })
+            addView(askedFor, wrap().apply { marginStart = look.of(16) })
         }, FrameLayout.LayoutParams(-2, look.of(38)).apply { leftMargin = look.left; topMargin = look.of(26) })
         root.addView(header(), FrameLayout.LayoutParams(-1, -1)) // last: its shade covers the page while it's open
         window.setBackgroundDrawable(null)
@@ -165,7 +173,7 @@ class SearchActivity : Screen() {
         mode = next
         if (next != Mode.RESULTS) from = next
         switch.here = if ((if (next == Mode.RESULTS) from else next) == Mode.SPEAK) switch.speak else switch.type
-        beside.visibility = if (next == Mode.RESULTS) View.VISIBLE else View.GONE
+        askedFor.visibility = if (next == Mode.RESULTS) View.VISIBLE else View.GONE
         val pane = panes.getValue(next)
         if (pane.visibility != View.VISIBLE) {
             pane.visibility = View.VISIBLE
@@ -518,15 +526,14 @@ class SearchActivity : Screen() {
 
     // ---------- Results ----------
 
-    private lateinit var rows: SearchRows
+    private lateinit var rows: TitleRows
     private lateinit var message: LinearLayout
     private lateinit var note: TextView
     private var retry: View? = null
-    private val details = HashMap<String, Meta>()
 
     private fun resultsPane() = FrameLayout(this).apply {
-        rows = SearchRows(look, label = { getString(if (it == "movie") R.string.tab_movies else R.string.tab_shows) },
-            onFocus = { ambient(it) }, onOpen = { openTitle(it, asked) }, facts = ::facts, details = ::details, onMore = { more(it) })
+        rows = TitleRows(look, label = { getString(if (it == "movie") R.string.tab_movies else R.string.tab_shows) },
+            onFocus = { ambient(it) }, onOpen = { openTitle(it, asked) }, onMore = { more(it) })
         addView(rows, FrameLayout.LayoutParams(-1, -1))
         message = column(Gravity.START).apply { visibility = View.GONE }
         addView(message, FrameLayout.LayoutParams(look.of(640), -2).apply { leftMargin = look.left; topMargin = look.of(118) })
@@ -536,24 +543,6 @@ class SearchActivity : Screen() {
 
     private var asked = ""
     private var more: (String) -> Unit = {} // OK on the tile at the end of a row
-
-    private fun facts(meta: Meta): String {
-        val length = if (hasEpisodes(meta.type, meta.videos)) {
-            meta.videos.map { it.season }.filter { it > 0 }.distinct().size.takeIf { it > 0 }?.let { plural(R.plurals.seasons, it) }
-        } else meta.runtime
-        return (listOfNotNull(meta.year, meta.genres.firstOrNull(), length) +
-            shownRatings(Settings.ratings(this), meta.rating, null).map { (source, value) -> "$source $value" }).joinToString("  ·  ") { "\u2068$it\u2069" } // each stays whole in Arabic
-    }
-
-    /** The story and facts that a search answer leaves out, from the add-on with the title's details. */
-    private fun details(meta: Meta, show: (Meta) -> Unit) {
-        val key = "${meta.type}:${meta.id}"
-        details[key]?.let { return show(it) }
-        val account = authKey.orEmpty()
-        background({
-            Stremio.savedAddons(account).orEmpty().savedMeta(meta.type, meta.id, DETAILS_AGE) ?: Stremio.addons(account).meta(meta.type, meta.id)
-        }) { answer -> answer.getOrNull()?.let { details[key] = it; show(it) } }
-    }
 
     private fun openTitle(meta: Meta, query: String) {
         if (query.isNotEmpty()) remember(query)
@@ -619,6 +608,7 @@ class SearchActivity : Screen() {
         asked = query
         note.text = ""
         beside.text = "“${query.ifEmpty { getString(R.string.search_popular) }}”"
+        finder.show(gemini = false)
         rows.clear()
         if (query.isEmpty()) {
             if (popular.isNotEmpty()) return show(searchRows("", popular, emptyList()))
@@ -645,7 +635,8 @@ class SearchActivity : Screen() {
             var described = emptyList<Meta>()
             var lead: String? = null
             var trouble: Throwable? = null
-            var byGemini = false
+            var byGemini = false // and it can find more of them
+            var geminis = false // the described titles are Gemini's, also while it's still looking for others
             val extra = mutableMapOf<String, List<Meta>>() // what More brought, by type
             var asking = false
             var waiting = false
@@ -661,9 +652,10 @@ class SearchActivity : Screen() {
                 if (asking || carriesName(query, found) || !describesTitles(query, found.map { it.name }, true, settled())) return
                 asking = true
                 waiting = true
-                fun early(titles: List<Meta>) = main.post {
+                fun early(titles: List<Meta>, gemini: Boolean) = main.post {
                     if (isDestroyed || token != request || !waiting) return@post
                     described = titles
+                    geminis = gemini
                     update()
                 }
                 background({ Descriptions.answer(query, addons.firstOrNull { it.id == CINEMETA }, own, ::early) }) { answer ->
@@ -672,6 +664,7 @@ class SearchActivity : Screen() {
                     described = answer.getOrNull()?.titles.orEmpty()
                     trouble = answer.getOrNull()?.trouble
                     byGemini = answer.getOrNull()?.byGemini == true
+                    geminis = byGemini
                     update()
                 }
             }
@@ -689,6 +682,7 @@ class SearchActivity : Screen() {
                 val endless = if (!byGemini) emptySet() else
                     titles.filter { (type, list) -> list.size < LONGEST_ROW && described.any { it.type == type } }.map { it.first }.toSet()
                 if (titles.isNotEmpty()) show(titles, endless)
+                finder.show(gemini = geminis && described.isNotEmpty())
                 if (!settled() || waiting) return@update
                 val failure = searchFailure(failures.filterNotNull(), completed, addons.size)
                 if (failure != null) FailureLog.record(FailureLog.Operation.SEARCH, failure)
@@ -890,7 +884,6 @@ class SearchActivity : Screen() {
         const val MIC_REQUEST = 102
         const val DESCRIBE_AFTER = 1_500L
         const val PATIENCE = 13_000L // the closest titles come before this, however slow Gemini is
-        const val DETAILS_AGE = 7 * 24 * 60 * 60_000L
         const val CINEMETA = "com.linvo.cinemeta"
         val DIRECTIONS = setOf(KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN)
         val searchPool = Images.newestFirst(8)

@@ -3,11 +3,9 @@ package dev.alder
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.LinearGradient
-import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
-import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.drawable.BitmapDrawable
@@ -15,20 +13,12 @@ import android.widget.ImageView
 import kotlin.math.roundToInt
 
 /**
- * A title page's backdrop: the art over the whole screen, melting into a dark colour taken from the art itself towards
- * the bottom and around the words. They sit on that colour, with only a hint of the picture in it, so no art can get in their way.
+ * The pictures behind a title's page, and behind the rows of Home: the art goes over into a dark colour taken from the art
+ * itself wherever words stand on it, so no art can get in their way.
  * Painted once per picture, so the GPU draws one layer instead of the art and its shades.
  */
 internal object SceneArt {
-    const val SHINE_THROUGH = 0.22f // how much of the art still shows where the colour is at its fullest
-    private const val BOTTOM_FADE = 0.62f // of the screen's height
-    private const val CLOCK_SHADE = 0x73000000
-
-    // Where the words are, as an oval from the left edge, in shares of the screen: no art inside [WORDS_CLEAR] of it.
-    private const val WORDS_Y = 0.80f
-    private const val WORDS_W = 1.02f
-    private const val WORDS_H = 0.82f
-    private const val WORDS_CLEAR = 0.50f
+    const val SHINE_THROUGH = 0.2f // how much of the art still shows behind the line of facts, and at most below it
 
     // A long fade that starts and ends very gently (6t⁵ - 15t⁴ + 10t³), so neither end shows as a line.
     private const val STEPS = 24
@@ -42,36 +32,39 @@ internal object SceneArt {
 
     private fun Bitmap.melting(color: Int) = toGpu().also { synchronized(colors) { colors[it] = color } }
 
-    fun look(w: Int, h: Int) = Images.Look("scene") { src ->
+    /** The art over the whole screen, darker behind the clock and below the title's logo. [LivingScene] has the same shade. */
+    fun front(w: Int, h: Int) = Images.Look("front") { src -> whole(src, w, h) { color -> listOf(shade(h, color)) } }
+
+    /** Behind the story and the cast: dark all over, most on the left, where the story is, and behind the faces. */
+    fun story(w: Int, h: Int) = Images.Look("story") { src ->
+        whole(src, w, h) { color ->
+            fun ink(alpha: Float) = ((alpha * 255).roundToInt() shl 24) or (color and 0xFFFFFF)
+            listOf(
+                LinearGradient(0f, 0f, w.toFloat(), 0f, intArrayOf(ink(.84f), ink(.74f), ink(.62f)), floatArrayOf(0f, .56f, 1f), Shader.TileMode.CLAMP),
+                LinearGradient(0f, h.toFloat(), 0f, h * .54f, ink(.8f), ink(0f), Shader.TileMode.CLAMP),
+            )
+        }
+    }
+
+    /** From the top of the screen to the bottom. */
+    fun shade(h: Int, color: Int): LinearGradient {
+        val stops = floatArrayOf(0f, .06f, .12f, .19f, .24f, .36f, .48f, .60f, .68f, 1f)
+        val dark = floatArrayOf(.77f, .56f, .24f, .03f, 0f, .16f, .44f, .70f, 1 - SHINE_THROUGH, .96f)
+        return LinearGradient(0f, 0f, 0f, h.toFloat(), IntArray(dark.size) { ((dark[it] * 255).roundToInt() shl 24) or (color and 0xFFFFFF) }, stops, Shader.TileMode.CLAMP)
+    }
+
+    private fun whole(src: Bitmap, w: Int, h: Int, shades: (Int) -> List<Shader>): Bitmap {
         val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)
         val color = samplePixels(src, 32, 18)?.let(::sceneColor) ?: Screen.BASE
-        canvas.drawColor(color)
-
-        val all = RectF(0f, 0f, w.toFloat(), h.toFloat())
         val scale = maxOf(w / src.width.toFloat(), h / src.height.toFloat())
         val dw = src.width * scale / 2
         val dh = src.height * scale / 2
-        val place = RectF(w / 2f - dw, h / 2f - dh, w / 2f + dw, h / 2f + dh)
-        val picture = Paint(Paint.FILTER_BITMAP_FLAG)
-        canvas.drawBitmap(src, null, place, picture.apply { alpha = (255 * SHINE_THROUGH).roundToInt() })
-        val layer = canvas.saveLayer(all, null)
-        canvas.drawBitmap(src, null, place, picture.apply { alpha = 255 })
+        canvas.drawBitmap(src, null, RectF(w / 2f - dw, h / 2f - dh, w / 2f + dw, h / 2f + dh), Paint(Paint.FILTER_BITMAP_FLAG))
         val paint = Paint(Paint.DITHER_FLAG)
-        paint.shader = LinearGradient(0f, 0f, 0f, h * 0.14f, CLOCK_SHADE, 0, Shader.TileMode.CLAMP)
-        canvas.drawRect(all, paint)
-        paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
-        val fades = listOf(
-            LinearGradient(0f, all.bottom, 0f, h * (1 - BOTTOM_FADE), EASED, STOPS, Shader.TileMode.CLAMP),
-            oval(w, h, WORDS_Y, WORDS_W, WORDS_H, WORDS_CLEAR),
-        )
-        for (fade in fades) {
-            paint.shader = fade
-            canvas.drawRect(all, paint)
-        }
-        canvas.restoreToCount(layer)
+        for (shade in shades(color)) { paint.shader = shade; canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), paint) }
         src.recycle()
-        out.melting(color)
+        return out.melting(color)
     }
 
     // Behind the rows of Home, Shows and Movies. One straight, slightly slanted fade, in shares of the screen, keeps the
@@ -84,11 +77,6 @@ internal object SceneArt {
     private const val CORNER_BOTTOM_FADE = 0.42f
     private const val BAR_SHADE = 0xAA000000.toInt()
     private const val BAR_SHADE_H = 0.155f
-
-    /** Clears the art around the words: an oval from the left edge, empty inside [clear] of it. */
-    private fun oval(w: Int, h: Int, y: Float, width: Float, height: Float, clear: Float) =
-        RadialGradient(0f, 0f, 1f, EASED, FloatArray(STEPS + 1) { clear + (1 - clear) * STOPS[it] }, Shader.TileMode.CLAMP)
-            .apply { setLocalMatrix(Matrix().apply { setScale(w * width, h * height); postTranslate(0f, h * y) }) }
 
     private fun slanted(w: Int, h: Int): LinearGradient {
         val dx = 1f / w
@@ -174,6 +162,13 @@ private fun hueOf(rgb: FloatArray): Float {
         else -> (r - g) / chroma + 4
     }
     return ((sixth + 6) % 6) / 6
+}
+
+/** The dark colour of a picture as a button on it: the same hue, up to a certain [lightness]. */
+internal fun lighter(color: Int, lightness: Float): Int {
+    val rgb = floatArrayOf((color ushr 16 and 255) / 255f, (color ushr 8 and 255) / 255f, (color and 255) / 255f)
+    val saturation = (rgb.max() - rgb.min()) / (rgb.max() + rgb.min()).coerceAtLeast(.01f)
+    return hsl(hueOf(rgb), saturation * 1.2f, lightness)
 }
 
 internal fun hsl(hue: Float, saturation: Float, lightness: Float): Int {

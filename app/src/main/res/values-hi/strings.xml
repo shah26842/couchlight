@@ -57,7 +57,6 @@
     <string name="menu_switch_profile">प्रोफ़ाइल बदलें</string>
     <string name="action_play">चलाएँ</string>
     <string name="action_resume">जारी रखें</string>
-    <string name="stopped_at">%1$s पर रुका</string>
     <string name="time_left_hours">%1$d घं %2$d मि बाकी</string>
     <string name="time_left_minutes">%1$d मि बाकी</string>
     <plurals name="seasons">
@@ -96,14 +95,11 @@
 
     <!-- Title page -->
     <string name="details_load_failed">इस टाइटल की जानकारी लोड नहीं हो सकी।</string>
-    <string name="details_episodes_below">▾  एपिसोड</string>
-    <string name="details_more_below">▾  ऐसे और टाइटल</string>
     <string name="details_premiere">प्रीमियर  ·  S%1$d E%2$d %3$s को आएगा</string>
     <string name="details_up_to_date">सब देख लिया  ·  S%1$d E%2$d %3$s को आएगा</string>
     <string name="details_airs_soon">जल्द</string>
     <string name="airs_on">%1$s को आएगा</string>
     <string name="action_episodes">एपिसोड</string>
-    <string name="action_more_info">ज़्यादा जानकारी</string>
     <string name="action_start_over">शुरू से देखें</string>
     <string name="action_trailer">ट्रेलर</string>
     <string name="action_add_to_list">मेरी लाइब्रेरी में जोड़ें</string>
@@ -114,12 +110,32 @@
     <string name="action_mark_previous_watched">पिछले एपिसोड देखे गए मार्क करें</string>
     <string name="mark_season_watched">%1$s को देखा गया मार्क करें</string>
     <string name="mark_season_unwatched">%1$s को बिना देखा मार्क करें</string>
-    <string name="details_the_story">कहानी</string>
-    <string name="details_cast">कलाकार</string>
-    <string name="details_more_like_this">ऐसे और टाइटल</string>
-    <string name="cast_more">+%1$d और</string>
-    <string name="cast_director">निर्देशक</string>
+    <string name="details_story_and_cast">कहानी और कलाकार</string>
+    <string name="action_in_list">मेरी लाइब्रेरी में है</string>
+    <string name="rated_liked">आपको पसंद है</string>
     <string name="directed_by">निर्देशक: %1$s</string>
+    <string name="created_by">निर्माता: %1$s</string>
+    <string name="rating_on">%1$s पर</string>
+    <string name="person_open">साल के हिसाब से काम देखने के लिए OK</string>
+    <plurals name="award_oscars">
+        <item quantity="one">%1$d ऑस्कर जीता</item>
+        <item quantity="other">%1$d ऑस्कर जीते</item>
+    </plurals>
+    <plurals name="award_wins">
+        <item quantity="one">%1$d पुरस्कार</item>
+        <item quantity="other">%1$d पुरस्कार</item>
+    </plurals>
+    <plurals name="award_nominations">
+        <item quantity="one">%1$d नामांकन</item>
+        <item quantity="other">%1$d नामांकन</item>
+    </plurals>
+    <string name="details_more_like_this">ऐसे और टाइटल</string>
+    <string name="cast_director">निर्देशक</string>
+    <string name="person_role">%1$s की भूमिका में</string>
+    <plurals name="person_titles">
+        <item quantity="one">%1$d शीर्षक</item>
+        <item quantity="other">%1$d फ़िल्में और शो, साल दर साल</item>
+    </plurals>
     <string name="loading_trailer">ट्रेलर लोड हो रहा है…</string>
 
     <!-- Player -->

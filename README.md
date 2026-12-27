@@ -55,10 +55,15 @@ After that, Couchlight updates itself: **Settings › About › Updates**.
 - What you watch goes into My library by itself: a film once it counts as watched, a show from its first watched episode. Not for me keeps a title out, or takes it out.
 - Mark a film, one episode or a whole show as watched, and undo it.
 - Seasons lie under each other, and the open one is a row of episode cards. Each card has the colour of its own picture, and the one in use opens wide, with the story. Up and Down go through the seasons, Left and Right through the episodes. An episode without a picture gets a colour and its number.
+- A title's page has three parts above each other. In the middle are the logo and the buttons, over stills from the film that glide by and melt into each other. Up opens the story and the cast, Down the episodes or More like this. Lines at the right edge show which part you're on.
+- Play and Resume name the season and episode that they open, and how much is left. Beside them is the trailer, or Start over once a title is half watched.
+- The story page has the whole story, the rating, what the title has won and the faces of the cast.
 - Watched episodes have a check mark, and each season shows how many are watched. Hold OK on an episode for the source and for marking it, the ones before it or its season as watched.
+- More like this is one row of large posters. The one in use opens wide, with its logo, facts and story.
+- OK on a face shows what they played in or directed, year by year. Each year is a picture from top to bottom. Talk shows and appearances as themselves are left out, and a guest role counts from the year of the episode they are in.
 - A button to choose a source.
-- The name of the selected button shows below it.
-- The background melts into a dark colour taken from the picture, so the text stays readable.
+- The selected button widens and shows its name.
+- The picture melts into a dark colour taken from it where the text is, so the text stays readable.
 
 ### Sources
 
@@ -87,7 +92,7 @@ After that, Couchlight updates itself: **Settings › About › Updates**.
 - A switch at the top goes from speaking to typing. The keyboard fills in the title while you type and lights the letters that come next.
 - Search shows a row of movies and a row of shows.
 - Back from the results opens the menu and leaves them as they are.
-- With your own key, Gemini finds titles from a description. The tile at the end of each row asks it for up to 20 more. Without it, Search shows titles like the one you name, or of the genre you ask for.
+- With your own key, Gemini finds titles from a description. A coloured spark beside your words shows that it did; a magnifying glass is the normal search. The tile at the end of each row asks it for up to 20 more. Without it, Search shows titles like the one you name, or of the genre you ask for.
 - Up from Home's first row shows the apps you installed on the TV, in circles, then the TV's own home screen, the Play Store, quick settings and the TV's settings. Apps that came with the TV aren't listed. Hold OK on one to move it left or right or see its info. Behind the row is the colour of the app in use.
 - Couchlight can take over the TV's Home button. This is off until you turn it on.
 - A button of your choice on the remote can open Search from any app, and pressing it again starts the microphone. Google TV keeps some buttons for itself, such as the one for Gemini on many remotes. This is off until you choose a button.

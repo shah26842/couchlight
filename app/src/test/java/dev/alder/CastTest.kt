@@ -58,24 +58,15 @@ class CastTest {
         assertEquals(emptyList<Meta>(), Tmdb.similar("", "series"))
     }
 
+    /** The director is on the first screen of the story page, right after the leads. */
     @Test
-    fun castChipLabelOmitsDirPrefix() {
-        val dir = CastMember("Denis Villeneuve", character = "Director", role = "director")
-        val actor = CastMember("Timothée Chalamet", character = "Paul Atreides")
-        assertEquals("Denis Villeneuve", castChipLabel(dir))
-        assertEquals("Timothée Chalamet", castChipLabel(actor))
-    }
-
-    @Test
-    fun heroCastPreviewCapsDirectorsAtOneAndPrioritizesLeadActors() {
-        val dir1 = CastMember("Vince Gilligan", character = "Director", role = "director")
-        val dir2 = CastMember("Peter Gould", character = "Director", role = "director")
-        val dir3 = CastMember("Michelle MacLaren", character = "Director", role = "director")
-        val actor1 = CastMember("Bryan Cranston", character = "Walter White")
-        val actor2 = CastMember("Aaron Paul", character = "Jesse Pinkman")
-        val actor3 = CastMember("Anna Gunn", character = "Skyler White")
-
-        val preview = heroCastPreview(listOf(dir1, dir2, dir3, actor1, actor2, actor3), maxCount = 3)
-        assertEquals(listOf("Vince Gilligan", "Bryan Cranston", "Aaron Paul"), preview.map { it.name })
+    fun peopleComeLeadsFirstThenTheDirector() {
+        val actors = (1..9).map { CastMember("Actor $it", character = "Role $it") }
+        val directors = (1..3).map { CastMember("Director $it", role = "director") }
+        assertEquals(listOf("Actor 1", "Actor 2", "Actor 3", "Actor 4", "Actor 5", "Director 1", "Director 2", "Actor 6", "Actor 7", "Actor 8", "Actor 9"),
+            peopleInOrder(directors + actors).map { it.name })
+        assertEquals(listOf("Actor 1", "Director 1"), peopleInOrder(listOf(directors[0], actors[0])).map { it.name })
+        assertEquals(emptyList<CastMember>(), peopleInOrder(emptyList()))
+        assertEquals(40, peopleInOrder((1..200).map { CastMember("Actor $it") }).size)
     }
 }

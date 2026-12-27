@@ -20,15 +20,15 @@ internal object Descriptions {
      * Blocks. [watched]: the viewer's own titles, the latest first; a name that several titles share means theirs.
      * [early] gets titles to show before the answer is complete: Gemini's first ones, or the closest while it takes long.
      */
-    fun answer(query: String, catalog: Addon?, watched: List<Meta>, early: (List<Meta>) -> Unit): Answer {
+    fun answer(query: String, catalog: Addon?, watched: List<Meta>, early: (titles: List<Meta>, gemini: Boolean) -> Unit): Answer {
         val closest by lazy { closest(query, catalog, watched) }
         if (!Gemini.isOn) return Answer(closest, null)
         var came = false // Gemini's own titles: the closest ones don't take their place any more
-        val gemini = asking.submit<List<Meta>> { Gemini.find(query) { synchronized(this) { came = true; early(it) } } }
+        val gemini = asking.submit<List<Meta>> { Gemini.find(query) { synchronized(this) { came = true; early(it, true) } } }
         val found = runCatching {
             try { gemini.get(SOON, TimeUnit.MILLISECONDS) } catch (e: TimeoutException) {
                 val meanwhile = closest
-                synchronized(this) { if (!came && meanwhile.isNotEmpty()) early(meanwhile) }
+                synchronized(this) { if (!came && meanwhile.isNotEmpty()) early(meanwhile, false) }
                 gemini.get()
             }
         }

@@ -280,6 +280,8 @@ class Meta(json: JSONObject) {
     val year = json.text("releaseInfo")?.trimEnd('–', '-', ' ') // "2026–" (still running) reads as 2026 everywhere
     val runtime = json.text("runtime")?.let(::runtime)
     val rating = json.text("imdbRating")
+    /** "Won 6 Oscars. 177 wins & 299 nominations total", as Cinemeta sends it; [awardsIn] reads the numbers. */
+    val awards = json.text("awards")
     /** Content rating (PG-13, TV-MA) when the meta add-on sends one; otherwise IMDb fills it in on the title page. */
     val certification = json.text("certification") ?: json.text("contentRating")
     val genres = json.optJSONArray("genres").strings().take(3)

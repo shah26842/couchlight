@@ -24,6 +24,15 @@ class SceneArtTest {
         }
     }
 
+    /** The round buttons of a title's page have the hue of its picture, and their names and icons can be read. */
+    @Test fun buttonsKeepTheHueOfThePicture() {
+        for (r in 0..255 step 51) for (g in 0..255 step 51) for (b in 0..255 step 51) {
+            val dark = sceneColor(intArrayOf((0xFF shl 24) or (r shl 16) or (g shl 8) or b))
+            assertTrue("$r $g $b", contrastWithWhite(lighter(dark, .25f)) > 6)
+        }
+        val (r, g, b) = rgb(lighter(sceneColor(intArrayOf(0xFF206870.toInt())), .25f)); assertTrue(b > r && g > r)
+    }
+
     @Test fun wordsReadOnEveryEpisodeCard() {
         for (r in 0..255 step 51) for (g in 0..255 step 51) for (b in 0..255 step 51) {
             val picture = intArrayOf((0xFF shl 24) or (r shl 16) or (g shl 8) or b)
@@ -37,6 +46,35 @@ class SceneArtTest {
         val picture = intArrayOf(skin, skin, skin, teal)
         val (r, _, b) = rgb(sceneColor(picture)); assertTrue(r > b)
         val (r2, _, b2) = rgb(sceneColor(picture, browns = .07f)); assertTrue(b2 > r2)
+    }
+
+    @Test fun onlyLogosWithoutBrightPartsTurnWhite() {
+        val black = 0xFF050505.toInt(); val red = 0xFFB01020.toInt(); val gold = 0xFFE0A030.toInt(); val clear = 0
+        assertTrue(isDarkLogo(intArrayOf(black, black, clear, clear)))
+        assertTrue(isDarkLogo(intArrayOf(0xFF101840.toInt(), black)))
+        assertTrue(!isDarkLogo(intArrayOf(red, red, clear)))
+        assertTrue(!isDarkLogo(IntArray(100) { if (it < 23) gold else black })) // Dune: a black disc in a ring of light
+        assertTrue(!isDarkLogo(intArrayOf(clear, clear)))
+        assertTrue(!isDarkLogo(intArrayOf()))
+    }
+
+    @Test fun aLogoLosesTheEmptySpaceAroundIt() {
+        val ink = 0xFFFFFFFF.toInt(); val faint = 0x10FFFFFF; val none = 0
+        val picture = intArrayOf(
+            none, none, none, none, none,
+            none, faint, ink, none, none,
+            none, none, none, ink, none,
+            none, none, none, none, none)
+        assertEquals(listOf(2, 1, 4, 3), drawnPart(picture, 5)?.toList())
+        assertEquals(listOf(0, 0, 3, 2), drawnPart(IntArray(6) { ink }, 3)?.toList())
+        assertEquals(null, drawnPart(IntArray(6) { faint }, 3))
+    }
+
+    @Test fun largerPostersOnlyWhereTheyExist() {
+        assertEquals("https://images.metahub.space/poster/medium/tt1/img", largerPoster("https://images.metahub.space/poster/small/tt1/img"))
+        assertEquals("https://image.tmdb.org/t/p/w500/a.jpg", largerPoster("https://image.tmdb.org/t/p/w342/a.jpg"))
+        assertEquals("https://example.com/poster/small/a.jpg", largerPoster("https://example.com/poster/small/a.jpg"))
+        assertEquals(null, largerPoster(null))
     }
 
     @Test fun keepsThePicturesHue() {

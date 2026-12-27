@@ -57,7 +57,6 @@
     <string name="menu_switch_profile">Trocar de perfil</string>
     <string name="action_play">Assistir</string>
     <string name="action_resume">Continuar</string>
-    <string name="stopped_at">Parou em %1$s</string>
     <string name="time_left_hours">Faltam %1$d h %2$d min</string>
     <string name="time_left_minutes">Faltam %1$d min</string>
     <plurals name="seasons">
@@ -98,14 +97,11 @@
 
     <!-- Title page -->
     <string name="details_load_failed">Não foi possível carregar os detalhes deste título.</string>
-    <string name="details_episodes_below">▾  Episódios</string>
-    <string name="details_more_below">▾  Títulos parecidos</string>
     <string name="details_premiere">Estreia  ·  T%1$d E%2$d vai ao ar em %3$s</string>
     <string name="details_up_to_date">Em dia  ·  T%1$d E%2$d vai ao ar em %3$s</string>
     <string name="details_airs_soon">breve</string>
     <string name="airs_on">Vai ao ar em %1$s</string>
     <string name="action_episodes">Episódios</string>
-    <string name="action_more_info">Mais informações</string>
     <string name="action_start_over">Começar do início</string>
     <string name="action_trailer">Trailer</string>
     <string name="action_add_to_list">Adicionar à minha biblioteca</string>
@@ -116,12 +112,36 @@
     <string name="action_mark_previous_watched">Marcar episódios anteriores como assistidos</string>
     <string name="mark_season_watched">Marcar %1$s como assistida</string>
     <string name="mark_season_unwatched">Marcar %1$s como não assistida</string>
-    <string name="details_the_story">A história</string>
-    <string name="details_cast">Elenco</string>
+    <string name="details_story_and_cast">História e elenco</string>
+    <string name="action_in_list">Na minha biblioteca</string>
+    <string name="rated_liked">Você gostou</string>
+    <string name="directed_by">Direção: %1$s</string>
+    <string name="created_by">Criação: %1$s</string>
+    <string name="rating_on">no %1$s</string>
+    <string name="person_open">OK para ver os trabalhos, por ano</string>
+    <plurals name="award_oscars">
+        <item quantity="one">Ganhou %1$d Oscar</item>
+        <item quantity="many">Ganhou %1$d Oscars</item>
+        <item quantity="other">Ganhou %1$d Oscars</item>
+    </plurals>
+    <plurals name="award_wins">
+        <item quantity="one">%1$d prêmio</item>
+        <item quantity="many">%1$d prêmios</item>
+        <item quantity="other">%1$d prêmios</item>
+    </plurals>
+    <plurals name="award_nominations">
+        <item quantity="one">%1$d indicação</item>
+        <item quantity="many">%1$d indicações</item>
+        <item quantity="other">%1$d indicações</item>
+    </plurals>
     <string name="details_more_like_this">Títulos parecidos</string>
-    <string name="cast_more">+%1$d mais</string>
     <string name="cast_director">Direção</string>
-    <string name="directed_by">Dirigido por %1$s</string>
+    <string name="person_role">como %1$s</string>
+    <plurals name="person_titles">
+        <item quantity="one">%1$d título</item>
+        <item quantity="many">%1$d filmes e séries, ano a ano</item>
+        <item quantity="other">%1$d filmes e séries, ano a ano</item>
+    </plurals>
     <string name="loading_trailer">Carregando trailer…</string>
 
     <!-- Player -->

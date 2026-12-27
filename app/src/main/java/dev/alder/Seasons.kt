@@ -4,7 +4,6 @@ import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.LightingColorFilter
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.PorterDuff
@@ -60,15 +59,13 @@ internal fun ownHue(season: Int, episode: Int): Float = (season * .13f + episode
  */
 @SuppressLint("ViewConstructor")
 internal class SeasonRows(
-    private val look: SearchLook, private val showName: String, logo: String?, private val showArt: String?,
+    look: SearchLook, showName: String, logo: String?, private val showArt: String?,
     private val onOpen: (Video) -> Unit, private val onHold: (Video) -> Unit,
-) : FrameLayout(look.screen) {
-    private val inset = look.of(48)
+) : TitleStage(look, showName, logo, showArt) {
     private val gap = look.of(12)
     private val slim = look.of(152)
     private val pitch = slim + gap
     private val panel = look.of(101)
-    private val head = look.of(56)
     private val line = look.of(2)
 
     // These follow from the number of seasons.
@@ -77,9 +74,6 @@ internal class SeasonRows(
     private var card = 0 // a card's height
     private var wide = 0 // the open card
 
-    private val artBack = art()
-    private val art = art()
-    private val sections = FrameLayout(look.screen)
     private var rows = emptyList<Row>()
     private var active = 0
     private var glide: ValueAnimator? = null
@@ -88,25 +82,6 @@ internal class SeasonRows(
     private var ground = SearchLook.INK
     private var groundFrom = ground
     private var groundTo = ground
-
-    init {
-        setBackgroundColor(ground)
-        addView(artBack, LayoutParams(-1, -1))
-        addView(art, LayoutParams(-1, -1))
-        addView(sections, LayoutParams(-1, -1))
-        addView(View(look.screen).apply { setBackgroundColor(SearchLook.INK) }, LayoutParams(-1, head - line))
-        val name = look.oneLine(showName, 22).apply { visibility = GONE }
-        addView(name, LayoutParams(look.of(500), -2).apply { leftMargin = inset; topMargin = look.of(24) })
-        val picture = LogoView(look.screen) // on the line that the clock stands on
-        addView(picture, LayoutParams(look.of(250), look.of(38)).apply { leftMargin = inset; topMargin = look.of(11) })
-        Images.load(logo, picture, look.of(250), urgent = true, look = SearchLook.lightLogo, failed = { name.visibility = VISIBLE })
-    }
-
-    private fun art() = ImageView(look.screen).apply {
-        scaleType = ImageView.ScaleType.CENTER_CROP
-        colorFilter = LightingColorFilter(0x949494, 0)
-        alpha = 0f
-    }
 
     /** The dark behind a band's words, at its two ends. */
     private fun shade(): Bitmap {
@@ -130,14 +105,14 @@ internal class SeasonRows(
         fun plan(seasons: List<Season>) = seasons.map { s -> s.number to s.episodes.map { it.video.id } }
         val same = plan(rows.map { it.season }) == plan(next)
         val on = to ?: current?.video?.id
-        val had = sections.hasFocus()
+        val had = body.hasFocus()
         val before = rows
         if (same) rows.zip(next).forEach { (row, season) -> row.update(season) }
         else {
             glide?.cancel()
             measureFor(next.size)
             rows = next.map(::Row)
-            rows.forEach { sections.addView(it, LayoutParams(-1, tall)) }
+            rows.forEach { body.addView(it, LayoutParams(-1, tall)) }
         }
         if (!same || to != null) {
             active = rows.indexOfFirst { row -> row.season.episodes.any { it.video.id == on } }.coerceAtLeast(0)
@@ -147,7 +122,7 @@ internal class SeasonRows(
         if (same && isShown) run() else { step(1f); tidy() }
         // The remote first, then the old seasons: removing the focused card would send it elsewhere.
         if (had) focus()
-        if (!same) before.forEach(sections::removeView)
+        if (!same) before.forEach(body::removeView)
     }
 
     private fun measureFor(count: Int) {
@@ -157,10 +132,9 @@ internal class SeasonRows(
         wide = (card - panel) * 16 / 9
     }
 
-    fun focus(): Boolean = rows.getOrNull(active)?.let { go(active, it.at) } == true
+    override fun focus(): Boolean = rows.getOrNull(active)?.let { go(active, it.at) } == true
 
-    /** One step with the remote; false when there's nothing further that way. */
-    fun step(code: Int): Boolean {
+    override fun step(code: Int): Boolean {
         val at = rows.getOrNull(active)?.at ?: return false
         return when (code) {
             KeyEvent.KEYCODE_DPAD_LEFT -> go(active, at - 1)
@@ -190,8 +164,7 @@ internal class SeasonRows(
         }
         current?.let { episode -> colours[episode.video.id]?.let { groundTo = mix(SearchLook.INK, it, .62f) } }
         groundFrom = ground
-        removeCallbacks(light)
-        postDelayed(light, 120) // not for every episode the remote passes
+        light(current?.video?.thumbnail)
     }
 
     private fun run() {
@@ -216,19 +189,6 @@ internal class SeasonRows(
 
     /** The cards of the closed seasons go. */
     private fun tidy() = rows.forEachIndexed { r, row -> if (r != active) row.clear() }
-
-    /** The blurred picture of the episode in use, behind the open season. */
-    private val light = Runnable {
-        val url = current?.video?.thumbnail ?: showArt ?: return@Runnable
-        if (url == art.tag) return@Runnable
-        art.animate().cancel()
-        if (art.drawable != null) { artBack.setImageDrawable(art.drawable); artBack.alpha = art.alpha }
-        art.alpha = 0f
-        Images.load(url, art, 480, orElse = showArt, look = Images.blurred) {
-            art.animate().alpha(.5f).setDuration(Screen.ART_MS).setInterpolator(Screen.EASE_OUT)
-                .withEndAction { artBack.setImageDrawable(null) }.start()
-        }
-    }
 
     /** Takes the colour of [episode]'s picture for its card, once. */
     private fun colour(episode: Episode, picture: ImageView, then: () -> Unit) {
@@ -414,7 +374,7 @@ internal class SeasonRows(
                 name.maxLines = lines
                 if (fits) break
             }
-            state.text = next.state
+            state.text = if (next.seen) "" else next.state // the check mark says it; the open card says it in words
             state.setTextColor(color)
             mark.visibility = if (next.seen) VISIBLE else GONE
             open?.bind(next)

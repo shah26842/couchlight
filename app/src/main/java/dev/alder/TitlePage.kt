@@ -1,0 +1,540 @@
+package dev.alder
+
+import android.animation.ValueAnimator
+import android.annotation.SuppressLint
+import android.graphics.Canvas
+import android.graphics.Outline
+import android.graphics.Paint
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.GradientDrawable
+import android.text.TextUtils
+import android.view.Gravity
+import android.view.KeyEvent
+import android.view.View
+import android.view.ViewOutlineProvider
+import android.view.animation.LinearInterpolator
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import kotlin.math.roundToInt
+
+// ---------- the stills of a title, gliding behind its page ----------
+
+/**
+ * Whether two small copies of pictures ([samplePixels], [ALIKE_W] × [ALIKE_H]) show the same: TMDB often has a still more
+ * than once, moved to a side, enlarged or in another tone. The one is laid over the other in many places and two sizes up
+ * and down. In the stills of six titles the same picture came to 0.84 and more this way, and two different ones to 0.79 at most.
+ */
+internal fun alike(a: IntArray, b: IntArray): Boolean {
+    if (a.size != ALIKE_W * ALIKE_H || b.size != a.size) return false
+    for (scale in floatArrayOf(1f, .85f, .7f, 1 / .85f, 1 / .7f)) for (dx in -12..12 step 2) for (dy in -4..4 step 2)
+        if (likeness(a, b, scale, dx, dy) > .82f) return true
+    return false
+}
+
+internal const val ALIKE_W = 32
+internal const val ALIKE_H = 18
+
+/** How closely the colours of [a] follow those of [b] where they lie over each other: 1 is the same picture, 0 has nothing to do with it. */
+private fun likeness(a: IntArray, b: IntArray, scale: Float, dx: Int, dy: Int): Float {
+    val sumA = FloatArray(3); val sumB = FloatArray(3)
+    var together = 0f; var ownA = 0f; var ownB = 0f; var n = 0
+    for (y in 0 until ALIKE_H) {
+        val v = ((y - ALIKE_H / 2 + .5f) * scale + ALIKE_H / 2 - .5f).roundToInt() + dy
+        if (v !in 0 until ALIKE_H) continue
+        for (x in 0 until ALIKE_W) {
+            val u = ((x - ALIKE_W / 2 + .5f) * scale + ALIKE_W / 2 - .5f).roundToInt() + dx
+            if (u !in 0 until ALIKE_W) continue
+            val p = a[y * ALIKE_W + x]; val q = b[v * ALIKE_W + u]
+            n++
+            for (c in 0..2) {
+                val i = (p shr (8 * c) and 255).toFloat(); val j = (q shr (8 * c) and 255).toFloat()
+                sumA[c] += i; sumB[c] += j
+                together += i * j; ownA += i * i; ownB += j * j
+            }
+        }
+    }
+    if (n < a.size * .45f) return 0f
+    for (c in 0..2) { together -= sumA[c] * sumB[c] / n; ownA -= sumA[c] * sumA[c] / n; ownB -= sumB[c] * sumB[c] / n }
+    return if (ownA < 1f || ownB < 1f) 0f else (together / kotlin.math.sqrt(ownA.toDouble() * ownB)).toFloat()
+}
+
+/**
+ * The stills of a title, one after the other. Each glides slowly, a little closer or further away, and melts into the
+ * next. The same shade as over the page's still picture ([SceneArt.front]) lies over them, so the words can be read on
+ * every one.
+ */
+@SuppressLint("ViewConstructor")
+internal class LivingScene(private val screen: Screen) : FrameLayout(screen) {
+    private val lower = picture()
+    private val upper = picture()
+    private val shade = object : View(screen) {
+        private val paint = Paint(Paint.DITHER_FLAG)
+        var color = Screen.BASE
+            set(value) { field = value; paint.shader = null; invalidate() }
+
+        override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) { paint.shader = null }
+
+        override fun onDraw(canvas: Canvas) {
+            if (paint.shader == null) paint.shader = SceneArt.shade(height, color)
+            canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
+        }
+    }
+    private var first: String? = null
+    private var stills = emptyList<String>()
+    private val seen = HashMap<String, IntArray>()
+    private var at = 0
+    private var top = false // whether the upper picture is the one that shows
+    private var closer = true // whether the picture that shows comes closer; the next one moves away
+    private var moving = false
+    private var usedAt = 0L
+
+    /** The first picture is there and covers the page's still one. */
+    var covers = false
+        private set
+    var onCover: (() -> Unit)? = null
+
+    init {
+        for (view in listOf(lower, upper, shade)) addView(view, LayoutParams(-1, -1))
+        alpha = 0f
+    }
+
+    private fun picture() = ImageView(screen).apply { scaleType = ImageView.ScaleType.CENTER_CROP; alpha = 0f }
+
+    /** Starts with [art], which the page shows already, in its dark [color]. */
+    fun start(art: String, color: Int) {
+        if (art == first) return
+        stills = listOf(art) + stills.filter { it != first && it != art }
+        first = art
+        shade.color = color
+        removeCallbacks(next)
+        Images.load(art, lower, resources.displayMetrics.widthPixels, urgent = true) {
+            at = 0
+            rest()
+            top = false; lower.alpha = 1f; upper.alpha = 0f; alpha = 1f
+            covers = true
+            seen.keys.remove(art)
+            compare(art, lower) {}
+            onCover?.invoke()
+            if (moving) { glide(lower, fresh = true); later() }
+        }
+    }
+
+    /** The other stills of the title, once they're known. */
+    fun add(others: List<String>) {
+        stills = (stills + others).distinct()
+        if (moving && covers) later()
+    }
+
+    fun move(on: Boolean) {
+        if (on == moving || on && !animates()) return
+        moving = on
+        removeCallbacks(next)
+        if (!on) return rest()
+        usedAt = now()
+        if (covers) { glide(shown()); later() }
+    }
+
+    /** The remote was used. A page that's left alone comes to rest after a while. */
+    fun wake() {
+        val rested = moving && covers && now() - usedAt > REST_MS
+        usedAt = now()
+        if (rested) { glide(shown()); later() }
+    }
+
+    private fun rest() {
+        lower.animate().cancel(); upper.animate().cancel()
+        if (covers) { lower.alpha = 1f; upper.alpha = if (top) 1f else 0f }
+    }
+
+    private fun shown() = if (top) upper else lower
+    private fun now() = android.os.SystemClock.uptimeMillis()
+    private fun animates() = android.os.Build.VERSION.SDK_INT < 26 || ValueAnimator.areAnimatorsEnabled()
+    private fun later() { removeCallbacks(next); if (stills.size > 1) postDelayed(next, STAY_MS) }
+
+    private val next = Runnable { if (now() - usedAt < REST_MS) forward() }
+
+    /** Loads the next still into the picture that doesn't show. One that can't be had, or shows the same as another, is left out. */
+    private fun forward() {
+        if (!moving || stills.size < 2) return
+        val url = stills[(at + 1) % stills.size]
+        val into = if (top) lower else upper
+        fun without() { val on = stills[at]; stills = stills - url; at = stills.indexOf(on).coerceAtLeast(0); forward() }
+        if (into === lower && upper.alpha < 1f) return later() // still melting
+        Images.load(url, into, resources.displayMetrics.widthPixels, failed = { if (url != first) without() else later() }) {
+            compare(url, into) { double ->
+                if (!moving || into.tag != url) return@compare
+                if (double && url != first) return@compare without()
+                at = stills.indexOf(url).coerceAtLeast(0)
+                closer = !closer
+                top = into === upper
+                glide(into, fresh = true)
+                // The upper picture comes in over the lower one, or goes and leaves it there.
+                if (top) upper.animate().alpha(1f).setDuration(MELT_MS).start()
+                else { lower.alpha = 1f; upper.animate().alpha(0f).setDuration(MELT_MS).start() }
+                later()
+            }
+        }
+    }
+
+    /** Whether the picture in [view] has been there already as another still; found out off the main thread, once for each. */
+    private fun compare(url: String, view: ImageView, then: (Boolean) -> Unit) {
+        if (url in seen) return then(false)
+        val bitmap = (view.drawable as? BitmapDrawable)?.bitmap ?: return then(false)
+        val others = seen.values.toList()
+        screen.background({ (samplePixels(bitmap, ALIKE_W, ALIKE_H) ?: intArrayOf()).let { mine -> mine to others.any { alike(mine, it) } } }) { r ->
+            val (mine, double) = r.getOrNull() ?: (intArrayOf() to false)
+            if (!double) seen[url] = mine
+            then(double)
+        }
+    }
+
+    /** Goes on from where the picture is, or starts anew for one that's [fresh]. */
+    private fun glide(view: ImageView, fresh: Boolean = false) {
+        if (!animates()) return
+        view.animate().cancel()
+        val side = resources.displayMetrics.widthPixels * .018f
+        if (fresh) {
+            view.scaleX = if (closer) 1f else NEAR; view.scaleY = view.scaleX
+            view.translationX = if (closer) 0f else side; view.translationY = 0f
+        }
+        val size = if (closer) NEAR else 1.03f
+        view.animate().scaleX(size).scaleY(size).translationX(if (closer) -side else 0f).translationY(if (closer) -side / 2 else 0f)
+            .setDuration(STAY_MS + 2 * MELT_MS).setInterpolator(LinearInterpolator()).start()
+    }
+
+    private companion object {
+        const val STAY_MS = 9_000L
+        const val MELT_MS = 1_600L
+        const val REST_MS = 4 * 60_000L
+        const val NEAR = 1.12f
+    }
+}
+
+// ---------- the buttons ----------
+
+/**
+ * The page's buttons from left to right. The main one is in the middle. Left of it is the trailer, or starting
+ * over once a title is half watched: then the trailer has been seen. The others are always in the same place.
+ */
+internal fun dialOrder(
+    resuming: Boolean, waiting: Boolean, sources: Boolean, trailer: Boolean, watched: Boolean, marks: Boolean,
+): List<HeroControlFocus> = listOfNotNull(
+    HeroControlFocus.SOURCES.takeIf { sources && !waiting },
+    HeroControlFocus.WATCHED.takeIf { watched },
+    if (resuming) HeroControlFocus.START_OVER else HeroControlFocus.TRAILER.takeIf { trailer },
+    HeroControlFocus.PLAY,
+    HeroControlFocus.LIST,
+    HeroControlFocus.LIKE.takeIf { marks },
+    HeroControlFocus.NOT_FOR_ME.takeIf { marks },
+)
+
+/**
+ * A button of a title's page. The main one always shows its [label], with more in [aside] and how much is watched in
+ * [part]; the others show it while the remote is on them.
+ */
+internal class Choice(
+    val control: HeroControlFocus, val label: String, val icon: Int, val aside: String? = null, val part: Float = 0f,
+    val hold: (() -> Unit)? = null, val action: () -> Unit,
+)
+
+/** The buttons in a row whose middle stays in the middle of the screen: the one with the remote widens and shows its name. */
+@SuppressLint("ViewConstructor")
+internal class Dial(private val look: SearchLook) : FrameLayout(look.screen) {
+    var tint = SearchLook.EMPTY_CARD
+        set(value) { if (field != value) { field = value; knobs.values.forEach(Knob::paint) } }
+
+    private val high = look.of(HIGH)
+    private val gap = look.of(10)
+    private val knobs = HashMap<HeroControlFocus, Knob>()
+    private var order = emptyList<Knob>()
+    private var on: Knob? = null
+    private var glide: ValueAnimator? = null
+
+    init { clipChildren = false }
+
+    val at: HeroControlFocus? get() = on?.choice?.control
+
+    /** Shows [choices]. A button that was there already stays, with the remote on it; when that's gone the remote goes to the main one. */
+    fun show(choices: List<Choice>) {
+        val before = order
+        val had = hasFocus()
+        order = choices.map { choice -> (knobs[choice.control] ?: Knob(choice).also { knobs[choice.control] = it }).also { it.set(choice) } }
+        order.filter { it.parent == null }.forEach { addView(it, LayoutParams(-2, high)) }
+        val gone = before - order.toSet()
+        if (on == null || on in gone) on = order.firstOrNull { it.choice.control == HeroControlFocus.PLAY } ?: order.firstOrNull()
+        if (had && on?.isFocused != true) on?.requestFocus()
+        gone.forEach { removeView(it); knobs.remove(it.choice.control) }
+        aim(fresh = order - before.toSet())
+        if (before.isEmpty() || !isShown) step(1f) else run()
+    }
+
+    /** Puts the remote on [control], or on the main button without it. */
+    fun take(control: HeroControlFocus? = at): Boolean =
+        (order.firstOrNull { it.choice.control == control } ?: order.firstOrNull { it.choice.control == HeroControlFocus.PLAY })?.requestFocus() == true
+
+    fun step(code: Int) {
+        val to = order.indexOf(on) + if (code == KeyEvent.KEYCODE_DPAD_LEFT) -1 else 1
+        order.getOrNull(to)?.requestFocus()
+    }
+
+    private fun aim(fresh: List<Knob> = emptyList()) {
+        val widths = order.map { if (it.wide) it.full else high }
+        var x = (look.width - widths.sum() - gap * (order.size - 1)) / 2f
+        order.forEachIndexed { i, knob ->
+            val new = knob in fresh
+            knob.left.aim(x, new)
+            knob.edge.aim(widths[i].toFloat(), new)
+            knob.lit.aim(if (knob.isFocused) 1f else 0f, new)
+            knob.said.aim(if (knob.wide) 1f else 0f, new)
+            x += widths[i] + gap
+        }
+    }
+
+    private fun run() {
+        glide?.cancel()
+        glide = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = SearchLook.GLIDE_MS
+            interpolator = SearchLook.GLIDE
+            addUpdateListener { step(it.animatedValue as Float) }
+            start()
+        }
+    }
+
+    private fun step(t: Float) = order.forEach { it.step(t) }
+
+    private inner class Knob(var choice: Choice) : FrameLayout(look.screen) {
+        val left = Slide(); val edge = Slide(); val lit = Slide(); val said = Slide()
+        private val main = choice.control == HeroControlFocus.PLAY
+        private val icon = ImageView(look.screen)
+        private val label = look.oneLine("", if (main) 19 else 16).apply { letterSpacing = -.015f; gravity = Gravity.CENTER_VERTICAL }
+        private val aside = look.oneLine("", 14).apply { gravity = Gravity.CENTER_VERTICAL }
+        private val done = Paint()
+        private val face = Paint()
+        private var shown = high
+
+        /** How wide it is with its name. */
+        var full = high
+            private set
+        val wide get() = main || isFocused
+
+        init {
+            isFocusable = true
+            setWillNotDraw(false)
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) = outline.setRoundRect(0, 0, shown, high, high / 2f)
+            }
+            clipToOutline = true
+            addView(icon, LayoutParams(look.of(18), look.of(18), Gravity.CENTER_VERTICAL).apply { leftMargin = look.of(16) })
+            addView(label, LayoutParams(-2, -1).apply { leftMargin = look.of(LABEL) })
+            addView(aside, LayoutParams(-2, -1))
+            setOnClickListener { choice.action() }
+            setOnLongClickListener { choice.hold?.let { it(); true } ?: false }
+            setOnFocusChangeListener { _, has ->
+                if (has) on = this
+                if (this !in order) return@setOnFocusChangeListener
+                aim(); run()
+            }
+        }
+
+        fun set(next: Choice) {
+            choice = next
+            contentDescription = listOfNotNull(next.label, next.aside).joinToString(", ")
+            icon.setImageResource(next.icon)
+            label.text = next.label
+            aside.text = next.aside?.let { TextUtils.ellipsize(it, aside.paint, look.of(330).toFloat(), TextUtils.TruncateAt.END) } ?: ""
+            val words = look.of(LABEL) + label.paint.measureText(next.label).roundToInt() + look.of(1)
+            val asideWide = aside.paint.measureText(aside.text.toString()).roundToInt()
+            full = if (next.aside.isNullOrEmpty()) words + look.of(if (main) 26 else 20)
+                else words + look.of(26) + asideWide + look.of(21)
+            if (main) full = maxOf(full, look.of(150))
+            (aside.layoutParams as LayoutParams).leftMargin = full - look.of(20) - asideWide
+            layoutParams?.let { it.width = full; requestLayout() } ?: run { layoutParams = LayoutParams(full, high) }
+            paint()
+        }
+
+        fun paint() {
+            val on = lit.now
+            face.color = mix(tint, SearchLook.LIGHT, on)
+            done.color = mix(mix(tint, SearchLook.LIGHT, .26f), SearchLook.WARM, on)
+            val ink = mix(SearchLook.LIGHT, SearchLook.INK, on)
+            icon.setColorFilter(ink); label.setTextColor(ink); aside.setTextColor(ink)
+            invalidate()
+        }
+
+        fun step(t: Float) {
+            for (s in listOf(left, edge, lit, said)) s.step(t)
+            translationX = left.now
+            label.alpha = said.now
+            val width = edge.now.roundToInt()
+            if (width != shown) { shown = width; invalidateOutline() }
+            paint()
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), face)
+            if (choice.part > 0f) canvas.drawRect(0f, 0f, width * choice.part.coerceIn(.04f, 1f), height.toFloat(), done)
+        }
+    }
+
+    companion object {
+        const val HIGH = 50 // units
+        private const val LABEL = 43 // where the name starts, right of the icon
+    }
+}
+
+// ---------- the page ----------
+
+/** What a title is, in one line: certificate, year, length, genres and ratings, and who made it. */
+@SuppressLint("ViewConstructor")
+internal class FactLine(private val look: SearchLook) : LinearLayout(look.screen) {
+    private var said: Any? = null
+
+    init { gravity = Gravity.CENTER_VERTICAL }
+
+    /** With a genre less, or two, rather than wider than [room]. */
+    fun show(certificate: String?, facts: List<String>, genres: List<String>, ratings: List<Pair<String, String>>, by: String?, room: Int) {
+        val next = listOf(certificate, facts, genres, ratings, by, room)
+        if (next == said) return
+        said = next
+        for (count in genres.size downTo 0) {
+            fill(certificate, facts + listOfNotNull(genres.take(count).joinToString(", ").ifEmpty { null }), ratings, by)
+            measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED)
+            if (measuredWidth <= room) return
+        }
+    }
+
+    private fun fill(certificate: String?, facts: List<String>, ratings: List<Pair<String, String>>, by: String?) {
+        removeAllViews()
+        fun add(view: View, size: Int = -2, gap: Int = 14) =
+            addView(view, LayoutParams(size, size).apply { if (childCount > 0) marginStart = look.of(gap) })
+        certificate?.let {
+            add(look.oneLine(it, 12.5).apply {
+                setPadding(look.of(6), look.of(2), look.of(6), look.of(2))
+                background = GradientDrawable().apply { cornerRadius = look.of(4.5).toFloat(); setStroke(look.of(1), 0x99FBF7F0.toInt()) }
+            })
+        }
+        facts.forEach { add(look.oneLine(it, SIZE)) }
+        ratings.forEach { (source, value) ->
+            add(ImageView(look.screen).apply { setImageResource(R.drawable.ic_star); setColorFilter(SearchLook.WARM) }, look.of(12))
+            add(look.oneLine("$value $source", SIZE), gap = 5)
+        }
+        by?.let { add(look.oneLine(it, SIZE, SearchLook.WARM)) }
+    }
+
+    private companion object { const val SIZE = 15 }
+}
+
+/** What stands in front of the scene: the title's logo, a line of facts and the buttons, and what's above and below. */
+@SuppressLint("ViewConstructor")
+internal class TitleFront(private val look: SearchLook, onUp: () -> Unit, onDown: () -> Unit) : FrameLayout(look.screen) {
+    val dial = Dial(look)
+    private val name = look.words("", 44).apply {
+        letterSpacing = -.035f
+        gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+        maxLines = 2
+        ellipsize = TextUtils.TruncateAt.END
+        visibility = INVISIBLE
+    }
+    private val logo = LogoView(look.screen, centred = true)
+    private val facts = FactLine(look)
+    private val above = Hint(R.drawable.ic_chevron_down, turned = true, onUp)
+    private val below = Hint(R.drawable.ic_chevron_down, turned = false, onDown)
+
+    init {
+        clipChildren = false
+        fun middle(width: Int, height: Int, top: Number) = LayoutParams(width, height, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = look.of(top) }
+        addView(name, middle(look.of(720), look.of(130), LOGO_FOOT - 130))
+        addView(logo, middle(look.of(380), look.of(130), LOGO_FOOT - 130))
+        addView(facts, middle(-2, look.of(20), 368))
+        addView(dial, middle(-1, look.of(Dial.HIGH), 412))
+        addView(above, middle(-2, look.of(HINT), 16))
+        addView(below, middle(-2, look.of(HINT), 540 - 21 - HINT))
+    }
+
+    fun title(title: String, picture: String?) {
+        name.text = title
+        if (picture != null && picture == logo.tag) return
+        Images.load(picture, logo, look.of(380), urgent = true, look = SearchLook.lightLogo, failed = { name.visibility = VISIBLE }) { name.visibility = INVISIBLE }
+    }
+
+    fun facts(certificate: String?, facts: List<String>, genres: List<String>, ratings: List<Pair<String, String>>) =
+        this.facts.show(certificate, facts, genres, ratings, null, look.width - look.of(96))
+
+    /** The names of the pages above and below; null when there's none. */
+    fun around(up: String?, down: String?) { above.say(up); below.say(down) }
+
+    private inner class Hint(icon: Int, turned: Boolean, open: () -> Unit) : LinearLayout(look.screen) {
+        private val words = look.oneLine("", 14).apply { setShadowLayer(look.of(6).toFloat(), 0f, 0f, 0xB0000000.toInt()) } // a bright picture can be right behind it
+
+        init {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(ImageView(look.screen).apply {
+                setImageResource(icon); setColorFilter(SearchLook.LIGHT)
+                if (turned) rotation = 180f
+            }, LayoutParams(look.of(18), look.of(18)))
+            addView(words, LayoutParams(-2, -2).apply { marginStart = look.of(6) })
+            visibility = GONE
+            setOnClickListener { open() }
+            isFocusable = false // the arrow that points there opens it
+        }
+
+        fun say(name: String?) { words.text = name.orEmpty(); visibility = if (name == null) GONE else VISIBLE }
+    }
+
+    private companion object {
+        const val LOGO_FOOT = 348 // units
+        const val HINT = 28
+    }
+}
+
+/** The short lines at the right edge, one for each page above each other: the long one is where you are. */
+@SuppressLint("ViewConstructor")
+internal class PageMarks(private val look: SearchLook) : View(look.screen) {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val lengths = List(3) { Slide() }
+    private var there = listOf(false, false, false)
+    private var at = -1
+    private var glide: ValueAnimator? = null
+
+    init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
+
+    /** [there] says which of the three pages there are, from the top; [at] is the one that shows. */
+    fun show(there: List<Boolean>, at: Int) {
+        if (there == this.there && at == this.at) return
+        val first = this.at < 0 || there != this.there
+        this.there = there; this.at = at
+        visibility = if (there.count { it } > 1) VISIBLE else INVISIBLE
+        lengths.forEachIndexed { i, length -> length.aim(if (i == at) 1f else 0f, first) }
+        glide?.cancel()
+        glide = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = SearchLook.GLIDE_MS
+            interpolator = SearchLook.GLIDE
+            addUpdateListener { v -> lengths.forEach { it.step(v.animatedValue as Float) }; invalidate() }
+            start()
+        }
+        invalidate()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val shown = lengths.indices.filter { there[it] }
+        val gap = look.of(6)
+        fun high(i: Int) = look.of(14) + look.of(18) * lengths[i].now
+        var y = (height - shown.sumOf { high(it).toDouble() }.toFloat() - gap * (shown.size - 1)) / 2
+        val round = width / 2f
+        for (i in shown) {
+            val on = lengths[i].now
+            paint.color = ((0x80 + 0x7F * on).roundToInt() shl 24) or (SearchLook.LIGHT and 0xFFFFFF)
+            canvas.drawRoundRect(0f, y, width.toFloat(), y + high(i), round, round, paint)
+            y += high(i) + gap
+        }
+    }
+
+    /** At the right edge, in the middle of the screen. */
+    fun place() = FrameLayout.LayoutParams(look.of(4), look.of(HIGH), Gravity.TOP or Gravity.RIGHT).apply {
+        topMargin = (look.height - look.of(HIGH)) / 2; rightMargin = look.of(20)
+    }
+
+    companion object { const val HIGH = 80 }
+}

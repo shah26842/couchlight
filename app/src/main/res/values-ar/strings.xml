@@ -57,7 +57,6 @@
     <string name="menu_switch_profile">تبديل الملف الشخصي</string>
     <string name="action_play">تشغيل</string>
     <string name="action_resume">متابعة</string>
-    <string name="stopped_at">توقّفت عند %1$s</string>
     <string name="time_left_hours">متبقٍّ %1$d ساعة و%2$d دقيقة</string>
     <string name="time_left_minutes">متبقٍّ %1$d دقيقة</string>
     <string name="time_left_under_minute">متبقٍّ أقل من دقيقة</string>
@@ -105,14 +104,11 @@
 
     <!-- Title page -->
     <string name="details_load_failed">تعذّر تحميل تفاصيل هذا العنوان.</string>
-    <string name="details_episodes_below">▾  الحلقات</string>
-    <string name="details_more_below">▾  عناوين مشابهة</string>
     <string name="details_premiere">العرض الأول · الموسم %1$d، الحلقة %2$d تُعرض في %3$s</string>
     <string name="details_up_to_date">شاهدت كل الحلقات المتاحة · الموسم %1$d، الحلقة %2$d تُعرض في %3$s</string>
     <string name="details_airs_soon">قريبًا</string>
     <string name="airs_on">يُعرض في %1$s</string>
     <string name="action_episodes">الحلقات</string>
-    <string name="action_more_info">مزيد من المعلومات</string>
     <string name="action_start_over">إعادة من البداية</string>
     <string name="action_trailer">إعلان تشويقي</string>
     <string name="action_add_to_list">إضافة إلى مكتبتي</string>
@@ -123,12 +119,48 @@
     <string name="action_mark_previous_watched">وضع علامة تمت المشاهدة على الحلقات السابقة</string>
     <string name="mark_season_watched">وضع علامة تمت المشاهدة على %1$s</string>
     <string name="mark_season_unwatched">وضع علامة لم تتم المشاهدة على %1$s</string>
-    <string name="details_the_story">القصة</string>
-    <string name="details_cast">طاقم التمثيل</string>
-    <string name="details_more_like_this">عناوين مشابهة</string>
-    <string name="cast_more">%1$d إضافية</string>
-    <string name="cast_director">المخرج</string>
+    <string name="details_story_and_cast">القصة وطاقم التمثيل</string>
+    <string name="action_in_list">في مكتبتي</string>
+    <string name="rated_liked">أعجبك</string>
     <string name="directed_by">إخراج %1$s</string>
+    <string name="created_by">ابتكار %1$s</string>
+    <string name="rating_on">على %1$s</string>
+    <string name="person_open">اضغط OK لأعماله حسب السنة</string>
+    <plurals name="award_oscars">
+        <item quantity="zero">بلا أوسكار</item>
+        <item quantity="one">فاز بجائزة أوسكار</item>
+        <item quantity="two">فاز بجائزتي أوسكار</item>
+        <item quantity="few">فاز بـ %1$d جوائز أوسكار</item>
+        <item quantity="many">فاز بـ %1$d جائزة أوسكار</item>
+        <item quantity="other">فاز بـ %1$d جائزة أوسكار</item>
+    </plurals>
+    <plurals name="award_wins">
+        <item quantity="zero">بلا جوائز</item>
+        <item quantity="one">جائزة واحدة</item>
+        <item quantity="two">جائزتان</item>
+        <item quantity="few">%1$d جوائز</item>
+        <item quantity="many">%1$d جائزة</item>
+        <item quantity="other">%1$d جائزة</item>
+    </plurals>
+    <plurals name="award_nominations">
+        <item quantity="zero">بلا ترشيحات</item>
+        <item quantity="one">ترشيح واحد</item>
+        <item quantity="two">ترشيحان</item>
+        <item quantity="few">%1$d ترشيحات</item>
+        <item quantity="many">%1$d ترشيحًا</item>
+        <item quantity="other">%1$d ترشيح</item>
+    </plurals>
+    <string name="details_more_like_this">عناوين مشابهة</string>
+    <string name="cast_director">المخرج</string>
+    <string name="person_role">بدور %1$s</string>
+    <plurals name="person_titles">
+        <item quantity="zero">لا عناوين</item>
+        <item quantity="one">عنوان واحد</item>
+        <item quantity="two">عنوانان، عامًا بعد عام</item>
+        <item quantity="few">%1$d أفلام ومسلسلات، عامًا بعد عام</item>
+        <item quantity="many">%1$d فيلمًا ومسلسلًا، عامًا بعد عام</item>
+        <item quantity="other">%1$d فيلم ومسلسل، عامًا بعد عام</item>
+    </plurals>
     <string name="loading_trailer">جارٍ تحميل الإعلان التشويقي…</string>
 
     <!-- Player -->

@@ -16,6 +16,25 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
+## 2.41
+
+### New
+
+- **A title's page that moves.** Scenes from the movie or show glide by behind its name. The buttons are in one row, and the one you're on says what it does. **Resume** shows the episode and how much is left.
+- **Story and cast, one press up.** The whole story, the rating, the awards and the faces of the cast have a page of their own. Up opens it, and Down opens the episodes or **More like this**. The lines at the right edge show where you are.
+- **A person's movies, year by year.** In **Story and cast**, press OK on a face. Every year is a picture from the top of the screen to the bottom. Left and Right change the year, Up and Down the title.
+- **A new look for More like this.** The posters are big, and the one you're on opens wide with its logo and story.
+
+### Easier to use
+
+- **Know which episode is next.** **Play** names the season and episode that it opens, also before you start it.
+- **See who found it.** In **Search**, a colored spark beside your words means that the titles come from Gemini. A magnifying glass means the normal search.
+- **Start over is where you need it.** Halfway through a movie or an episode, the button beside **Resume** starts it again. Before that, it plays the trailer.
+
+### Fixes
+
+- Small fixes for shows: a black logo turns white, so you can read it, the logo and the clock above the episodes are on one line, only the open episode says **Watched** in words, and **Play** skips episodes that you marked as watched in another app.
+
 ## 2.40
 
 ### New

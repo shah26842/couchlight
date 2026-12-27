@@ -83,34 +83,111 @@ internal class SearchLook(val screen: Screen) {
         const val GLIDE_MS = 320L
         val GLIDE = PathInterpolator(0.2f, 0.75f, 0.2f, 1f)
 
-        /** A logo drawn for a light page (black, dark blue) turns white: these pages are dark. */
-        val lightLogo = Images.Look("light-logo") { src ->
-            val dots = samplePixels(src, 32, 16)?.filter { it ushr 24 > 128 }.orEmpty()
-            val dark = dots.isNotEmpty() && dots.sumOf { (it shr 16 and 255) * 0.2126 + (it shr 8 and 255) * 0.7152 + (it and 255) * 0.0722 } / dots.size < 70
-            if (!dark) src.toGpu() else Bitmap.createBitmap(src.width, src.height, Bitmap.Config.ARGB_8888).also {
+        /**
+         * A logo without the empty space around it, which would push it away from what it stands in line with. One drawn
+         * for a light page (black, dark blue) turns white: these pages are dark.
+         */
+        val lightLogo = Images.Look("light-logo") { whole ->
+            val src = trimmed(whole)
+            if (!isDarkLogo(samplePixels(src, 32, 16) ?: intArrayOf())) src.toGpu() else Bitmap.createBitmap(src.width, src.height, Bitmap.Config.ARGB_8888).also {
                 Canvas(it).drawBitmap(src, null, Rect(0, 0, src.width, src.height), Paint().apply { colorFilter = PorterDuffColorFilter(LIGHT, PorterDuff.Mode.SRC_IN) })
                 src.recycle()
             }.toGpu()
         }
+
+        private fun trimmed(src: Bitmap): Bitmap {
+            val pixels = IntArray(src.width * src.height).also { src.getPixels(it, 0, src.width, 0, 0, src.width, src.height) }
+            val (left, top, right, bottom) = drawnPart(pixels, src.width) ?: return src
+            return Bitmap.createBitmap(src, left, top, right - left, bottom - top).also { if (it !== src) src.recycle() }
+        }
     }
+}
+
+/** Where a picture with see-through edges has something to see: left, top, right and bottom; null when it's nowhere. */
+internal fun drawnPart(pixels: IntArray, width: Int): IntArray? {
+    var left = width; var top = -1; var right = 0; var bottom = 0
+    for (i in pixels.indices) if (pixels[i] ushr 24 > 40) {
+        val x = i % width; val y = i / width
+        if (top < 0) top = y
+        bottom = y + 1
+        if (x < left) left = x
+        if (x >= right) right = x + 1
+    }
+    return if (top < 0) null else intArrayOf(left, top, right, bottom)
+}
+
+/** Whether a logo can't be seen on a dark page. One with bright or coloured parts can, and keeps its own colours. */
+internal fun isDarkLogo(pixels: IntArray): Boolean {
+    val dots = pixels.filter { it ushr 24 > 128 }
+    if (dots.isEmpty()) return false
+    fun light(p: Int) = (p shr 16 and 255) * 0.2126 + (p shr 8 and 255) * 0.7152 + (p and 255) * 0.0722
+    return dots.sumOf(::light) / dots.size < 70 && dots.count { maxOf(it shr 16 and 255, it shr 8 and 255, it and 255) > 140 } < dots.size * 0.12
 }
 
 /** The wide picture of a title, with whatever stands in for it when there is none. */
 internal fun Meta.widePicture() = background ?: Images.backgroundFor(id) ?: poster
 
-/** A title's logo in the bottom left corner of its box, as large as fits: it stands on the words below it. */
-internal class LogoView(screen: Screen) : ImageView(screen) {
+/**
+ * A title's logo at the left of its box or [centred] in it, as large as fits. It stands on the words below it, or in the
+ * [middle] of a bar.
+ */
+@SuppressLint("ViewConstructor")
+internal class LogoView(screen: Screen, private val middle: Boolean = false, private val centred: Boolean = false) : ImageView(screen) {
     override fun onDraw(canvas: Canvas) {
         val d = drawable?.takeIf { it.intrinsicWidth > 0 && it.intrinsicHeight > 0 } ?: return
         val shape = d.intrinsicWidth / d.intrinsicHeight.toFloat()
         val w = minOf(width.toFloat(), height * shape)
-        d.setBounds(0, (height - w / shape).roundToInt(), w.roundToInt(), height)
+        val foot = if (middle) (height + w / shape) / 2 else height.toFloat()
+        val left = if (centred) (width - w) / 2 else 0f
+        d.setBounds(left.roundToInt(), (foot - w / shape).roundToInt(), (left + w).roundToInt(), foot.roundToInt())
         d.draw(canvas)
     }
 }
 
 private fun kindAndYear(screen: Screen, meta: Meta) =
     listOfNotNull(screen.getString(if (meta.type == "series") R.string.kind_show else R.string.kind_movie), meta.year?.take(4)).joinToString("  ·  ")
+
+/** Beside what was searched for: a magnifying glass, or a coloured spark when the titles come from Gemini. */
+@SuppressLint("ViewConstructor")
+internal class AnsweredBy(private val look: SearchLook) : View(look.screen) {
+    private val glass = look.screen.getDrawable(R.drawable.ic_search)?.mutate()?.apply { setTint(0xCCFBF7F0.toInt()) }
+    private val spark = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val star = android.graphics.Path()
+    private var gemini = false
+
+    init { contentDescription = look.screen.getString(R.string.nav_search) }
+
+    fun show(gemini: Boolean) {
+        if (gemini == this.gemini) return
+        this.gemini = gemini
+        contentDescription = look.screen.getString(if (gemini) R.string.gemini else R.string.nav_search)
+        invalidate()
+        animate().cancel()
+        scaleX = 1f; scaleY = 1f; rotation = 0f
+        if (!gemini) return
+        scaleX = .3f; scaleY = .3f; rotation = -90f
+        animate().scaleX(1f).scaleY(1f).rotation(0f).setDuration(SearchLook.GLIDE_MS).setInterpolator(SearchLook.GLIDE).start()
+    }
+
+    /** Four points with hollow sides between them. */
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        val s = minOf(w, h).toFloat()
+        val near = .5f - .035f; val far = .5f + .035f
+        star.reset()
+        star.moveTo(.5f * s, 0f)
+        star.cubicTo(far * s, .29f * s, .71f * s, near * s, s, .5f * s)
+        star.cubicTo(.71f * s, far * s, far * s, .71f * s, .5f * s, s)
+        star.cubicTo(near * s, .71f * s, .29f * s, far * s, 0f, .5f * s)
+        star.cubicTo(.29f * s, near * s, near * s, .29f * s, .5f * s, 0f)
+        star.close()
+        spark.shader = android.graphics.LinearGradient(0f, s * .8f, s * .9f, s * .1f, intArrayOf(0xFF6FA8FF.toInt(), 0xFFB79BFF.toInt(), 0xFFFF9FB2.toInt()), null, android.graphics.Shader.TileMode.CLAMP)
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        if (gemini) canvas.drawPath(star, spark)
+        else glass?.run { setBounds(0, 0, width, height); draw(canvas) }
+    }
+}
 
 /** Speak and Type, side by side at the top of every search screen. */
 @SuppressLint("ViewConstructor")
@@ -572,6 +649,16 @@ internal class SearchKeys(
     }
 }
 
+/** The same poster in more pixels, from the two places that offer it in sizes. */
+internal fun largerPoster(url: String?): String? = url?.replace("metahub.space/poster/small/", "metahub.space/poster/medium/")
+    ?.replace("image.tmdb.org/t/p/w342/", "image.tmdb.org/t/p/w500/")
+
+/** The same photo of a person as it was sent to TMDB; the cast shows a small copy. */
+internal fun largerPortrait(url: String): String = url.replace("image.tmdb.org/t/p/w185/", "image.tmdb.org/t/p/original/")
+
+/** The size between the two, for a card. */
+internal fun middlePortrait(url: String): String = url.replace("image.tmdb.org/t/p/w185/", "image.tmdb.org/t/p/h632/")
+
 /** A value on its way from one place to the next. */
 internal class Slide {
     var now = 0f; private var from = 0f; private var to = 0f
@@ -583,12 +670,16 @@ internal class Slide {
 /**
  * Movies and Shows. The row with the remote is tall, and its title opens from a poster into its wide picture, with its
  * logo, facts and story. The other row waits below or above it, small. A row that can go on ends in a tile for more.
+ * A title's page shows one such row, larger: [tall] is the height of its cards, [first] the top of its name in units,
+ * [start] where they begin, [room] how far left of that the previous card shows, [drop] how far below the top of the name
+ * the cards are, in units, and [indent] what the name leaves free at its left, for a face.
  */
 @SuppressLint("ViewConstructor")
-internal class SearchRows(
+internal class TitleRows(
     private val look: SearchLook, private val label: (String) -> String,
     private val onFocus: (Meta) -> Unit, private val onOpen: (Meta) -> Unit,
-    private val facts: (Meta) -> String, private val details: (Meta, (Meta) -> Unit) -> Unit, private val onMore: (String) -> Unit,
+    private val onMore: (String) -> Unit, private val start: Int = look.left, private val room: Int = look.peek,
+    private val tall: Int = look.of(TALL), private val first: Int = 78, private val drop: Int = 29, private val indent: Int = 0,
 ) : FrameLayout(look.screen) {
     private inner class Row(val type: String, val name: TextView, var cards: List<Tile>) { var at = 0; val y = Slide(); val size = Slide() }
 
@@ -597,13 +688,13 @@ internal class SearchRows(
     private var active = 0
     private var moved = false
     private var glide: ValueAnimator? = null
-    private val poster = look.of(TALL * 2 / 3.0)
-    private val open = look.of(OPEN)
-    private val tall = look.of(TALL)
-    private val room = look.peek
+    private val poster = tall * 2 / 3
+    private val open = tall * 16 / 9
+    private val tail = look.of(4) // room for the tail of a y in a row's name
+    private val larger = 1 + (tall / look.of(TALL).toFloat() - 1) * .62f // the words grow less than the cards
 
     init {
-        addView(strip, LayoutParams(-1, -1).apply { leftMargin = look.left - room })
+        addView(strip, LayoutParams(-1, -1).apply { leftMargin = start - room })
         strip.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ -> v.clipBounds = Rect(0, 0, v.width, v.height) }
     }
 
@@ -669,8 +760,8 @@ internal class SearchRows(
         letterSpacing = -.02f
         gravity = Gravity.CENTER_VERTICAL
         pivotX = 0f
-        this@SearchRows.addView(this, LayoutParams(-2, look.of(24)).apply { leftMargin = look.left })
-        pivotY = look.of(12).toFloat()
+        this@TitleRows.addView(this, LayoutParams(-2, look.of(24) + 2 * tail).apply { leftMargin = start + indent })
+        pivotY = look.of(12).toFloat() + tail
     }
 
     fun focus(): Boolean = rows.getOrNull(active)?.let { it.cards[it.at].take() } == true
@@ -696,7 +787,7 @@ internal class SearchRows(
             val on = r == active
             val scale = if (on) 1f else SMALL
             val w = poster * scale
-            val top = look.of(if (r == 0) 78 else if (active == 0) 347 else 247).toFloat()
+            val top = look.of(if (r == 0) first else if (active == 0) 347 else 247).toFloat()
             val placed = row.name.alpha > 0f && row.size.now > 0f
             row.y.aim(top, !placed)
             row.size.aim(if (on) 1f else 16 / 21f, !placed)
@@ -706,7 +797,7 @@ internal class SearchRows(
                 val new = card in fresh
                 if (new) { card.left.aim(x + look.of(70), true); card.shown.aim(0f, true) }
                 card.left.aim(x)
-                card.top.aim(top + look.of(29), new)
+                card.top.aim(top + look.of(drop), new)
                 card.size.aim(scale, new)
                 card.shown.aim(1f)
                 card.opened.aim(if (on && i == row.at) 1f else 0f)
@@ -732,7 +823,7 @@ internal class SearchRows(
 
     private fun step(t: Float) = rows.forEach { row ->
         row.y.step(t); row.size.step(t)
-        row.name.translationY = row.y.now
+        row.name.translationY = row.y.now - tail
         row.name.scaleX = row.size.now; row.name.scaleY = row.size.now
         row.cards.forEach { it.step(t) }
     }
@@ -796,7 +887,8 @@ internal class SearchRows(
         override fun load() {
             if (loaded) return
             loaded = true
-            Images.load(meta.poster, picture, poster, orElse = meta.background, failed = {
+            val sharp = if (poster > SMALL_POSTER) largerPoster(meta.poster) else meta.poster
+            Images.load(sharp, picture, poster, orElse = meta.poster?.takeIf { it != sharp } ?: meta.background, failed = {
                 if (name == null) name = look.words(meta.name, 15).apply { maxLines = 4; ellipsize = TextUtils.TruncateAt.END }
                     .also { addView(it, 1, LayoutParams(poster - look.of(24), -2, Gravity.BOTTOM).apply { leftMargin = look.of(12); bottomMargin = look.of(12) }) }
             })
@@ -938,20 +1030,23 @@ internal class SearchRows(
 
     /** What a title opens into. */
     private inner class Wide(private val meta: Meta) : FrameLayout(look.screen) {
+        private fun of(size: Number) = look.of(size.toFloat() * larger)
+        private val lines = if (larger > 1.1f) 3 else 2 // of the story
+        private val up = of(17) * (lines - 2) // what's above it makes room
         private val picture = ImageView(look.screen).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
         private val logo = LogoView(look.screen)
-        private val name = look.words(meta.name, 24).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END; gravity = Gravity.BOTTOM }
-        private val line = look.oneLine(facts(meta), 12.5)
-        private val about = look.words(meta.description.orEmpty(), 12.5, 0xDBFBF7F0.toInt(), bold = false).apply {
-            maxLines = 2
+        private val name = look.words(meta.name, 24 * larger).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END; gravity = Gravity.BOTTOM }
+        private val line = look.oneLine(look.screen.factsOf(meta), 12.5 * larger)
+        private val about = look.words(meta.description.orEmpty(), 12.5 * larger, 0xDBFBF7F0.toInt(), bold = false).apply {
+            maxLines = lines
             ellipsize = TextUtils.TruncateAt.END
-            setLineSpacing(look.of(17) - paint.getFontMetricsInt(null).toFloat(), 1f)
+            setLineSpacing(of(17) - paint.getFontMetricsInt(null).toFloat(), 1f)
         }
         private var filled = false
         private val ask = Runnable {
-            details(meta) { full ->
+            look.screen.fullMeta(meta) { full ->
                 filled = true
-                line.text = facts(full)
+                line.text = look.screen.factsOf(full)
                 about.text = full.description.orEmpty()
             }
         }
@@ -961,13 +1056,13 @@ internal class SearchRows(
             addView(picture, LayoutParams(-1, -1))
             addView(View(look.screen).apply {
                 background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, intArrayOf(0xEB000000.toInt(), 0xA6000000.toInt(), 0x33000000, 0))
-            }, LayoutParams(-1, look.of(180), Gravity.BOTTOM))
-            val side = look.of(17)
-            addView(logo, LayoutParams(look.of(176), look.of(72), Gravity.BOTTOM).apply { leftMargin = side; bottomMargin = look.of(79) })
-            addView(name, LayoutParams(-1, -2, Gravity.BOTTOM).apply { leftMargin = side; rightMargin = side; bottomMargin = look.of(79) })
-            addView(line, LayoutParams(-1, look.of(16), Gravity.BOTTOM).apply { leftMargin = side; rightMargin = side; bottomMargin = look.of(55) })
-            addView(about, LayoutParams(-1, look.of(36), Gravity.BOTTOM).apply { leftMargin = side; rightMargin = side; bottomMargin = look.of(14) })
-            Images.load(meta.logo ?: Images.logoFor(meta.id), logo, look.of(176), urgent = true, look = SearchLook.lightLogo) { name.visibility = GONE }
+            }, LayoutParams(-1, of(180) + 2 * up, Gravity.BOTTOM))
+            val side = of(17)
+            addView(logo, LayoutParams(of(176), of(72), Gravity.BOTTOM).apply { leftMargin = side; bottomMargin = of(79) + up })
+            addView(name, LayoutParams(-1, -2, Gravity.BOTTOM).apply { leftMargin = side; rightMargin = side; bottomMargin = of(79) + up })
+            addView(line, LayoutParams(-1, of(16), Gravity.BOTTOM).apply { leftMargin = side; rightMargin = side; bottomMargin = of(55) + up })
+            addView(about, LayoutParams(-1, of(36) + up, Gravity.BOTTOM).apply { leftMargin = side; rightMargin = side; bottomMargin = of(14) })
+            Images.load(meta.logo ?: Images.logoFor(meta.id), logo, of(176), urgent = true, look = SearchLook.lightLogo) { name.visibility = GONE }
         }
 
         override fun hasOverlappingRendering() = false
@@ -981,7 +1076,7 @@ internal class SearchRows(
 
     private companion object {
         const val TALL = 220
-        const val OPEN = 391
+        const val SMALL_POSTER = 330 // pixels: the posters of the catalogs are 300 wide
         const val SMALL = 120 / 220f
         const val FAN = 3 // posters in the tile for more
         const val CARD_W = 74
