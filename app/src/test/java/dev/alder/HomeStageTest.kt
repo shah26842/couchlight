@@ -6,6 +6,28 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HomeStageTest {
+
+    @Test
+    fun theBadgeStandsOnlyBeforeARating() {
+        assertEquals(17..20, badgeIn("Drama, Mystery · IMDb 8.6 · Ends 8:21 PM"))
+        assertEquals(0..3, badgeIn("IMDb 8.7"))
+        assertNull(badgeIn("Drama · Letterboxd 3.9"))
+        assertNull(badgeIn("IMDb"))
+    }
+
+    /** The open app has its icon's own colour; a white, grey or black icon has none to give. */
+    @Test
+    fun anAppIsKnownByTheColourOfItsIcon() {
+        fun icon(vararg parts: Pair<Int, Int>) = parts.flatMap { (color, count) -> List(count) { color } }.toIntArray()
+        val white = 0xFFFFFFFF.toInt(); val black = 0xFF000000.toInt(); val red = 0xFFE50914.toInt(); val green = 0xFF1DB954.toInt()
+        assertEquals(red, iconColor(icon(black to 700, red to 300)))
+        assertEquals(green, iconColor(icon(white to 500, green to 500, 0x00FF0000 to 900))) // what isn't there doesn't count
+        assertEquals(null, iconColor(icon(white to 600, black to 400)))
+        assertEquals(null, iconColor(icon(white to 990, red to 10)))
+        assertEquals(SearchLook.LIGHT, wordsOn(red))
+        assertEquals(SearchLook.INK, wordsOn(green))
+        assertTrue(luminance(iconColor(icon(0xFF00004A.toInt() to 100))!!) > .02f) // a very dark one gets lighter
+    }
     /** The shelf stays still while everything on it fits; then it follows, and stops with its end in view. */
     @Test fun shelfMovesOnlyAsFarAsItsEnd() {
         fun shift(at: Int, count: Int) = shelfShift(at, count, step = 82, open = 320, room = 828)
@@ -24,10 +46,11 @@ class HomeStageTest {
         assertEquals(0, slicesAfter(0, 0))
     }
 
-    @Test fun sixAppsStayWhereTheyAreAndMoreOfThemSlide() {
-        assertEquals(listOf(0, 0, 0, 0, 0, 0), (0..5).map { firstCircle(it, 6, 6) })
-        assertEquals(listOf(0, 0, 0, 0, 0, 1, 2, 3, 4, 4), (0..9).map { firstCircle(it, 10, 6) })
-        assertEquals(0, firstCircle(2, 3, 6))
+    @Test fun fiveAppsStayWhereTheyAreAndMoreOfThemSlide() {
+        assertEquals(listOf(1, 4, 5, 4, 4), listOf(1, 4, 5, 6, 16).map(::wholeCircles))
+        assertEquals(listOf(0, 0, 0, 0, 0), (0..4).map { firstCircle(it, 5, 5) })
+        assertEquals(listOf(0, 0, 0, 1, 2, 3, 4, 5, 6, 6), (0..9).map { firstCircle(it, 10, 4) })
+        assertEquals(0, firstCircle(2, 3, 3))
     }
 
     @Test fun aFaceStaysClearOfTheEdges() {

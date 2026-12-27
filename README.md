@@ -33,8 +33,8 @@ After that, Couchlight updates itself: **Settings › About › Updates**.
 
 - A menu of slim icons on the left, instead of a bar at the top. OK on a name opens the page and closes the menu. Its pages are in the middle of the screen: Search, Discover, My library, Home, Movies and Shows. The profile, with Settings, is at the bottom. The clock is at the top right on every page and in the player (with the end time below it). Over a picture, a little of the page's colour follows the shape of its digits.
 - No logo beside the player's controls.
-- A Home of its own. Continue Watching fills the screen with the picture of the title in use, over small posters. The one in use is a ticket with where you stopped. The line at the top left changes each time.
-- The apps on the TV are circles beside the clock, one Up from Continue Watching.
+- A Home of its own. Continue Watching fills the screen with the picture of the title in use, over small posters. The one in use is a ticket in the colour of its poster, over the episode's own picture. It says where you stopped, or how long the next episode is. The line at the top left changes each time.
+- The apps on the TV are circles beside the clock, five at a time, one Up from Continue Watching. While the remote is there, the rest of the page is darker, and the app in use has the colour of its icon.
 - Every other row on Home has the whole screen: one title large, the next ones beside it as tall slices, cut from a poster without words where a face is. A row ends at its last title, which fills the screen.
 - **Classic** in **Settings › Profile › Home view** brings back the rows of posters. There, Continue Watching shows wide cards with the episode's own picture, or posters if you choose them.
 - Bigger posters, six across, on Shows, Movies and the classic Home.
@@ -84,7 +84,7 @@ After that, Couchlight updates itself: **Settings › About › Updates**.
 - An Episodes button with pictures, and the episode's year.
 - The end time in 24-hour style when the TV's clock is.
 - Only two labels, after a dot: the resolution, and the video and audio format.
-- Play in the middle between Start over (new) and Next, Like and Not for me at the left end, the other buttons at the right end, without separators.
+- Play in the middle between Start over (new) and Next, Like and Not for me at the right end, the other buttons at the left end, without separators.
 - In Audio & subtitles only the remote's place is filled in: a line marks the open tab, a dot the active choice. The remote stays in that window, and the controls stay hidden behind it.
 - Like and Not for me, instead of playback speed and info.
 - Playback pauses when the TV goes off or you go to another app, and waits for you to press Play.
@@ -96,7 +96,7 @@ After that, Couchlight updates itself: **Settings › About › Updates**.
 - Search shows a row of movies and a row of shows. Titles without a poster come last.
 - Back from the results opens the menu and leaves them as they are.
 - With your own key, Gemini finds titles from a description. A coloured spark beside your words shows that it did; a magnifying glass is the normal search. The tile at the end of each row asks it for up to 20 more. Without it, Search shows titles like the one you name, or of the genre you ask for.
-- Home shows the apps you installed on the TV, in circles, then the TV's own home screen, the Play Store, quick settings and the TV's settings. Apps that came with the TV aren't listed. Hold OK on one to move it left or right or see its info. In the classic Home they are a row above the first one, with the colour of the app in use behind it.
+- Home shows the apps you installed on the TV, in circles, then the TV's own home screen, the Play Store, the TV's settings and quick settings. Apps that came with the TV aren't listed. Hold OK on one to move it left or right or see its info. In the classic Home they are a row above the first one, with the colour of the app in use behind it.
 - Couchlight can take over the TV's Home button. This is off until you turn it on.
 - A button of your choice on the remote can open Search from any app, and pressing it again starts the microphone. Google TV keeps some buttons for itself, such as the one for Gemini on many remotes. This is off until you choose a button.
 

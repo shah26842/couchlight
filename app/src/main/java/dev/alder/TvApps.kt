@@ -33,12 +33,12 @@ internal class TvApps(private val screen: Screen) {
 
     val actions = listOf(
         Action(R.string.apps_add, R.drawable.ic_add) { open(store()) },
+        Action(R.string.apps_settings, R.drawable.ic_settings) { open(Intent(ACTION_SETTINGS)) },
         Action(R.string.quick_settings, R.drawable.ic_tune) {
             // The panel covers this page when it opens; still in front after a moment means that it didn't.
             if (!Launcher.openQuickSettings(screen)) screen.toast(R.string.quick_settings_none)
             else screen.window.decorView.postDelayed({ if (!screen.isDestroyed && screen.hasWindowFocus()) screen.toast(R.string.quick_settings_none) }, 2_500)
         },
-        Action(R.string.apps_settings, R.drawable.ic_settings) { open(Intent(ACTION_SETTINGS)) },
     )
 
     /** Everything there is now, in order: one may have been installed or removed since. Takes a moment. */
@@ -65,6 +65,13 @@ internal class TvApps(private val screen: Screen) {
         screen.packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(category), 0)
 
     fun icon(app: App): Drawable = screen.packageManager.let { if (app.stockHome) it.getApplicationIcon(app.id) else it.getActivityIcon(app.screen) }
+
+    /** A small copy of the app's icon, to take its colour from. */
+    fun pixels(app: App): IntArray? {
+        val small = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
+        icon(app).apply { setBounds(0, 0, 64, 64) }.draw(Canvas(small))
+        return samplePixels(small, 32, 32)
+    }
 
     /** The app's icon to fill a circle of [size] pixels: a modern one from edge to edge, an older one smaller, on the plain circle. */
     fun circle(app: App, size: Int): Bitmap {

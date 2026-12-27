@@ -2215,7 +2215,7 @@ class PlayerActivity : Screen() {
         val notForMeButton = thumb(false, R.string.action_not_for_me, R.string.action_undo_not_for_me, R.drawable.ic_not_for_me, R.drawable.ic_not_for_me_on)
         nextCell = buttonCell(nextButton).apply { visibility = View.INVISIBLE } // keeps its place, so Play stays in the middle
         episodesCell = buttonCell(episodesButton).apply { visibility = View.GONE }
-        // Play is in the middle, between Start over and Next; the thumbs line up with the left end of the timeline, the rest with its right end.
+        // Play is in the middle, between Start over and Next; the thumbs line up with the right end of the timeline, the rest with its left end.
         fun side(edge: Int, vararg cells: View) = LinearLayout(this).apply {
             clipChildren = false // a focused button's label is wider than its cell
             clipToPadding = false
@@ -2229,12 +2229,12 @@ class PlayerActivity : Screen() {
             gravity = Gravity.CENTER_HORIZONTAL or Gravity.TOP
             val inset = dp(PAD - 11) // a round button is 11 dp in from the edge of its cell
             setPadding(inset, 0, inset, 0)
-            if (!isTrailer) addView(if (profile == null) side(Gravity.START) else
-                side(Gravity.START, buttonCell(likeButton), buttonCell(notForMeButton)))
+            if (!isTrailer) addView(side(Gravity.START, buttonCell(streamButton), episodesCell, buttonCell(audioButton)))
             if (!isTrailer) addView(buttonCell(startOverButton).apply { if (isLiveType(type)) visibility = View.INVISIBLE })
             addView(buttonCell(playPause, true))
             if (!isTrailer) addView(nextCell)
-            if (!isTrailer) addView(side(Gravity.END, buttonCell(audioButton), episodesCell, buttonCell(streamButton)))
+            if (!isTrailer) addView(if (profile == null) side(Gravity.END) else
+                side(Gravity.END, buttonCell(notForMeButton), buttonCell(likeButton)))
         }
         for (button in listOf(streamButton, audioButton, startOverButton, playPause, nextButton, episodesButton, likeButton, notForMeButton))
             button.nextFocusUpId = bar.id

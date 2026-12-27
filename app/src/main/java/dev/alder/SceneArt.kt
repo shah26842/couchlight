@@ -186,6 +186,22 @@ internal fun logoColor(pixels: IntArray): Int? {
     return generateSequence(.5f) { it + .02f }.map { hsl(hue, saturation, it) }.first { luminance(it) >= .22f }
 }
 
+/** The colour that an app is known by: that of its icon's most colourful part, as it is there. Null for a white, grey or black icon. */
+internal fun iconColor(pixels: IntArray): Int? {
+    fun rgb(c: Int) = floatArrayOf((c ushr 16 and 255) / 255f, (c ushr 8 and 255) / 255f, (c and 255) / 255f)
+    val seen = pixels.filter { it ushr 24 > 127 }
+    val vivid = seen.filter { rgb(it).run { max() - min() } > .25f }
+    if (vivid.isEmpty() || vivid.size < seen.size * .08f) return null
+    val hue = hueOf(rgb(sceneColor(vivid.toIntArray(), most = 1f, lightness = .5f)))
+    val same = vivid.map(::rgb).filter { kotlin.math.abs(hueOf(it) - hue).let { d -> minOf(d, 1 - d) } < 1f / HUES }.ifEmpty { return null }
+    fun part(i: Int) = (same.sumOf { it[i].toDouble() } / same.size * 255).roundToInt()
+    val color = (0xFF shl 24) or (part(0) shl 16) or (part(1) shl 8) or part(2)
+    return if (luminance(color) < .06f) lighter(color, .36f) else color // a very dark one would be lost on a dark page
+}
+
+/** What reads best on [color]: light words, or dark ones on a light colour. */
+internal fun wordsOn(color: Int) = if (luminance(color) < .3f) SearchLook.LIGHT else SearchLook.INK
+
 /** How light a colour looks, 0 to 1. */
 internal fun luminance(color: Int): Float {
     fun part(shift: Int) = ((color ushr shift and 255) / 255.0).let { if (it <= .04045) it / 12.92 else Math.pow((it + .055) / 1.055, 2.4) }

@@ -16,6 +16,20 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
+## 2.45
+
+### Easier to use
+
+- **A ticket in color.** In Continue Watching, the title you're on has the color of its poster, with the picture of the episode you're in, or of the film, behind the words.
+- **Thumbs on the right.** **Like** and **Not for me** are right of **Play** again on a title's page, and now also in the player. The sources and **Mark as watched** are on the left, and in the player the sources, **Episodes** and **Audio & subtitles**.
+- **The rating at a glance.** **Home** shows it beside IMDb's yellow badge.
+- **How long is the next episode?** The ticket says so, beside **Next episode**.
+- **You can see that you're in your apps.** The rest of **Home** gets darker, and the open app has the color of its logo. Five circles show at once, and **Quick settings** is the last one.
+
+### Fixes
+
+- Small fixes: posters in Continue Watching keep their picture while you move along the row, and **More like this** has more room between the heading and the posters.
+
 ## 2.44
 
 ### New

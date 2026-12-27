@@ -2,7 +2,6 @@ package dev.alder
 
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
-import android.content.res.ColorStateList
 import android.graphics.Canvas
 import android.graphics.Outline
 import android.graphics.Paint
@@ -13,12 +12,16 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import kotlin.math.roundToInt
 
+/** How many of [count] circles have their full size: five, or four and a small one that says that there are more. */
+internal fun wholeCircles(count: Int): Int = if (count <= AppDial.SHOWN) count else AppDial.SHOWN - 1
+
 /** The first of [count] circles that shows when only [room] fit: the row goes on under the remote once it is at the last but one. */
 internal fun firstCircle(at: Int, count: Int, room: Int): Int = (at - room + 2).coerceIn(0, (count - room).coerceAtLeast(0))
 
 /**
  * The TV's apps, small, in a row that ends beside the clock. The one with the remote widens to the left and says its
- * name. Six fit; with more, the row slides under the remote, and a small dim circle at an end says that there are more.
+ * name, on the colour of its icon. Five fit; with more, the row slides under the remote, and a small dim circle at an end says
+ * that there are more.
  */
 @SuppressLint("ViewConstructor")
 internal class AppDial(private val look: SearchLook, middle: Int, clockFrom: Int) : FrameLayout(look.screen) {
@@ -45,7 +48,7 @@ internal class AppDial(private val look: SearchLook, middle: Int, clockFrom: Int
     val ready get() = discs.isNotEmpty()
 
     /** How far to the left it reaches now. */
-    val reach get() = end - minOf(discs.size, FIT) * step + (step - round) - (if (discs.size > FIT) look.of(43) else 0) - if (on) discs[at].full - round else 0
+    val reach get() = end - wholeCircles(discs.size) * step + (step - round) - (if (discs.size > SHOWN) look.of(43) else 0) - if (on) discs[at].full - round else 0
 
     val said get() = discs.getOrNull(at)?.name.orEmpty()
 
@@ -104,9 +107,9 @@ internal class AppDial(private val look: SearchLook, middle: Int, clockFrom: Int
     }
 
     private fun aim(atOnce: List<Disc> = emptyList()) {
-        val count = minOf(discs.size, FIT)
-        val first = firstCircle(at, discs.size, FIT)
-        val last = if (discs.size > FIT) end - look.of(21) else end // room for the small one after it
+        val count = wholeCircles(discs.size)
+        val first = firstCircle(at, discs.size, count)
+        val last = if (discs.size > SHOWN) end - look.of(21) else end // room for the small one after it
         val grow = if (on) discs[at].full - round else 0
         discs.forEachIndexed { i, disc ->
             val slot = i - first
@@ -142,7 +145,8 @@ internal class AppDial(private val look: SearchLook, middle: Int, clockFrom: Int
     private inner class Disc(val key: Any, val name: String, val app: TvApps.App?, val action: TvApps.Action?) : FrameLayout(look.screen) {
         val left = Slide(); val edge = Slide(); val lit = Slide(); val size = Slide(); val shown = Slide()
         private val picture = ImageView(look.screen)
-        private val label = look.oneLine(name, 14, SearchLook.INK).apply { letterSpacing = -.015f; gravity = Gravity.CENTER_VERTICAL }
+        private var own: Int? = null // the colour of its icon
+        private val label = look.oneLine(name, 14).apply { letterSpacing = -.015f; gravity = Gravity.CENTER_VERTICAL }
         private val face = Paint()
 
         /** How wide it is with its name. */
@@ -162,11 +166,18 @@ internal class AppDial(private val look: SearchLook, middle: Int, clockFrom: Int
             addView(label, LayoutParams(-2, -1).apply { leftMargin = from })
             pivotX = round / 2f
             pivotY = round / 2f
-            if (app != null) look.screen.background({ tv.circle(app, round) }) { r -> r.getOrNull()?.let(picture::setImageBitmap) }
+            if (app != null) look.screen.background({ tv.circle(app, round) to tv.pixels(app)?.let(::iconColor) }) { r ->
+                val (circle, icon) = r.getOrNull() ?: return@background
+                val color = icon?.let { mix(it, SearchLook.INK, .28f) } // deeper than the icon, which stays visible on it
+                picture.setImageBitmap(circle)
+                own = color
+                label.setTextColor(wordsOn(color ?: tint))
+                invalidate()
+            }
             else if (action != null) {
                 val room = (round - look.of(17)) / 2
                 picture.setPadding(room, room, room, room)
-                picture.setImageDrawable(look.screen.getDrawable(action.icon)?.mutate())
+                picture.setImageDrawable(look.screen.getDrawable(action.icon)?.mutate()?.apply { setTint(SearchLook.LIGHT) })
             }
         }
 
@@ -179,19 +190,18 @@ internal class AppDial(private val look: SearchLook, middle: Int, clockFrom: Int
             val small = 1 - .22f * lit.now
             picture.scaleX = small; picture.scaleY = small
             label.alpha = lit.now
-            if (action != null) picture.imageTintList = ColorStateList.valueOf(mix(SearchLook.LIGHT, SearchLook.INK, lit.now))
             invalidateOutline()
             invalidate()
         }
 
         override fun onDraw(canvas: Canvas) {
-            face.color = mix(tint, SearchLook.LIGHT, lit.now)
+            face.color = mix(tint, own ?: tint, lit.now)
             canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), face)
         }
     }
 
-    private companion object {
-        const val FIT = 6
-        const val SMALL = .4167f
+    companion object {
+        const val SHOWN = 5
+        private const val SMALL = .4167f
     }
 }

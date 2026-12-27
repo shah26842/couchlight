@@ -2,10 +2,11 @@ package dev.alder
 
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
-import android.content.res.ColorStateList
 import android.graphics.Canvas
 import android.graphics.Outline
 import android.graphics.Paint
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.GradientDrawable
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.KeyEvent
@@ -26,6 +27,12 @@ internal interface HomeHost {
 
     /** On the ticket: the episode and its name, or a film's year and length. */
     fun place(item: Item): String
+
+    /** On the ticket of an episode that isn't started: how long it is; null while that isn't known. */
+    fun length(item: Item): String?
+
+    /** Behind the ticket's words: the episode's own picture, or a film's wide one; null while that isn't known. */
+    fun picture(item: Item): String?
 
     /** Below the logo in Continue Watching: what it is, its ratings, and when it would end. */
     fun line(item: Item): String
@@ -83,6 +90,7 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
     private var greeting: String? = null
     private val name = look.oneLine("", 12, QUIET)
     private val hint = look.oneLine("", 12, QUIET)
+    private val dim = View(look.screen).apply { setBackgroundColor(SearchLook.INK); alpha = 0f } // over all but the apps, while the remote is there
     private val empty = look.words("", 17, SearchLook.SOFT, bold = false).apply { visibility = GONE; setLineSpacing(look.of(5).toFloat(), 1f) }
 
     private var part = Part.CONTINUE
@@ -129,6 +137,7 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
         hint.gravity = Gravity.CENTER_VERTICAL
         addView(hint, LayoutParams(look.of(480), look.of(16), Gravity.TOP).apply { leftMargin = look.left - look.of(2); topMargin = look.of(507) })
         addView(empty, LayoutParams(look.of(480), -2, Gravity.BOTTOM).apply { leftMargin = look.left; bottomMargin = look.of(110) })
+        addView(dim, LayoutParams(-1, -1))
         addView(dial, LayoutParams(-1, -1))
         for (view in listOf(name, hint)) view.alpha = 0f
         dial.onChange = { if (wantsApps && dial.ready) { wantsApps = false; if (hasFocus()) goTo(Part.APPS) } else if (known && item == null) turn() else greet() }
@@ -334,6 +343,7 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
         scene.tall(tall)
         shelf.turn(!tall)
         dial.fade(!tall || part == Part.APPS, if (tall) 160 else SearchLook.GLIDE_MS)
+        dim.fade(part == Part.APPS && isFocused, to = DIM)
         greet()
         empty.visibility = if (known && item == null && empty.text.isNotEmpty()) VISIBLE else GONE
         val list = rows
@@ -422,8 +432,8 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
 
     // ---------- words ----------
 
-    private fun View.fade(on: Boolean, ms: Long = SearchLook.GLIDE_MS) {
-        val to = if (on) 1f else 0f
+    private fun View.fade(on: Boolean, ms: Long = SearchLook.GLIDE_MS, to: Float = 1f) {
+        val to = if (on) to else 0f
         if (tag == to) return
         tag = to
         animate().alpha(to).setStartDelay(0).setDuration(if (on) ms else minOf(ms, 160L)).start()
@@ -487,7 +497,7 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
         override fun hasOverlappingRendering() = false
 
         fun refresh() {
-            line.text = if (tall) host.facts(item) else host.line(item)
+            line.text = withBadge(if (tall) host.facts(item) else host.line(item))
             if (tall) story.text = item.about
             val url = item.logo ?: return
             if (url == shown) return
@@ -529,11 +539,13 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
             val step = look.of(STEP)
             val open = look.of(OPEN)
             val shift = shelfShift(at, tickets.size, step, open, look.width - look.left - look.of(60))
+            val first = shift / step // the posters before it have left the screen
             var changed = false
             tickets.forEachIndexed { i, ticket ->
                 val here = i == at
                 changed = ticket.aim((before + i * step - shift + if (i > at) open - look.of(POSTER_W) else 0).toFloat(), if (here) 1f else 0f, if (here && part == Part.CONTINUE && this@HomeStage.isFocused) 1f else 0f) || changed
-                ticket.near(i in at - 2..at + 11)
+                ticket.near(i in first - 1..first + ON_SCREEN)
+                ticket.picture(i in at - 1..at + 1)
             }
             if (!changed) return
             glide?.cancel()
@@ -558,10 +570,15 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
         private val poster = ImageView(look.screen).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
         private val name = look.words(item.name, 11).apply { gravity = Gravity.CENTER; setPadding(look.of(6), 0, look.of(6), 0); maxLines = 5; ellipsize = TextUtils.TruncateAt.END }
         private val go = look.oneLine(look.screen.getString(if (item.resumeAt > 0) R.string.action_resume else R.string.action_play), 19).apply { letterSpacing = -.02f; gravity = Gravity.CENTER_VERTICAL }
-        private val icon = look.screen.getDrawable(R.drawable.ic_play)?.mutate()?.apply { setBounds(0, 0, look.of(21), look.of(21)) }
+        private val icon = look.screen.getDrawable(R.drawable.ic_play)?.mutate()?.apply { setTint(SearchLook.LIGHT); setBounds(0, 0, look.of(21), look.of(21)) }
         private val place = look.oneLine("", 14).apply { gravity = Gravity.CENTER_VERTICAL }
-        private val state = look.oneLine(item.timeLeft ?: if (item.nextEpisodePending || item.type == "series") look.screen.getString(R.string.player_next_episode) else "", 14).apply { gravity = Gravity.CENTER_VERTICAL }
-        private val done = Done()
+        private val state = look.oneLine("", 14).apply { gravity = Gravity.CENTER_VERTICAL }
+        private val still = ImageView(look.screen).apply { scaleType = ImageView.ScaleType.FIT_XY }
+        private val veil = GradientDrawable().apply { orientation = GradientDrawable.Orientation.LEFT_RIGHT } // the poster's colour, thinner to the right
+        private var pictured: String? = null
+        private var own: Int? = null // the poster's colour
+        private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2f * look.of(RING) }
+        private val done = Done(0x57FBF7F0)
         private val said = FrameLayout(look.screen)
         private val small = Done()
         private val badge = look.oneLine("", 11, SearchLook.WARM).apply { gravity = Gravity.CENTER; background = look.face(0xE60B0A09.toInt(), 9); setPadding(look.of(5), 0, look.of(5), 0); minWidth = look.of(18); visibility = GONE }
@@ -571,6 +588,13 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
                 override fun getOutline(view: View, outline: Outline) = outline.setRoundRect(0, 0, edge, look.of(POSTER_H), look.of(11).toFloat())
             }
             clipToOutline = true
+            // As wide as the words' part of the ticket. The picture keeps its shape and shows a little above its middle, where the faces are.
+            val side = look.of(OPEN - POSTER_W)
+            val high = side * 9 / 16
+            val window = FrameLayout(look.screen)
+            window.addView(still, LayoutParams(side, high).apply { topMargin = -((high - look.of(POSTER_H)) * .34f).roundToInt() })
+            window.addView(View(look.screen).apply { background = veil }, LayoutParams(-1, -1))
+            addView(window, LayoutParams(side, -1).apply { leftMargin = look.of(POSTER_W) })
             addView(name, LayoutParams(look.of(POSTER_W), -1))
             addView(poster, LayoutParams(look.of(POSTER_W), -1))
             addView(small, LayoutParams(look.of(60), look.of(3), Gravity.BOTTOM).apply { leftMargin = look.of(6); bottomMargin = look.of(6) })
@@ -585,13 +609,17 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
             said.addView(foot, LayoutParams(-1, look.of(18), Gravity.BOTTOM).apply { bottomMargin = look.of(14) })
             addView(said, LayoutParams(look.of(220), -1).apply { leftMargin = look.of(86) })
             refresh()
+            paint()
         }
 
         /** Takes the place of the one that showed the same title. */
-        fun follow(old: Ticket) { placed = true; x.now = old.x.now; open.now = old.open.now; lit.now = old.lit.now }
+        fun follow(old: Ticket) { own = old.own; placed = true; x.now = old.x.now; open.now = old.open.now; lit.now = old.lit.now }
 
         fun refresh() {
             place.text = host.place(item)
+            state.text = item.timeLeft ?: if (item.nextEpisodePending || item.type == "series")
+                listOfNotNull(look.screen.getString(R.string.player_next_episode), host.length(item)).joinToString(Screen.DOT) else ""
+            if (pictured != null) picture(true)
             badge.text = if (item.newEpisodeCount > 0) "${item.newEpisodeCount}" else ""
             badge.visibility = if (item.newEpisodeCount > 0) VISIBLE else GONE
             if (loaded && poster.drawable == null) { loaded = false; near(true) }
@@ -601,7 +629,23 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
             if (on == loaded) return
             loaded = on
             // Without a poster its wide picture has to do, which comes with the details.
-            if (on) Images.load(item.poster, poster, look.of(POSTER_W), orElse = item.art, failed = { host.fill(item) }) else { poster.tag = null; poster.setImageDrawable(null) }
+            if (on) Images.load(item.poster, poster, look.of(POSTER_W), orElse = item.art, failed = { host.fill(item) }, done = ::colour) else { poster.tag = null; poster.setImageDrawable(null) }
+        }
+
+        private fun colour() {
+            val bitmap = (poster.drawable as? BitmapDrawable)?.bitmap ?: return
+            if (own == null) look.screen.background({ samplePixels(bitmap, 24, 36)?.let { sceneColor(it, most = .7f, lightness = .3f, browns = .3f) } }) { r -> own = r.getOrNull(); paint() }
+        }
+
+        /** The picture behind the words is there for the open ticket and the ones beside it; until it is, only the poster's colour is. */
+        fun picture(on: Boolean) {
+            val url = if (on) host.picture(item).orEmpty() else null // empty: wanted, but not known yet
+            if (url == pictured) return
+            pictured = url
+            still.animate().cancel()
+            still.alpha = 0f
+            if (url.isNullOrEmpty()) { still.tag = null; still.setImageDrawable(null); return }
+            Images.load(url, still, look.of(OPEN - POSTER_W), orElse = item.art) { still.animate().alpha(1f).setDuration(200).start() }
         }
 
         /** Where to be, how far open and how light; whether that's anything new. */
@@ -620,23 +664,30 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
             if (wide != edge) { edge = wide; invalidateOutline() }
             said.alpha = open.now
             small.alpha = if (item.progress > 0f) 1 - open.now else 0f
-            paint()
+            invalidate()
         }
 
         fun paint() {
-            setBackgroundColor(mix(shelf.tint, SearchLook.LIGHT, lit.now))
-            val ink = mix(SearchLook.LIGHT, SearchLook.INK, lit.now)
-            for (view in listOf(go, place, state)) view.setTextColor(ink)
-            icon?.setTintList(ColorStateList.valueOf(ink))
-            done.colours(mix(0x42FBF7F0, 0x290B0A09, lit.now), mix(SearchLook.WARM, 0xFFD07F1E.toInt(), lit.now))
+            val colour = own ?: shelf.tint
+            setBackgroundColor(colour)
+            veil.colors = intArrayOf(lighter(colour, .22f) and 0xF2FFFFFF.toInt(), lighter(colour, .24f) and 0xC2FFFFFF.toInt(), lighter(colour, .2f) and 0x80FFFFFF.toInt())
+            ring.color = lighter(colour, .72f)
+            invalidate()
+        }
+
+        /** The ticket has a line around it in its own colour while the remote is on it, and is darker while it isn't. */
+        override fun dispatchDraw(canvas: Canvas) {
+            super.dispatchDraw(canvas)
+            canvas.drawColor(((open.now * (1 - lit.now) * 110).roundToInt().coerceIn(0, 255) shl 24) or (SearchLook.INK and 0xFFFFFF))
+            if (lit.now <= 0f) return
+            ring.alpha = (lit.now * 255).roundToInt()
+            canvas.drawRoundRect(0f, 0f, edge.toFloat(), look.of(POSTER_H).toFloat(), look.of(11).toFloat(), look.of(11).toFloat(), ring) // its outer half is cut off
         }
 
         /** How much of it is watched. */
-        private inner class Done : View(look.screen) {
-            private val all = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x990B0A09.toInt() }
+        private inner class Done(track: Int = 0x990B0A09.toInt()) : View(look.screen) {
+            private val all = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = track }
             private val part = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = SearchLook.WARM }
-
-            fun colours(track: Int, fill: Int) { if (all.color != track || part.color != fill) { all.color = track; part.color = fill; invalidate() } }
 
             override fun onDraw(canvas: Canvas) {
                 val round = height / 2f
@@ -714,7 +765,7 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
             face.addView(picture, LayoutParams(-1, -1))
             val foot = LinearLayout(look.screen).apply { orientation = LinearLayout.VERTICAL }
             foot.addView(look.words(item.name, 14).apply { letterSpacing = -.018f; maxLines = 3; ellipsize = TextUtils.TruncateAt.END; setLineSpacing(look.of(17) - paint.getFontMetricsInt(null).toFloat(), 1f) })
-            host.rating(item)?.let { foot.addView(look.oneLine(it, 12, 0xC7FBF7F0.toInt()), LinearLayout.LayoutParams(-1, -2).apply { topMargin = look.of(4) }) }
+            host.rating(item)?.let { foot.addView(look.oneLine("", 12, 0xC7FBF7F0.toInt()).apply { text = withBadge(it) }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = look.of(4) }) }
             face.addView(foot, LayoutParams(look.of(86), -2, Gravity.BOTTOM).apply { leftMargin = look.of(9); bottomMargin = look.of(30) })
             addView(face, LayoutParams(-1, -1).apply { leftMargin = look.of(LINE_W) })
             picture.show(item.id, item.type, item.art, item.poster)
@@ -737,7 +788,10 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
         private const val POSTER_W = 72
         private const val POSTER_H = 108
         private const val STEP = 82
+        private const val ON_SCREEN = 12 // posters from one edge to the other, and the next one
         private const val OPEN = 320
+        private const val RING = 2
+        private const val DIM = .5f
         private const val SHELF_TOP = 384
         private const val SHELF_ROOM = 112
         private const val LOGO_W = 300

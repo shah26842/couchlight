@@ -221,13 +221,13 @@ internal class LivingScene(private val screen: Screen) : FrameLayout(screen) {
 internal fun dialOrder(
     resuming: Boolean, waiting: Boolean, sources: Boolean, trailer: Boolean, watched: Boolean, marks: Boolean,
 ): List<HeroControlFocus> = listOfNotNull(
-    HeroControlFocus.NOT_FOR_ME.takeIf { marks },
-    HeroControlFocus.LIKE.takeIf { marks },
+    HeroControlFocus.SOURCES.takeIf { sources && !waiting },
+    HeroControlFocus.WATCHED.takeIf { watched },
     HeroControlFocus.LIST,
     HeroControlFocus.PLAY,
     if (resuming) HeroControlFocus.START_OVER else HeroControlFocus.TRAILER.takeIf { trailer },
-    HeroControlFocus.WATCHED.takeIf { watched },
-    HeroControlFocus.SOURCES.takeIf { sources && !waiting },
+    HeroControlFocus.LIKE.takeIf { marks },
+    HeroControlFocus.NOT_FOR_ME.takeIf { marks },
 )
 
 /**

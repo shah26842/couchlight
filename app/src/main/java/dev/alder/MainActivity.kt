@@ -456,6 +456,10 @@ class MainActivity : Screen() {
             return listOfNotNull(metas[item.id]?.year ?: yearOf(item), metas[item.id]?.runtime).joinToString(DOT)
         }
 
+        override fun length(item: Item) = metas[item.id]?.runtime // a show's is its usual episode's
+
+        override fun picture(item: Item) = episodeStill(item) ?: item.art?.takeIf { item.type != "series" || item.settled }
+
         override fun line(item: Item) = (listOfNotNull(genresOf(item)) + ratingsOf(item) + listOfNotNull(endsAt(item))).joinToString(DOT)
 
         override fun facts(item: Item): String {

@@ -1,8 +1,14 @@
 package dev.alder
 
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.ReplacementSpan
 import org.json.JSONObject
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.roundToInt
 
 const val LETTERBOXD = "Letterboxd"
 
@@ -25,6 +31,43 @@ internal fun shownRatings(pick: String, imdb: String?, letterboxd: String?): Lis
         "letterboxd" -> listOfNotNull(l ?: i)
         "both" -> listOfNotNull(i, l)
         else -> listOfNotNull(i)
+    }
+}
+
+/** [line] with IMDb's yellow badge in place of its name before a rating. Read aloud, it's still the name. */
+internal fun withBadge(line: String): CharSequence {
+    val at = badgeIn(line) ?: return line
+    return SpannableString(line).apply { setSpan(ImdbBadge(), at.first, at.last + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
+}
+
+/** Where "IMDb" stands before a rating in [line]; null when it doesn't. */
+internal fun badgeIn(line: String): IntRange? = Regex("""IMDb(?= \d)""").find(line)?.range
+
+/** A yellow plate with dark letters, a little taller than the capitals beside it. */
+private class ImdbBadge : ReplacementSpan() {
+    private val plate = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFF5C518.toInt() }
+
+    private fun letters(beside: Paint) = Paint(beside).apply { textSize = beside.textSize * .76f; letterSpacing = -.02f; isFakeBoldText = true; color = SearchLook.INK }
+
+    override fun getSize(paint: Paint, text: CharSequence, start: Int, end: Int, fm: Paint.FontMetricsInt?): Int {
+        if (fm != null) paint.getFontMetricsInt(fm)
+        return (letters(paint).measureText(text, start, end) + paint.textSize * (2 * SIDE + AFTER)).roundToInt()
+    }
+
+    override fun draw(canvas: Canvas, text: CharSequence, start: Int, end: Int, x: Float, top: Int, y: Int, bottom: Int, paint: Paint) {
+        val size = paint.textSize
+        val letters = letters(paint)
+        val middle = y - size * CAPITALS / 2
+        val half = size * .52f
+        val right = x + letters.measureText(text, start, end) + 2 * SIDE * size
+        canvas.drawRoundRect(x, middle - half, right, middle + half, size * .2f, size * .2f, plate)
+        canvas.drawText(text, start, end, x + SIDE * size, middle + letters.textSize * CAPITALS / 2, letters)
+    }
+
+    private companion object {
+        const val CAPITALS = .727f // their height in Inter, of the size of the letters
+        const val SIDE = .28f
+        const val AFTER = .08f // with the space that follows
     }
 }
 

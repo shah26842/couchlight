@@ -187,11 +187,7 @@ internal class AppsRow(private val screen: Screen) : LinearLayout(screen) {
     }
 
     /** Only the colour of the app's icon, where a film has its picture: the icon itself would be there twice. */
-    private fun backdrop(app: TvApps.App): Bitmap {
-        val small = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
-        tv.icon(app).apply { setBounds(0, 0, 64, 64) }.draw(Canvas(small))
-        return backdrop(checkNotNull(samplePixels(small, 32, 32)))
-    }
+    private fun backdrop(app: TvApps.App): Bitmap = backdrop(checkNotNull(tv.pixels(app)))
 
     private fun backdrop(pixels: IntArray): Bitmap {
         val glow = Bitmap.createBitmap(32, 18, Bitmap.Config.ARGB_8888)

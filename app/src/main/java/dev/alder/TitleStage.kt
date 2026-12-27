@@ -158,8 +158,8 @@ internal class TitlesStage(
 
     private companion object {
         const val TALL = 330
-        const val CARDS = 125 // their top; as much stays free below them as above the heading
-        const val DROP = 39
+        const val CARDS = 131 // their top; as much stays free below them as above the heading
+        const val DROP = 51 // from the heading's top to theirs, with some air below the icon
         const val ICON = 38
     }
 }
