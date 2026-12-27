@@ -16,6 +16,12 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
+## Unreleased
+
+### Fixes
+
+- **"Press OK and talk" is on one line.** It's now above the row of lights in **Search**, larger and in line with the question.
+
 ## 2.38
 
 ### Easier to use

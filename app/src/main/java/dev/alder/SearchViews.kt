@@ -256,7 +256,7 @@ internal class VoiceLight(private val look: SearchLook, private val barsLeft: In
         val time = System.nanoTime() / 1e9
         val from = barsLeft.toFloat()
         val each = (width - look.of(48) - from) / BARS
-        val middle = height - look.of(32 + 37).toFloat()
+        val middle = height - look.of(58).toFloat()
         for (i in 0 until BARS) {
             val wave = abs(sin(i * .55 + time * 5.1) * .6 + sin(i * 1.31 + 1 - time * 3.7) * .4)
             val tall = look.of(5) + look.of(68) * strength * wave.toFloat() * sin((i + .5) / BARS * PI).toFloat()
@@ -266,7 +266,7 @@ internal class VoiceLight(private val look: SearchLook, private val barsLeft: In
         if (isShown && (state != State.STILL || strength > .01f)) postInvalidateOnAnimation()
     }
 
-    private companion object { const val BARS = 64 }
+    private companion object { const val BARS = 76 }
 }
 
 /** What's typed, in the letters of the name it leads to, with the rest of that name ahead of the caret. */

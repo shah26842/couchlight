@@ -200,7 +200,7 @@ class SearchActivity : Screen() {
     private fun speakPane() = FrameLayout(this).apply {
         wall = PosterWall(look)
         addView(wall, FrameLayout.LayoutParams(-1, -1))
-        light = VoiceLight(look, look.left + look.of(125))
+        light = VoiceLight(look, look.left)
         addView(light, FrameLayout.LayoutParams(-1, look.of(240), Gravity.BOTTOM))
         headline = look.words("", 58).apply {
             letterSpacing = -.034f
@@ -212,8 +212,9 @@ class SearchActivity : Screen() {
             addView(headline, LinearLayout.LayoutParams(-1, -2))
             addView(examples, LinearLayout.LayoutParams(-1, -2).apply { topMargin = look.of(24) })
         }, FrameLayout.LayoutParams(look.of(HEADLINE_W), -2).apply { leftMargin = look.left; topMargin = look.of(118) })
-        status = look.words("", 16, SearchLook.WARM).apply { gravity = Gravity.CENTER_VERTICAL; maxLines = 4; textAlignment = View.TEXT_ALIGNMENT_VIEW_START }
-        addView(status, FrameLayout.LayoutParams(look.of(112), look.of(75), Gravity.BOTTOM).apply { leftMargin = look.left; bottomMargin = look.of(32) })
+        // One line above the light, on the same edge as the question.
+        status = look.oneLine("", 19, SearchLook.WARM).apply { textAlignment = View.TEXT_ALIGNMENT_VIEW_START }
+        addView(status, FrameLayout.LayoutParams(look.of(HEADLINE_W), -2, Gravity.BOTTOM).apply { leftMargin = look.left; bottomMargin = look.of(84) })
     }
 
     private var prompt = ""
