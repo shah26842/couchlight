@@ -40,7 +40,7 @@ class HomeStageTest {
 
     /** The end of a row shows: fewer slices are left, and none after the last title. */
     @Test fun aRowRunsOut() {
-        assertEquals(listOf(3, 3, 2, 1, 0), (0..4).map { slicesAfter(it, 5) })
+        assertEquals(listOf(2, 2, 2, 1, 0), (0..4).map { slicesAfter(it, 5) })
         assertEquals(0, slicesAfter(0, 1))
         assertEquals(0, slicesAfter(0, 0))
     }

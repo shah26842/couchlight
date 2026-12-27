@@ -16,6 +16,13 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
+## 2.47
+
+### Easier to use
+
+- **More room for the title you're on.** On **Home**, two next titles stand beside it instead of three, and the tall picture of the title before is as wide as they are. It has less color and no words, so you can see it's behind you. The names of the rows stay in place while you move along.
+- **More picture on the ticket.** In Continue Watching, the color over the picture is a little thinner.
+
 ## 2.46
 
 ### Easier to use

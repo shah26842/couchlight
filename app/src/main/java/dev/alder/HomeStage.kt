@@ -3,6 +3,8 @@ package dev.alder
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.graphics.Canvas
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.Outline
 import android.graphics.Paint
 import android.graphics.drawable.BitmapDrawable
@@ -66,7 +68,7 @@ internal fun slicesAfter(at: Int, count: Int): Int = (count - 1 - at).coerceIn(0
  * Home. It opens on Continue Watching: a line that says something else every time, the picture of the title in use over
  * the whole screen, and below it a shelf of small posters, where the one in use is as wide as a ticket and says where the
  * viewer stopped. The TV's apps are above it, beside the clock. Every other row has a page of its own below: the title in
- * use as a large picture, the next three as tall slices at the right, and the one before it as a slice at the left, which
+ * use as a large picture, the next two as tall slices at the right, and the one before it as a slice at the left, which
  * goes on under the menu. Near the end of a row there are fewer, and the picture grows into their place.
  *
  * The remote is on the page as a whole. Up and Down go from part to part, Left and Right along it.
@@ -117,10 +119,10 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
     private val tall get() = (if (part == Part.APPS) under else part) == Part.ROWS
     private val item: Item? get() = if (tall) row?.run { items.getOrNull(at) } else items.getOrNull(at)
 
-    private val lead = look.left - look.of(26) // of the slice at the left: what is under the menu
-    private val back = lead + look.of(SLICE) // the width of that slice
+    private val lead = look.screen.dp(34) // of the slice at the left: what is under the menu's icons
+    private val back = look.of(SLICE) // that slice is as wide as the others
     private val led get() = tall && (row?.at ?: 0) > 0 // whether there is one
-    private val start get() = if (led) back + look.of(24) else look.left // where the words of the page begin
+    private val start get() = if (tall) back + look.of(24) else look.left // where the words of the page begin: in a row always clear of that slice, so that nothing moves
 
     /** There is something for the remote here. */
     val filled get() = known && (items.isNotEmpty() || rows.isNotEmpty()) || part == Part.APPS
@@ -355,7 +357,6 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
         greet()
         empty.visibility = if (known && item == null && empty.text.isNotEmpty()) VISIBLE else GONE
         val list = rows
-        for (view in listOf(name, hint)) shift(view, (start - look.left).toFloat())
         write(name, row?.title.takeIf { tall })
         write(hint, when { !known || part == Part.APPS -> null; tall -> list.getOrNull(list.indexOf(row) + 1)?.title; else -> list.firstOrNull()?.title })
         strips(row.takeIf { tall })
@@ -456,25 +457,12 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
     private fun fit(line: String) =
         title.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, ink.textSize * (look.of(478) / ink.measureText(line)).coerceAtMost(1f))
 
-    /** Moves a line at the top or the bottom aside for the slice at the left, or back. */
-    private fun shift(view: View, to: Float) {
-        val on = moves[view]
-        if (on == null && view.translationX == to || on?.second == to) return
-        on?.first?.cancel()
-        if (view.alpha == 0f) { moves.remove(view); view.translationX = to; return }
-        val move = android.animation.ObjectAnimator.ofFloat(view, View.TRANSLATION_X, to).apply { duration = SearchLook.GLIDE_MS; interpolator = SearchLook.GLIDE }
-        moves[view] = move to to
-        move.start()
-    }
-
-    private val moves = HashMap<View, Pair<ValueAnimator, Float>>() // not with the view's own animator, which [write] stops
-
-    /** One line in place of another: the old one leaves before the new one is there. */
+    /** One line in place of another: the old one leaves before the new one is there, which begins where the page's words do. */
     private fun write(view: TextView, line: String?) {
         if (line == view.tag) return
         view.tag = line
         view.animate().cancel()
-        val come = { if (line != null) { if (view === title) fit(line); view.text = line; view.animate().alpha(1f).setStartDelay(0).setDuration(SearchLook.GLIDE_MS).start() } }
+        val come = { if (line != null) { if (view === title) fit(line) else view.translationX = (start - look.left).toFloat(); view.text = line; view.animate().alpha(1f).setStartDelay(0).setDuration(SearchLook.GLIDE_MS).start() } }
         if (view.alpha == 0f) come() else view.animate().alpha(0f).setStartDelay(0).setDuration(OUT_MS).withEndAction { come() }.start()
     }
 
@@ -491,7 +479,7 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
     private val tell = Runnable {
         val item = item ?: return@Runnable
         said = Words(item, tall).also {
-            words.addView(it, LayoutParams(look.of(if (led) 460 else 550), -2, Gravity.BOTTOM).apply { leftMargin = start; bottomMargin = look.of(if (tall) 55 else 540 - 362) })
+            words.addView(it, LayoutParams(look.of(550), -2, Gravity.BOTTOM).apply { leftMargin = start; bottomMargin = look.of(if (tall) 55 else 540 - 362) })
             it.arrive()
         }
     }
@@ -696,7 +684,7 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
         fun paint() {
             val colour = own ?: shelf.tint
             setBackgroundColor(colour)
-            veil.colors = intArrayOf(lighter(colour, .22f) and 0xF2FFFFFF.toInt(), lighter(colour, .24f) and 0xC2FFFFFF.toInt(), lighter(colour, .2f) and 0x80FFFFFF.toInt())
+            veil.colors = intArrayOf(lighter(colour, .22f) and 0xE6FFFFFF.toInt(), lighter(colour, .24f) and 0xA8FFFFFF.toInt(), lighter(colour, .2f) and 0x61FFFFFF.toInt())
             ring.color = lighter(colour, .72f)
             invalidate()
         }
@@ -735,7 +723,7 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
         old?.leave(aside = row == null)
     }
 
-    /** The titles beside the open one of a tall row: the next three at the right, and the one before it at the left. */
+    /** The titles beside the open one of a tall row: the next two at the right, and the one before it at the left. */
     private inner class Strips(val row: Row) : FrameLayout(look.screen) {
         private val step = look.of(SLICE)
         private val after = Belt(step)
@@ -810,7 +798,7 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
         fun step(t: Float) = strips.values.forEach { it.step(t) }
     }
 
-    /** A title's tall picture with its name at the foot, and a thin dark line between it and the open one. The first [lead] pixels are under the menu. */
+    /** A title's tall picture with its name at the foot, and a thin dark line between it and the open one. With [lead] pixels under the menu it's only the picture, with little colour: that title is past. */
     private inner class Strip(val item: Item, wide: Int, lead: Int) : FrameLayout(look.screen) {
         private val x = Slide(); private val seen = Slide()
         private val face = FrameLayout(look.screen)
@@ -829,7 +817,7 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
             val foot = LinearLayout(look.screen).apply { orientation = LinearLayout.VERTICAL }
             foot.addView(look.words(item.name, 14).apply { letterSpacing = -.018f; maxLines = 3; ellipsize = TextUtils.TruncateAt.END; setLineSpacing(look.of(17) - paint.getFontMetricsInt(null).toFloat(), 1f) })
             foot.addView(rating, LinearLayout.LayoutParams(-1, -2).apply { topMargin = look.of(4) })
-            face.addView(foot, LayoutParams(look.of(86), -2, Gravity.BOTTOM).apply { leftMargin = lead + look.of(9); bottomMargin = look.of(30) })
+            if (lead > 0) picture.colorFilter = PAST else face.addView(foot, LayoutParams(look.of(86), -2, Gravity.BOTTOM).apply { leftMargin = look.of(9); bottomMargin = look.of(30) })
             addView(face, LayoutParams(-1, -1).apply { if (lead > 0) rightMargin = look.of(LINE_W) else leftMargin = look.of(LINE_W) })
             picture.show(item.id, item.type, item.art, item.poster)
             refresh()
@@ -850,9 +838,13 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
     }
 
     companion object { // units
-        const val SLICES = 3
+        const val SLICES = 2
         private const val SLICE = 104 // with the line at its left
         private const val LINE_W = 2
+        private val PAST = ColorMatrixColorFilter(ColorMatrix().apply {
+            setSaturation(.25f)
+            postConcat(ColorMatrix().apply { setScale(.68f, .68f, .68f, 1f) })
+        })
         private const val TITLE = 23
         private const val DIGITS = .727f // their height in Inter, of the size of the letters
         private const val LINE = 30

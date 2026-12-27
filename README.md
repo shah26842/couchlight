@@ -35,7 +35,7 @@ After that, Couchlight updates itself: **Settings › About › Updates**.
 - No logo beside the player's controls.
 - A Home of its own. Continue Watching fills the screen with the picture of the title in use, over small posters. The one in use is a ticket in the colour of its poster, over the episode's own picture, or another one of the film's than the one that fills the screen. It says where you stopped, or how long the next episode is. The line at the top left changes each time.
 - The apps on the TV are circles beside the clock, five at a time, one Up from Continue Watching. While the remote is there, the rest of the page is darker, and the app in use has the colour of its icon.
-- Every other row on Home has the whole screen: one title large, between the one before it and the next ones as tall slices, cut from a poster without words where a face is. A row ends at its last title, which takes the place of the next ones.
+- Every other row on Home has the whole screen: one title large, between the one before it and the next ones as tall slices, cut from a poster without words where a face is. The one before is nearly without colour. A row ends at its last title, which takes the place of the next ones.
 - **Classic** in **Settings › Profile › Home view** brings back the rows of posters. There, Continue Watching shows wide cards with the episode's own picture, or posters if you choose them.
 - Bigger posters, six across, on Shows, Movies and the classic Home.
 - Continue Watching plays at once. Hold OK for more choices.
