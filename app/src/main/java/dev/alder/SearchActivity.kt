@@ -189,6 +189,7 @@ class SearchActivity : Screen() {
     private lateinit var examples: LinearLayout
     private lateinit var status: TextView
     private var voice: Voice? = null
+    private var popUpOnly = false // the TV's recogniser didn't work here, and never has: Google's own window, until Search opens again
     private val listening get() = light.state == VoiceLight.State.LISTENING
 
     private fun speakPane() = FrameLayout(this).apply {
@@ -865,7 +866,5 @@ class SearchActivity : Screen() {
         const val CINEMETA = "com.linvo.cinemeta"
         val DIRECTIONS = setOf(KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN)
         val searchPool = Images.newestFirst(8)
-        /** This TV's recogniser has never worked inside an app: Google's own window from then on, until Couchlight restarts. */
-        var popUpOnly = false
     }
 }

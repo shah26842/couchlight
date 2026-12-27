@@ -26,7 +26,8 @@ each entry that does not follow these rules. Then rename that heading to the ver
 
 ### Fixes
 
-- **Search keeps listening on its own page.** Google's voice window came up after the microphone was busy once.
+- **Search listens as soon as you open it, every time.** After one failed try it only said to press OK, which opened
+  Google's voice window.
 - **Gemini answers more often.** When it's slow or busy, **Search** asks again, and shows you the closest titles in the meantime.
 
 ## 2.37
