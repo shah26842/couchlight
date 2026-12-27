@@ -467,11 +467,11 @@ class DetailsActivity : Screen() {
                 }
             }
         }
-        val stack = column(Gravity.START).apply { addView(titleArea, LinearLayout.LayoutParams(-1, -2)) }
+        val stack = column(Gravity.START).apply { addView(titleArea, LinearLayout.LayoutParams(dp(HERO_W), -2)) }
         if (m == null) {
             val error = failed(failure?.let { failureMessage(R.string.details_load_failed, it) }
                 ?: getString(R.string.details_load_failed)) { recreate() }
-            stack.addView(error.marginTop(16))
+            stack.addView(error, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(16) })
             error.post { if (!anyOverlayOpen() && error.isAttachedToWindow) error.getChildAt(1).requestFocus() }
         } else {
             stack.addView(buildMetadataRow(m), wrap().apply { topMargin = dp(12) })
@@ -491,11 +491,11 @@ class DetailsActivity : Screen() {
                     addView(castStrip)
                 }
                 castStripSlot = slot
-                stack.addView(slot, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+                stack.addView(slot, LinearLayout.LayoutParams(dp(HERO_W), -2).apply { topMargin = dp(10) })
             }
             addWatch(m, stack)
         }
-        hero.addView(stack, FrameLayout.LayoutParams(dp(HERO_W), -2, Gravity.BOTTOM or Gravity.START).apply {
+        hero.addView(stack, FrameLayout.LayoutParams(dp(FACTS_W), -2, Gravity.BOTTOM or Gravity.START).apply {
             leftMargin = dp(PAD); bottomMargin = dp(92)
         })
         if (m != null) nameButtons()
@@ -646,8 +646,9 @@ class DetailsActivity : Screen() {
         val seasonCount = if (hasEpisodes(type, m.videos)) {
             m.videos.map { it.season }.filter { it > 0 }.distinct().size.takeIf { it > 0 }?.let(::seasons)
         } else null
-        val genres = m.genres.take(3).joinToString(", ").ifEmpty { null }
-        val facts = listOfNotNull(m.year, m.runtime, genres, seasonCount).joinToString(DOT)
+        val genres = m.genres.take(3)
+        fun facts(count: Int) = listOfNotNull(m.year, m.runtime, genres.take(count).joinToString(", ").ifEmpty { null }, seasonCount).joinToString(DOT)
+        val facts = facts(genres.size)
         return LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
             certificate?.let { cert ->
@@ -662,15 +663,19 @@ class DetailsActivity : Screen() {
                 })
                 if (facts.isNotBlank()) addView(text(DOT, SMALL, color = TEXT_2).onArt())
             }
-            if (facts.isNotBlank()) {
-                addView(text(facts, SMALL, color = TEXT_2).onArt().apply {
-                    maxLines = 1; ellipsize = TextUtils.TruncateAt.END
-                })
-            }
+            val line = text(facts, SMALL, color = TEXT_2).onArt().apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+            // With a weight it gives way when the row is too long, and the ratings after it stay whole.
+            if (facts.isNotBlank()) addView(line, LinearLayout.LayoutParams(-2, -2, 1f))
             val ratings = shownRatings(Settings.ratings(this@DetailsActivity), m.rating, letterboxdScore)
             if (ratings.isNotEmpty()) {
                 if (facts.isNotBlank() || certificate != null) addView(text(DOT, SMALL, color = TEXT_2).onArt())
                 addRatings(this, ratings, tagSp = 9.5f, firstGap = 0)
+            }
+            // One genre less, or two, rather than a line cut short.
+            for (count in genres.size downTo 1) {
+                line.text = facts(count)
+                measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+                if (measuredWidth <= dp(FACTS_W)) break
             }
         }
     }

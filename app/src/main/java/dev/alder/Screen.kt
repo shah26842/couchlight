@@ -675,7 +675,7 @@ abstract class Screen : Activity() {
     protected fun addRatings(row: LinearLayout, ratings: List<Pair<String, String>>, tagSp: Float = SMALL, firstGap: Int = 10) =
         ratings.forEachIndexed { i, (source, value) ->
             row.addView(ratingTag(source, tagSp), wrap().apply { marginStart = dp(if (i == 0) firstGap else 10) })
-            row.addView(text(value, SMALL, color = TEXT_2).onArt(), wrap().apply { marginStart = dp(6) })
+            row.addView(text(value, SMALL, color = TEXT_2).onArt().apply { maxLines = 1 }, wrap().apply { marginStart = dp(6) })
         }
 
     /** One line of typing (an addon address, an API key) on glass; OK on the keyboard or the button hands it over, trimmed. */
@@ -1368,6 +1368,7 @@ abstract class Screen : Activity() {
         const val FROST_READING = 0.35f
         const val FROST_DENSE = 0.55f
         const val HERO_W = 520 // dp: a title's block on Home and its page, half the screen so the story reads in full lines
+        const val FACTS_W = 640 // dp: the line of facts and ratings on a title's page may go on past the story below it
         const val BUTTON_H = 34
         const val ICON_BUTTON_H = 38
         const val CHIP_H = 24 // the mocks' 46–48 px chips
