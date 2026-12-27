@@ -35,6 +35,7 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 import kotlin.math.sin
 
 /**
@@ -81,6 +82,8 @@ internal class SearchLook(val screen: Screen) {
         const val WARM = 0xFFFFD79A.toInt()
         const val EMPTY_CARD = 0xFF1B1917.toInt()
         const val GLIDE_MS = 320L
+        const val TURN_MS = 420L // from one page to the one above or below it
+        const val BEHIND = 0.4f // how much of the way the picture of the page above goes along
         val GLIDE = PathInterpolator(0.2f, 0.75f, 0.2f, 1f)
 
         /**
@@ -701,6 +704,13 @@ internal class TitleRows(
         strip.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ -> v.clipBounds = Rect(0, 0, v.width, v.height) }
     }
 
+    /** The titles that were watched, as "type:id": their cards have a check mark. */
+    var watched = emptySet<String>()
+        set(value) { if (value != field) { field = value; for (row in rows) for (card in row.cards) (card as? Card)?.check() } }
+
+    /** Every title that's here. */
+    val titles get() = rows.flatMap { row -> row.cards.mapNotNull { (it as? Card)?.meta } }
+
     val isEmpty get() = rows.isEmpty()
     fun has(meta: Meta) = rows.any { row -> row.cards.any { it.key == key(meta) } }
 
@@ -834,7 +844,8 @@ internal class TitleRows(
     /** One place in a row: as large as a poster, and wide while the remote is on it. */
     private abstract inner class Tile(val key: String) : FrameLayout(look.screen) {
         val left = Slide(); val top = Slide(); val size = Slide(); val opened = Slide(); val shown = Slide()
-        private var edge = poster // the tile's width as drawn
+        protected var edge = poster // the tile's width as drawn
+            private set
 
         init {
             isFocusable = true
@@ -875,12 +886,36 @@ internal class TitleRows(
         private val picture = ImageView(look.screen).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
         private var name: View? = null
         private var wide: Wide? = null
+        private var mark: View? = null // watched
         private var loaded = false
 
         init {
-            contentDescription = "${meta.name}, ${kindAndYear(look.screen, meta)}"
             addView(picture, LayoutParams(poster, tall))
             setOnClickListener { onOpen(meta) }
+            check()
+        }
+
+        /** A check mark in the corner, as on the episodes, if the title was watched. */
+        fun check() {
+            val on = key in watched
+            contentDescription = listOfNotNull(meta.name, kindAndYear(look.screen, meta), if (on) look.screen.getString(R.string.card_watched) else null).joinToString(", ")
+            if (on == (mark != null)) return
+            mark?.let(::removeView)
+            mark = if (!on) null else ImageView(look.screen).apply {
+                background = look.face(SearchLook.WARM, 12)
+                setImageResource(R.drawable.ic_check)
+                setColorFilter(SearchLook.INK)
+                look.of(4).let { setPadding(it, it, it, it) }
+                pivotX = look.of(24).toFloat(); pivotY = 0f
+            }.also { this@Card.addView(it, LayoutParams(look.of(24), look.of(24)).apply { topMargin = look.of(10) }) }
+            place()
+        }
+
+        /** In the corner of the card as wide as it is now. In the small row it shrinks less than the card. */
+        private fun place() {
+            val mark = mark ?: return
+            mark.translationX = (edge - look.of(34)).toFloat()
+            mark.scaleX = 1 / sqrt(size.now.coerceIn(SMALL, 1f)); mark.scaleY = mark.scaleX
         }
 
         override fun hasOverlappingRendering() = false
@@ -907,12 +942,13 @@ internal class TitleRows(
         }
 
         override fun widen() {
-            val made = wide ?: Wide(meta).also { wide = it; it.alpha = 0f; addView(it, LayoutParams(open, tall)) }
+            val made = wide ?: Wide(meta).also { wide = it; it.alpha = 0f; addView(it, mark?.let(::indexOfChild) ?: -1, LayoutParams(open, tall)) }
             made.fill()
         }
 
         override fun step(t: Float) {
             super.step(t)
+            place()
             wide?.let { it.alpha = opened.now; it.visibility = if (opened.now > 0f) VISIBLE else INVISIBLE }
         }
     }

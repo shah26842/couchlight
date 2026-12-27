@@ -328,8 +328,7 @@ class DetailsActivity : Screen() {
         val liked = profile != null && libraryId in Library.savedLiked(this, profile.id)
         val disliked = profile != null && libraryId in Library.savedNotForMe(this, profile.id)
         val aired = Library.airedEpisodes(videos, ::isEpisodeAired)
-        val allWatched = if (type == "movie") (item?.optJSONObject("state")?.optInt("timesWatched") ?: 0) > 0
-            else aired.isNotEmpty() && watched.containsAll(aired.map { it.id })
+        val allWatched = Library.seen(item, videos, ::isEpisodeAired)
         val inList = Library.inList(item)
         val videoId = target?.first ?: metaId
 
@@ -533,24 +532,24 @@ class DetailsActivity : Screen() {
         val from = (last ?: hero).translationY + way * high // right after this one, also when that was still moving
         if (last == null) {
             scene.move(false)
-            hero.enter(TURN_MS).setInterpolator(SearchLook.GLIDE).translationY(-way * high).start()
-            scene.enter(TURN_MS).setInterpolator(SearchLook.GLIDE).translationY(-way * high * BEHIND).start()
-        } else last.enter(TURN_MS).setInterpolator(SearchLook.GLIDE).translationY(-way * high)
+            hero.enter(SearchLook.TURN_MS).setInterpolator(SearchLook.GLIDE).translationY(-way * high).start()
+            scene.enter(SearchLook.TURN_MS).setInterpolator(SearchLook.GLIDE).translationY(-way * high * SearchLook.BEHIND).start()
+        } else last.enter(SearchLook.TURN_MS).setInterpolator(SearchLook.GLIDE).translationY(-way * high)
             .withEndAction { if (page !== last) last.visibility = View.GONE }.start()
         if (next == null) {
             hero.visibility = View.VISIBLE
             scene.visibility = View.VISIBLE
             if (!scene.covers) heroArt.visibility = View.VISIBLE
             front.dial.take()
-            hero.enter(TURN_MS).setInterpolator(SearchLook.GLIDE).translationY(0f).start()
-            scene.enter(TURN_MS).setInterpolator(SearchLook.GLIDE).translationY(0f).withEndAction { if (page == null) scene.move(true) }.start()
+            hero.enter(SearchLook.TURN_MS).setInterpolator(SearchLook.GLIDE).translationY(0f).start()
+            scene.enter(SearchLook.TURN_MS).setInterpolator(SearchLook.GLIDE).translationY(0f).withEndAction { if (page == null) scene.move(true) }.start()
         } else {
             if (next is StoryPage) next.light(extras?.stills.orEmpty().let { it.getOrNull(2) ?: it.getOrNull(1) } ?: meta?.background ?: initialArt ?: poster) // the first still is often the page's own
             next.animate().cancel()
             next.visibility = View.VISIBLE
             next.alpha = 1f
             next.translationY = from
-            next.enter(TURN_MS).setInterpolator(SearchLook.GLIDE).translationY(0f).withEndAction {
+            next.enter(SearchLook.TURN_MS).setInterpolator(SearchLook.GLIDE).translationY(0f).withEndAction {
                 if (page === next) for (view in listOf(hero, scene, heroArt)) view.visibility = View.INVISIBLE
             }.start()
             next.focus()
@@ -945,8 +944,6 @@ class DetailsActivity : Screen() {
     }
 
     private companion object {
-        const val TURN_MS = 420L // from one page to the one above or below it
-        const val BEHIND = 0.4f // how much of the way the scene goes along
         val WAYS = mapOf(KeyEvent.KEYCODE_DPAD_UP to -1, KeyEvent.KEYCODE_DPAD_DOWN to 1) // to the page above or below
         val ARROWS = WAYS.keys + setOf(KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT)
     }

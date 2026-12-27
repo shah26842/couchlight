@@ -45,16 +45,31 @@ internal class SliceView(private val screen: Screen, private val w: Int, private
         Slices.find(screen, id, type, wide, poster, wanted = { wanted == id }) { if (wanted == id) put(id, it, wide, poster) }
     }
 
-    private fun put(id: String, cut: Cut, wide: String?, poster: String?): Unit =
-        Images.load(cut.url, this, if (cut.url == wide) maxOf(h * 16 / 9, w) else maxOf(h * 2 / 3, w), look = SceneArt.slice(cut, w, h, foot, lead), failed = {
+    private fun put(id: String, cut: Cut, wide: String?, poster: String?) {
+        val look = SceneArt.slice(cut, w, h, foot, lead)
+        val size = size(cut, wide, w, h)
+        val there = Images.cached(cut.url, size, look)
+        animate().cancel()
+        Images.load(cut.url, this, size, look = look, failed = {
             Slices.forget(screen, id)
             listOfNotNull(wide, poster).firstOrNull { it != cut.url }?.takeIf { cut.url != poster }?.let { put(id, Cut(it, .5f), wide, poster) }
         }) {
-            alpha = 0f
-            animate().alpha(1f).setDuration(200).start()
+            alpha = if (there) 1f else 0f
+            if (!there) animate().alpha(1f).setDuration(200).start()
         }
+    }
 
     fun clear() { wanted = null; tag = null; setImageDrawable(null) }
+
+    companion object {
+        private fun size(cut: Cut, wide: String?, w: Int, h: Int) = if (cut.url == wide) maxOf(h * 16 / 9, w) else maxOf(h * 2 / 3, w)
+
+        /** Finds and fetches the slice of [item] in this size, so that it's there as soon as a view asks for it. */
+        fun ready(screen: Screen, item: MainActivity.Item, w: Int, h: Int, foot: Int, lead: Int) =
+            Slices.find(screen, item.id, item.type, item.art, item.poster, wanted = { true }) { cut ->
+                Images.prefetch(cut.url, size(cut, item.art, w, h), look = SceneArt.slice(cut, w, h, foot, lead))
+            }
+    }
 }
 
 /** A face in a picture: where the middle of its eyes is, [x] a share of the width and [y] of the height, the distance between the eyes as a share of the height, and how [sure] it is. */

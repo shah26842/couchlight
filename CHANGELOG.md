@@ -16,6 +16,16 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
+## 2.50
+
+### New
+
+- **Watched titles in Search.** Movies you've seen, and shows you've finished, have a check mark in the corner.
+
+### Easier to use
+
+- **Home goes up and down.** Press Down, and the next row comes up from below with its whole page. Up brings the last one back.
+
 ## 2.49
 
 ### Easier to use

@@ -3,6 +3,7 @@ package dev.alder
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.Outline
@@ -13,6 +14,7 @@ import android.text.TextUtils
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.ViewOutlineProvider
 import android.view.accessibility.AccessibilityEvent
 import android.widget.FrameLayout
@@ -20,6 +22,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import dev.alder.MainActivity.Item
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** What Home's page asks of the screen it is on. */
@@ -65,11 +68,23 @@ internal fun shelfShift(at: Int, count: Int, step: Int, open: Int, room: Int): I
 internal fun slicesAfter(at: Int, count: Int): Int = (count - 1 - at).coerceIn(0, HomeStage.SLICES)
 
 /**
+ * How far down the middle of a row's name is when its page is [away] pages below the one on the screen, which is [page]
+ * high: at the [top] of its own page, and before that at the [foot] of the page above, where it says what comes next.
+ */
+internal fun nameAt(away: Float, top: Float, foot: Float, page: Float): Float = when {
+    away <= 0f -> top + away * page
+    away >= 1f -> foot + (away - 1) * page
+    else -> top + away * (foot - top)
+}
+
+/**
  * Home. It opens on Continue Watching: a line that says something else every time, the picture of the title in use over
  * the whole screen, and below it a shelf of small posters, where the one in use is as wide as a ticket and says where the
  * viewer stopped. The TV's apps are above it, beside the clock. Every other row has a page of its own below: the title in
  * use as a large picture, the next two as tall slices at the right, and the one before it as a slice at the left, which
  * goes on under the menu. Near the end of a row there are fewer, and the picture grows into their place.
+ *
+ * The pages stand one below the other, and the screen goes up and down between them, as on a title's page.
  *
  * The remote is on the page as a whole. Up and Down go from part to part, Left and Right along it.
  */
@@ -84,16 +99,13 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
     }
 
     private val middle = look.screen.dp(Screen.CLOCK_TOP) + clock.paint.run { -fontMetrics.top - textSize * DIGITS / 2 }.roundToInt() // of the clock's digits, which the title and the apps share
-    private val scene = HomeScene(look) { colour -> dial.tint = lighter(colour, .25f); shelf.tint = lighter(colour, .25f); if (!tall) host.colour(colour) }
-    private val slices = FrameLayout(look.screen)
-    private val words = FrameLayout(look.screen)
+    private val pages = FrameLayout(look.screen)
+    private val names = FrameLayout(look.screen)
     private val shelf = Shelf()
     private val dial = AppDial(look, middle, look.width - look.screen.dp(Screen.PAD) - clock.paint.measureText("00:00").roundToInt())
     private val title = look.oneLine("", TITLE).apply { letterSpacing = -.026f }
     private val ink = android.text.TextPaint(title.paint) // measures a line before it's there
     private var greeting: String? = null
-    private val name = look.oneLine("", 12, QUIET)
-    private val hint = look.oneLine("", 12, QUIET)
     private val dim = View(look.screen).apply { setBackgroundColor(SearchLook.INK); alpha = 0f } // over all but the apps, while the remote is there
     private val empty = look.words("", 17, SearchLook.SOFT, bold = false).apply { visibility = GONE; setLineSpacing(look.of(5).toFloat(), 1f) }
 
@@ -108,8 +120,15 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
     private var rowKey: String? = null
     private var wantsApps = false
     private var held = false
-    private var said: Words? = null
-    private var strips: Strips? = null
+    private var asked = false // the viewer is on the way to another page: the screen goes there
+    private var moving = false
+    private var near = emptyList<Item>() // what the pages above and below open with
+
+    private val front = Sheet(null)
+    private var sheet = front // the page the remote is on
+    private var scroll = 0f // which page the screen is at, and between which two on its way
+    private var going: ValueAnimator? = null
+    private val labels = HashMap<String, Label>()
 
     private val rows get() = order.mapNotNull(found::get)
     private val row get() = rowKey?.let(found::get)
@@ -122,33 +141,27 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
     private val lead = look.screen.dp(34) // of the slice at the left: what is under the menu's icons
     private val back = look.of(SLICE) // that slice is as wide as the others
     private val led get() = tall && (row?.at ?: 0) > 0 // whether there is one
-    private val start get() = if (tall) back + look.of(24) else look.left // where the words of the page begin: in a row always clear of that slice, so that nothing moves
+    private val start get() = if (tall) aside else look.left // where the words of the page begin
+    private val aside = back + look.of(24) // in a row always clear of that slice, so that nothing moves
 
     /** There is something for the remote here. */
     val filled get() = known && (items.isNotEmpty() || rows.isNotEmpty()) || part == Part.APPS
 
     /** The picture behind the page, for the glass of a menu over it. */
-    val picture get() = scene.picture
+    val picture get() = sheet.scene.picture
 
     init {
         setBackgroundColor(SearchLook.INK)
         isFocusable = true
         noHighlight()
-        addView(scene, LayoutParams(-1, -1))
-        addView(slices, LayoutParams(-1, -1))
-        addView(words, LayoutParams(-1, -1))
-        addView(shelf, LayoutParams(-1, look.of(SHELF_ROOM), Gravity.TOP).apply { leftMargin = look.left - look.peek; topMargin = look.of(SHELF_TOP) })
-        // Lines of one height around their middle, whatever the size of their letters.
-        for (view in listOf(title, name)) addView(view.apply { gravity = Gravity.CENTER_VERTICAL }, LayoutParams(look.of(480), look.of(LINE)).apply { leftMargin = look.left; topMargin = middle - look.of(LINE) / 2 })
-        val arrow = look.screen.getDrawable(R.drawable.ic_chevron_down)?.mutate()?.apply { setTint(QUIET); setBounds(0, 0, look.of(15), look.of(15)) }
-        hint.setCompoundDrawablesRelative(arrow, null, null, null)
-        hint.compoundDrawablePadding = look.of(5)
-        hint.gravity = Gravity.CENTER_VERTICAL
-        addView(hint, LayoutParams(look.of(480), look.of(16), Gravity.TOP).apply { leftMargin = look.left - look.of(2); topMargin = look.of(507) })
-        addView(empty, LayoutParams(look.of(480), -2, Gravity.BOTTOM).apply { leftMargin = look.left; bottomMargin = look.of(110) })
+        addView(pages, LayoutParams(-1, -1))
+        pages.addView(front, LayoutParams(-1, -1))
+        front.addView(shelf, LayoutParams(-1, look.of(SHELF_ROOM), Gravity.TOP).apply { leftMargin = look.left - look.peek; topMargin = look.of(SHELF_TOP) })
+        front.addView(title.apply { gravity = Gravity.CENTER_VERTICAL }, line(look.left))
+        front.addView(empty, LayoutParams(look.of(480), -2, Gravity.BOTTOM).apply { leftMargin = look.left; bottomMargin = look.of(110) })
+        addView(names, LayoutParams(-1, -1))
         addView(dim, LayoutParams(-1, -1))
         addView(dial, LayoutParams(-1, -1))
-        for (view in listOf(name, hint)) view.alpha = 0f
         dial.onChange = { if (wantsApps && dial.ready) { wantsApps = false; if (hasFocus()) goTo(Part.APPS) } else if (known && item == null) turn() else greet() }
         setOnClickListener {
             when (part) {
@@ -163,22 +176,31 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
         }
     }
 
+    /** A line around the middle of the clock's digits, whatever the size of its letters. */
+    private fun line(left: Int) = LayoutParams(look.of(480), look.of(LINE)).apply { leftMargin = left; topMargin = middle - look.of(LINE) / 2 }
+
     // ---------- what there is ----------
 
     /** Starts anew, with nothing on the page. */
     fun clear() {
-        scene.clear()
+        going?.cancel()
+        going = null
+        sheet = front
+        front.place = 0
+        scroll = 0f
+        for (page in sheets) page.drop()
+        pages.addView(front, LayoutParams(-1, -1))
+        front.said?.let { front.words.removeView(it); letGo(it) }
+        front.said = null
+        labels.clear()
+        names.removeAllViews()
+        near = emptyList()
         shelf.show(emptyList())
-        strips?.let { slices.removeView(it); letGo(it) }
-        strips = null
-        said?.let { words.removeView(it); letGo(it) }
-        said = null
         part = Part.CONTINUE
         chosen = false; known = false; wantsApps = false
         items = emptyList(); at = 0
         order = emptyList(); found.clear(); waiting.clear(); rowKey = null
         empty.visibility = GONE
-        scene.tall(false)
         dial.on = false
         dial.rewind()
         turn()
@@ -208,7 +230,6 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
         new.at = old?.let { placeInRedrawnRow(it.items.map(Item::id), it.at, new.first) }?.coerceAtLeast(0) ?: 0
         list.forEach(::listen)
         found[key] = new
-        if (key == rowKey) strips?.let { if (it.row === old) { slices.removeView(it); letGo(it); strips = null } }
         turn()
     }
 
@@ -234,7 +255,7 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
     private fun greet() {
         val line = greeting ?: return
         val free = !dial.on || dial.reach > look.left + ink.measureText(line).coerceAtMost(look.of(478).toFloat()) + look.of(12)
-        write(title, line.takeIf { !tall && free })
+        write(title, line.takeIf { free })
     }
 
     /** Takes [item] off Continue Watching while the viewer watches. */
@@ -258,9 +279,10 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
 
     private fun filledIn(item: Item) {
         shelf.each { if (it.item === item) it.refresh() }
-        strips?.refresh(item)
+        sheet.strips?.refresh(item)
+        if (item in near) ready(item)
         if (item !== this.item) return
-        said?.refresh()
+        sheet.said?.refresh()
         picture(item)
     }
 
@@ -272,6 +294,7 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
         at = 0
         row?.let { it.at = 0 }
         rowKey = null
+        asked = true
         settle()
         dial.rewind()
         turn()
@@ -280,7 +303,7 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
     /** One step with the remote; false when there's nothing further that way. */
     fun step(code: Int, held: Boolean): Boolean {
         this.held = held
-        scene.wake()
+        sheet.scene.wake()
         val list = rows
         val now = list.indexOf(row)
         when (code) {
@@ -304,7 +327,7 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
                     Part.CONTINUE -> if (at + by < 0) return false else if (at + by <= items.lastIndex) { at += by; go() } else bump(shelf)
                     Part.ROWS -> row?.let { row ->
                         if (row.at + by < 0) return false
-                        if (row.at + by <= row.items.lastIndex) { row.at += by; go() } else if (!row.asking) bump(words)
+                        if (row.at + by <= row.items.lastIndex) { row.at += by; go() } else if (!row.asking) bump(sheet.words)
                     }
                 }
             }
@@ -326,6 +349,7 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
         part = to
         rowKey = key
         dial.on = to == Part.APPS && isFocused
+        asked = true
         go()
         // What came in for the row while the remote was there.
         if (left != null && (left != key || !tall)) waiting.remove(left)?.invoke()
@@ -350,16 +374,12 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
         if (tall && row == null || !chosen || items.isEmpty() && rows.isEmpty()) { rowKey = if (chosen) rowKey?.takeIf(found::containsKey) ?: rows.firstOrNull()?.key else rows.firstOrNull()?.key; if (known) settle() }
         val tall = tall && known
         val item = item.takeIf { known }
-        scene.tall(tall)
-        shelf.turn(!tall)
-        dial.fade(!tall || part == Part.APPS, if (tall) 160 else SearchLook.GLIDE_MS)
+        leaf(row?.key.takeIf { tall })
+        shelf.turn()
         dim.fade(part == Part.APPS && isFocused, to = DIM)
         greet()
         empty.visibility = if (known && item == null && empty.text.isNotEmpty()) VISIBLE else GONE
-        val list = rows
-        write(name, row?.title.takeIf { tall })
-        write(hint, when { !known || part == Part.APPS -> null; tall -> list.getOrNull(list.indexOf(row) + 1)?.title; else -> list.firstOrNull()?.title })
-        strips(row.takeIf { tall })
+        row?.takeIf { tall }?.let(sheet::strips)
         if (item != null) {
             host.fill(item)
             picture(item)
@@ -367,8 +387,148 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
         tell(item, tall)
         rest()
         speak()
-        host.colour(if (tall) SearchLook.INK else scene.colour)
+        host.colour(if (tall) SearchLook.INK else front.scene.colour)
         host.moved()
+    }
+
+    // ---------- from page to page ----------
+
+    private val sheets get() = (0 until pages.childCount).map { pages.getChildAt(it) as Sheet }
+
+    /** The page of the row with [key], or Continue Watching, is the one to be on: the screen goes there if the viewer [asked]. */
+    private fun leaf(key: String?) {
+        val list = leaves
+        val place = list.indexOf(key).coerceAtLeast(0)
+        val glide = asked && isShown && height > 0
+        asked = false
+        val old = sheet
+        if (old.key != key) {
+            val next = if (key == null) front else sheets.firstOrNull { it.key == key } ?: Sheet(key)
+            // From far down the list straight to its start: the two pages are next to each other for this once.
+            if (glide && abs(old.place - place) > 1) {
+                old.place = if (old.place > place) place + 1 else place - 1
+                scroll = old.place.toFloat()
+                for (page in sheets) if (page !== old) page.drop()
+            }
+            next.place = place
+            sheet = next
+            if (next.parent == null) pages.addView(next, sheets.count { it.place < place }, LayoutParams(-1, -1))
+            old.scene.move(false)
+            next.scene.move(moving)
+            dial.fade(key == null || part == Part.APPS, if (key == null) 0 else SearchLook.TURN_MS)
+            if (glide) return glideTo(place)
+        } else {
+            dial.fade(key == null || part == Part.APPS)
+            if (old.place == place) return lay() // on its way there, or there
+            old.place = place // pages came in above it, or went
+        }
+        going?.cancel()
+        going = null
+        scroll = place.toFloat()
+        lay()
+    }
+
+    private fun glideTo(place: Int) {
+        going?.cancel()
+        val glide = ValueAnimator.ofFloat(scroll, place.toFloat())
+        going = glide // before it starts, which already lays the pages out
+        glide.duration = SearchLook.TURN_MS
+        glide.interpolator = SearchLook.GLIDE
+        glide.addUpdateListener { a ->
+            scroll = a.animatedValue as Float
+            if (a.animatedFraction >= 1f) going = null
+            lay()
+        }
+        glide.start()
+    }
+
+    /** Puts everything where it is while the screen is at [scroll]. A page that has left the screen goes. */
+    private fun lay() {
+        val high = look.height
+        for (page in sheets) {
+            val away = page.place - scroll
+            if (page !== sheet && (going == null || abs(away) >= 1f)) { page.drop(); continue }
+            page.visibility = if (abs(away) < 1f) VISIBLE else INVISIBLE
+            page.translationY = (away * high).roundToInt().toFloat()
+            // The picture of the page above stays a little behind, as if it were farther away.
+            page.scene.translationY = if (away < 0) (-away * high * (1 - SearchLook.BEHIND)).roundToInt().toFloat() else 0f
+        }
+        dial.translationY = (-scroll * high).roundToInt().toFloat().coerceAtMost(0f)
+        val list = leaves
+        val shown = HashSet<String>()
+        list.forEachIndexed { place, key ->
+            val away = place - scroll
+            val row = key?.let(found::get) ?: return@forEachIndexed
+            if (away <= -1f || away >= 2f || !known) return@forEachIndexed
+            shown += key
+            labels.getOrPut(key) { Label().also { names.addView(it.view, line(0).apply { topMargin = 0 }) } }.run {
+                put(row.title, away, after = list.getOrNull(place - 1) != null)
+                view.fade(part != Part.APPS || place <= sheet.place)
+            }
+        }
+        for (key in labels.keys - shown) names.removeView(labels.remove(key)?.view)
+    }
+
+    /** Continue Watching, unless there's nothing to continue, and the rows, from the top down; each by its key. */
+    private val leaves get() = rows.map { it.key }.let { if (items.isEmpty() && it.isNotEmpty()) it else listOf(null) + it }
+
+    /** A page: Continue Watching, or the row with [key]. */
+    private inner class Sheet(val key: String?) : FrameLayout(look.screen) {
+        val scene = HomeScene(look, tall = key != null) { colour ->
+            if (key == null) shelf.tint = lighter(colour, .25f)
+            if (this === sheet) { dial.tint = lighter(colour, .25f); if (key == null) host.colour(colour) }
+        }
+        private val slices = FrameLayout(look.screen)
+        val words = FrameLayout(look.screen)
+        var place = 0
+        var strips: Strips? = null
+            private set
+        var said: Words? = null
+
+        init { for (view in listOf(scene, slices, words)) addView(view, LayoutParams(-1, -1)) }
+
+        /** The slices of [row], beside its open title. */
+        fun strips(row: Row) {
+            val old = strips
+            if (old?.row === row) return old.aim()
+            old?.let { it.stop(); slices.removeView(it); letGo(it) }
+            strips = Strips(row).also { slices.addView(it, LayoutParams(-1, -1)); it.aim(fresh = true) }
+        }
+
+        /** Goes, with its pictures. Continue Watching keeps its shelf for the next time. */
+        fun drop() {
+            pages.removeView(this)
+            scene.move(false)
+            scene.clear()
+            if (this === front) return
+            strips?.stop()
+            letGo(this)
+        }
+
+        override fun hasOverlappingRendering() = false
+    }
+
+    /** The name of a row. At the foot of the page above it's what comes next, with an arrow; from there it goes to the top of its own. */
+    private inner class Label {
+        private val arrow = look.screen.getDrawable(R.drawable.ic_chevron_down)?.mutate()?.apply { setTint(QUIET); setBounds(0, 0, look.of(15), look.of(15)) }
+        private val room = look.of(15) + look.of(5) // of the arrow
+
+        val view = look.oneLine("", 12, QUIET).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setCompoundDrawablesRelative(arrow, null, null, null)
+            compoundDrawablePadding = look.of(5)
+            alpha = 0f
+        }
+
+        /** [away] is how many pages below the screen its own is; the page above it is a row [after] another, or Continue Watching. */
+        fun put(title: String, away: Float, after: Boolean) {
+            if (!view.text.contentEquals(title)) view.text = title
+            val out = away.coerceIn(0f, 1f)
+            val foot = (if (after) aside else look.left) - look.of(2)
+            view.translationX = aside - room + (foot - aside + room) * out
+            view.translationY = nameAt(away, middle.toFloat(), look.of(515).toFloat(), look.height.toFloat()) - look.of(LINE) / 2
+            arrow?.alpha = (out * Color.alpha(QUIET)).roundToInt()
+        }
     }
 
     private fun picture(item: Item) {
@@ -376,31 +536,42 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
         val from = if (led) back else 0
         val open = look.width - from - if (tall) (row?.run { slicesAfter(at, items.size) } ?: 0) * look.of(SLICE) else 0
         val face = if (tall) Slices.known(item.id)?.face else null
-        scene.show(item.art, item.poster, from, open, face, if (held) 220 else 60)
+        sheet.scene.show(item.art, item.poster, from, open, face, if (held) 220 else 60, soft = going == null)
     }
 
     /** What goes with a title once the remote rests on it: what's beside it, and its other stills. */
     private fun rest() {
         removeCallbacks(rested)
-        postDelayed(rested, 350)
+        postDelayed(rested, if (going == null) 350 else SearchLook.TURN_MS + 50)
     }
 
     private val rested = Runnable {
         val item = item ?: return@Runnable
         val list = if (tall) row?.items.orEmpty() else items
         val here = list.indexOf(item)
-        for (near in listOf(here + 1, here - 1).mapNotNull(list::getOrNull)) {
-            host.fill(near)
-            Images.prefetch(near.art, look.width, look = SceneArt.plain)
-            Images.prefetch(near.logo, look.of(LOGO_W), look = SearchLook.lightLogo)
-        }
-        // The slices have ratings, which not every list sends. Those of the next row are ready before it opens.
+        val beside = listOf(here - 1, here + 1).mapNotNull(list::getOrNull)
+        // The pages above and below open with their title and the slices beside it all there.
+        val at = leaves.indexOf(sheet.key)
+        near = listOf(at - 1, at + 1).mapNotNull { place -> leaves.getOrNull(place)?.let(found::get) }
+            .flatMap { row -> (row.at - 1..row.at + SLICES).mapNotNull(row.items::getOrNull) }
+        for (one in beside + near) host.fill(one)
+        if (tall && at == 1) items.getOrNull(this.at)?.let { Images.prefetch(it.art, look.width, look = SceneArt.plain) }
+        for (one in near + beside) ready(one)
+        // The slices have ratings, which not every list sends.
         if (tall) list.subList((here - 1).coerceAtLeast(0), (here + SLICES + 2).coerceAtMost(list.size)).forEach(host::fill)
-        rows.getOrNull(if (tall) rows.indexOf(row) + 1 else 0)?.let { next -> next.items.drop((next.at - 1).coerceAtLeast(0)).take(SLICES + 2).forEach(host::fill) }
-        // The first picture of the next part, too.
-        if (!tall) rows.firstOrNull()?.let { next -> next.items.getOrNull(next.at)?.let { Images.prefetch(it.art, look.width, look = SceneArt.plain) } }
-        if (!tall) host.stills(item) { if (item === this.item && !tall) scene.follow(it) }
+        if (!tall) host.stills(item) { if (item === this.item && !tall) front.scene.follow(it) }
         row?.takeIf { tall && it.at >= it.items.size - 8 }?.let(::more)
+    }
+
+    /** Fetches the pictures that [item] needs when the screen gets to it. One whose details aren't in yet follows when they are. */
+    private fun ready(item: Item) {
+        if (item.art == null && !item.settled) return
+        val row = near.takeIf { item in it }?.let { rows.firstOrNull { row -> item in row.items } }
+        val place = row?.run { items.indexOf(item) - at } ?: 0
+        if (place == 0) {
+            Images.prefetch(item.art, look.width, look = SceneArt.plain)
+            Images.prefetch(item.logo, look.of(LOGO_W), look = SearchLook.lightLogo)
+        } else SliceView.ready(look.screen, item, (if (place < 0) back else look.of(SLICE)) - look.of(LINE_W), look.height, look.of(FOOT), if (place < 0) lead else 0)
     }
 
     private fun more(row: Row) {
@@ -414,7 +585,7 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
             if (fresh.isEmpty()) { row.more = null; return@background }
             fresh.forEach(::listen)
             row.items += fresh
-            strips?.takeIf { it.row === row }?.aim()
+            sheet.strips?.takeIf { it.row === row }?.aim()
         }
     }
 
@@ -435,13 +606,14 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
 
     /** Whether the page is there to be seen. */
     fun move(on: Boolean) {
-        scene.move(on)
+        moving = on
+        sheet.scene.move(on)
         removeCallbacks(minute)
         if (on) postDelayed(minute, MINUTE_MS)
     }
 
     private val minute: Runnable = object : Runnable {
-        override fun run() { said?.refresh(); postDelayed(this, MINUTE_MS) } // when a title would end moves on with the clock
+        override fun run() { sheet.said?.refresh(); postDelayed(this, MINUTE_MS) } // when a title would end moves on with the clock
     }
 
     // ---------- words ----------
@@ -457,29 +629,30 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
     private fun fit(line: String) =
         title.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, ink.textSize * (look.of(478) / ink.measureText(line)).coerceAtMost(1f))
 
-    /** One line in place of another: the old one leaves before the new one is there, which begins where the page's words do. */
+    /** One line in place of another: the old one leaves before the new one is there. */
     private fun write(view: TextView, line: String?) {
         if (line == view.tag) return
         view.tag = line
         view.animate().cancel()
-        val come = { if (line != null) { if (view === title) fit(line) else view.translationX = (start - look.left).toFloat(); view.text = line; view.animate().alpha(1f).setStartDelay(0).setDuration(SearchLook.GLIDE_MS).start() } }
+        val come = { if (line != null) { fit(line); view.text = line; view.animate().alpha(1f).setStartDelay(0).setDuration(SearchLook.GLIDE_MS).start() } }
         if (view.alpha == 0f) come() else view.animate().alpha(0f).setStartDelay(0).setDuration(OUT_MS).withEndAction { come() }.start()
     }
 
     private fun tell(item: Item?, tall: Boolean) {
-        val old = said
-        if (old != null && old.item === item && old.tall == tall) return old.refresh()
+        val old = sheet.said
+        if (old != null && old.item === item) return old.refresh()
         old?.leave()
-        said = null
+        sheet.said = null
         removeCallbacks(tell)
-        // Racing along a row, only the title that the remote stops at gets its words.
-        if (item != null) postDelayed(tell, if (held) 200 else 70)
+        // Racing along a row, only the title that the remote stops at gets its words. Those of a page come with it.
+        if (item != null) if (old == null && going != null && !held) tell.run() else postDelayed(tell, if (held) 200 else 70)
     }
 
     private val tell = Runnable {
         val item = item ?: return@Runnable
-        said = Words(item, tall).also {
-            words.addView(it, LayoutParams(look.of(550), -2, Gravity.BOTTOM).apply { leftMargin = start; bottomMargin = look.of(if (tall) 55 else 540 - 362) })
+        val tall = sheet.key != null
+        sheet.said = Words(item, tall).also {
+            sheet.words.addView(it, LayoutParams(look.of(550), -2, Gravity.BOTTOM).apply { leftMargin = start; bottomMargin = look.of(if (tall) 55 else 540 - 362) })
             it.arrive()
         }
     }
@@ -519,9 +692,14 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
             Images.load(url, logo, look.of(LOGO_W), urgent = true, look = SearchLook.lightLogo) { name.visibility = GONE }
         }
 
-        fun arrive() { alpha = 0f; animate().alpha(1f).setStartDelay(110).setDuration(300).start() }
+        /** With its page, or on it after the words of another title have left. */
+        fun arrive() {
+            if (going != null && (logo.drawable != null || item.logo == null && item.settled)) return
+            alpha = 0f
+            animate().alpha(1f).setStartDelay(if (going == null) 110 else 0).setDuration(300).start()
+        }
 
-        fun leave() = animate().alpha(0f).setStartDelay(0).setDuration(OUT_MS).withEndAction { words.removeView(this); letGo(this) }.start()
+        fun leave() = animate().alpha(0f).setStartDelay(0).setDuration(OUT_MS).withEndAction { (parent as? ViewGroup)?.removeView(this); letGo(this) }.start()
     }
 
     // ---------- Continue Watching ----------
@@ -529,7 +707,6 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
     private inner class Shelf : FrameLayout(look.screen) {
         private var tickets = emptyList<Ticket>()
         private var glide: ValueAnimator? = null
-        private var up = true
         private val before = look.peek // where the first one begins in here: the end of the one before it shows beside the menu
 
         var tint = SearchLook.EMPTY_CARD
@@ -545,11 +722,7 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
 
         fun each(run: (Ticket) -> Unit) = tickets.forEach(run)
 
-        fun turn(shown: Boolean) {
-            if (shown != up) {
-                up = shown
-                animate().alpha(if (shown) 1f else 0f).translationY(if (shown) 0f else -look.of(24).toFloat()).setDuration(SearchLook.GLIDE_MS).setInterpolator(SearchLook.GLIDE).start()
-            }
+        fun turn() {
             val step = look.of(STEP)
             val open = look.of(OPEN)
             val shift = shelfShift(at, tickets.size, step, open, look.width - look.left - look.of(60))
@@ -557,7 +730,7 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
             var changed = false
             tickets.forEachIndexed { i, ticket ->
                 val here = i == at
-                changed = ticket.aim((before + i * step - shift + if (i > at) open - look.of(POSTER_W) else 0).toFloat(), if (here) 1f else 0f, if (here && part == Part.CONTINUE && this@HomeStage.isFocused) 1f else 0f) || changed
+                changed = ticket.aim((before + i * step - shift + if (i > at) open - look.of(POSTER_W) else 0).toFloat(), if (here) 1f else 0f, if (here && part != Part.APPS && this@HomeStage.isFocused) 1f else 0f) || changed
                 ticket.near(i in first - 1..first + ON_SCREEN)
                 ticket.picture(i in at - 1..at + 1)
             }
@@ -713,16 +886,6 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
 
     // ---------- the tall slices ----------
 
-    private fun strips(row: Row?) {
-        val old = strips
-        if (old?.row === row) return old?.aim() ?: Unit
-        strips = row?.let(::Strips)?.also { new ->
-            slices.addView(new, LayoutParams(-1, -1))
-            new.enter(aside = old == null)
-        }
-        old?.leave(aside = row == null)
-    }
-
     /** The titles beside the open one of a tall row: the next two at the right, and the one before it at the left. */
     private inner class Strips(val row: Row) : FrameLayout(look.screen) {
         private val step = look.of(SLICE)
@@ -759,24 +922,7 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
         /** The details of [item] are in. */
         fun refresh(item: Item) { for (belt in listOf(after, before)) belt.strips[item]?.refresh() }
 
-        /** Comes in from both sides, or over the slices of the last row, one after the other. */
-        fun enter(aside: Boolean) {
-            aim(fresh = true)
-            if (aside) { after.translationX = (SLICES * step).toFloat(); before.translationX = -back.toFloat(); for (belt in listOf(after, before)) belt.go(0f) }
-            else {
-                for (strip in after.strips.values) strip.enter(((strip.translationX / step).roundToInt() * 70L).coerceAtLeast(0))
-                for (strip in before.strips.values) strip.enter(0)
-            }
-        }
-
-        fun leave(aside: Boolean) {
-            if (aside) { before.go(-back.toFloat()); after.go((SLICES * step).toFloat()).withEndAction(::drop) }
-            else animate().alpha(0f).setStartDelay(200).setDuration(SearchLook.GLIDE_MS).withEndAction(::drop).start()
-        }
-
-        private fun View.go(to: Float) = animate().translationX(to).setDuration(SearchLook.GLIDE_MS).setInterpolator(SearchLook.GLIDE)
-
-        private fun drop() { glide?.cancel(); slices.removeView(this); letGo(this) }
+        fun stop() { glide?.cancel() }
     }
 
     /** Where a title's slice has to be on its [Belt], and whether it shows. */
@@ -802,7 +948,7 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
     private inner class Strip(val item: Item, wide: Int, lead: Int) : FrameLayout(look.screen) {
         private val x = Slide(); private val seen = Slide()
         private val face = FrameLayout(look.screen)
-        private val picture = SliceView(look.screen, wide - look.of(LINE_W), look.height, foot = look.of(210), lead = lead)
+        private val picture = SliceView(look.screen, wide - look.of(LINE_W), look.height, foot = look.of(FOOT), lead = lead)
         private val rating = look.oneLine("", 12, 0xC7FBF7F0.toInt()).apply {
             val star = look.screen.getDrawable(R.drawable.ic_star)?.mutate()?.apply { setTint(SearchLook.WARM); setBounds(0, 0, look.of(11), look.of(11)) }
             setCompoundDrawablesRelative(star, null, null, null)
@@ -833,14 +979,13 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
         fun aim(to: Float, shown: Float, atOnce: Boolean) { x.aim(to, atOnce); seen.aim(shown, atOnce); if (atOnce) step(1f) }
 
         fun step(t: Float) { x.step(t); seen.step(t); translationX = x.now; alpha = seen.now; visibility = if (seen.now > 0f) VISIBLE else INVISIBLE }
-
-        fun enter(wait: Long) { face.alpha = 0f; face.animate().alpha(1f).setStartDelay(wait).setDuration(SearchLook.GLIDE_MS).start() }
     }
 
     companion object { // units
         const val SLICES = 2
         private const val SLICE = 104 // with the line at its left
         private const val LINE_W = 2
+        private const val FOOT = 210
         private val PAST = ColorMatrixColorFilter(ColorMatrix().apply {
             setSaturation(.25f)
             postConcat(ColorMatrix().apply { setScale(.68f, .68f, .68f, 1f) })

@@ -113,6 +113,19 @@ object Library {
         item.put("_mtime", now())
     }
 
+    /** The titles of [items] that something was watched of, by id. */
+    fun history(items: List<JSONObject>): Map<String, JSONObject> = items.filter { item ->
+        item.optJSONObject("state")?.let { it.optInt("timesWatched") > 0 || it.text("watched") != null } == true
+    }.associateBy { it.optString("_id") }
+
+    /** Whether all there is of a title was watched: a film once, or each of a show's [videos] that's out, specials aside. */
+    fun seen(item: JSONObject?, videos: List<Video>, isAired: (String?) -> Boolean): Boolean {
+        if (item == null) return false
+        if (item.optString("type") == "movie") return item.state.optInt("timesWatched") > 0
+        val aired = airedEpisodes(videos, isAired)
+        return aired.isNotEmpty() && watched(item, videos).containsAll(aired.map { it.id })
+    }
+
     /** Every episode that's out, specials aside. */
     fun airedEpisodes(videos: List<Video>, isAired: (String?) -> Boolean): List<Video> =
         videos.filter { it.season > 0 && isAired(it.released) }.sortedWith(compareBy({ it.season }, { it.episode }))

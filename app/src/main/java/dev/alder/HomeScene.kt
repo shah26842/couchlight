@@ -27,15 +27,13 @@ internal fun shadeAt(at: Float, vararg stops: Pair<Float, Int>): Float {
 
 /**
  * The picture behind Home, over the whole screen. The next one melts in over it, and both go over into their own dark
- * colour where words stand on them. One that's left alone glides slowly, and other stills of the same title may follow.
+ * colour where words stand on them: on a [tall] row's page those are lower and longer than on Continue Watching. One
+ * that's left alone glides slowly, and other stills of the same title may follow.
  */
 @SuppressLint("ViewConstructor")
-internal class HomeScene(private val look: SearchLook, private val onColour: (Int) -> Unit) : FrameLayout(look.screen) {
+internal class HomeScene(private val look: SearchLook, tall: Boolean, private val onColour: (Int) -> Unit) : FrameLayout(look.screen) {
     private val pictures = Melt(look, MELT_MS)
-    // The shades stay where they are while the pictures melt: only their colour changes, and which of the two shows.
-    private val low = Shade { x, y -> 1 - (1 - shadeAt(x, 0f to 0xE0, .09f to 0x8C, .46f to 0)) * (1 - shadeAt(1 - y, 0f to 0xFA, .24f to 0xE0, .44f to 0x7A, .68f to 0)) * (1 - shadeAt(y, 0f to 0xB8, .222f to 0)) }
-    private val high = Shade { x, y -> 1 - (1 - shadeAt(x * SIDE, 0f to 0xD9, .1f to 0x80, .46f to 0)) * (1 - shadeAt(1 - y, 0f to 0xFA, .28f to 0xE6, .48f to 0x8C, .74f to 0)) * (1 - shadeAt(y, 0f to 0xA6, .204f to 0)) }
-    private var tall = false
+    private val shade = Shade(if (tall) Shades.high else Shades.low) // stays where it is while the pictures melt: only its colour changes
     private var wanted: String? = null
     private var coming: ImageView? = null
     private var recolour: ValueAnimator? = null
@@ -56,23 +54,15 @@ internal class HomeScene(private val look: SearchLook, private val onColour: (In
     init {
         setBackgroundColor(SearchLook.INK)
         addView(pictures, LayoutParams(-1, -1))
-        for (shade in listOf(high, low)) addView(shade, LayoutParams(-1, -1))
-        high.alpha = 0f
-    }
-
-    /** The shades for the full-height rows, whose words are lower and longer, or for Continue Watching. */
-    fun tall(on: Boolean) {
-        if (tall == on) return
-        tall = on
-        high.animate().alpha(if (on) 1f else 0f).setDuration(MELT_MS).start()
-        low.animate().alpha(if (on) 0f else 1f).setDuration(MELT_MS).start()
+        addView(shade, LayoutParams(-1, -1))
     }
 
     /**
      * Shows [art], or [orElse] when it can't be had. The page leaves [open] pixels of the width to it, [from] pixels from
      * the left: what a tall row covers at both sides doesn't count, and [face], a share of the picture's width, stays clear of it.
+     * The first picture comes up out of the dark if it's to be [soft]; one on a page that comes in is there with it.
      */
-    fun show(art: String?, orElse: String?, from: Int, open: Int, face: Float?, wait: Long) {
+    fun show(art: String?, orElse: String?, from: Int, open: Int, face: Float?, wait: Long, soft: Boolean = true) {
         val url = art ?: orElse
         if (url == wanted) return
         wanted = url
@@ -81,42 +71,44 @@ internal class HomeScene(private val look: SearchLook, private val onColour: (In
         load?.let(::removeCallbacks)
         coming?.tag = null
         if (url == null) return put(ImageView(look.screen), null)
-        val task = Runnable { bring(url, orElse, from - startOf(open.toFloat(), look.width.toFloat(), face)) }
+        val there = Images.cached(url, look.width, SceneArt.plain)
+        val task = Runnable { bring(url, orElse, from - startOf(open.toFloat(), look.width.toFloat(), face), soft || !there) }
         load = task
-        if (wait == 0L || Images.cached(url, look.width, SceneArt.plain)) task.run() else postDelayed(task, wait)
+        if (wait == 0L || there) task.run() else postDelayed(task, wait)
     }
 
     private var load: Runnable? = null
 
-    private fun bring(url: String, orElse: String?, shift: Float) {
+    private fun bring(url: String, orElse: String?, shift: Float, soft: Boolean) {
         val view = blank().apply { translationX = shift }
         coming = view
         Images.load(url, view, look.width, orElse = orElse, urgent = true, look = SceneArt.plain, failed = { if (wanted == url) put(view, null) }) {
-            if (wanted == url) put(view, SceneArt.colorOf(view))
+            if (wanted == url) put(view, SceneArt.colorOf(view), soft)
         }
     }
 
     private fun blank() = ImageView(look.screen).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
 
-    private fun put(view: ImageView, colour: Int?) {
+    private fun put(view: ImageView, colour: Int?, soft: Boolean = true) {
         coming = null
         picture.animate().cancel()
         picture = view
         val first = pictures.childCount == 0
         pictures.show(view)
-        if (first) { view.alpha = 0f; view.animate().alpha(1f).setDuration(MELT_MS).setInterpolator(Screen.EASE_OUT).start() }
-        paint(colour ?: SearchLook.INK)
+        if (first && soft) { view.alpha = 0f; view.animate().alpha(1f).setDuration(MELT_MS).setInterpolator(Screen.EASE_OUT).start() }
+        paint(colour ?: SearchLook.INK, atOnce = first && !soft)
         if (moving) { postOnAnimation { if (view === picture) glide(view) }; later() }
     }
 
-    private fun paint(to: Int) {
+    private fun paint(to: Int, atOnce: Boolean) {
         colour = to
         onColour(to)
         recolour?.cancel()
-        if (low.colour == to) return
-        recolour = ValueAnimator.ofObject(ArgbEvaluator(), low.colour, to).apply {
+        if (shade.colour == to) return
+        if (atOnce) { shade.colour = to; return }
+        recolour = ValueAnimator.ofObject(ArgbEvaluator(), shade.colour, to).apply {
             duration = MELT_MS
-            addUpdateListener { low.colour = it.animatedValue as Int; high.colour = low.colour }
+            addUpdateListener { shade.colour = it.animatedValue as Int }
             start()
         }
     }
@@ -196,6 +188,8 @@ internal class HomeScene(private val look: SearchLook, private val onColour: (In
         coming?.tag = null
         load?.let(::removeCallbacks)
         removeCallbacks(next)
+        recolour?.cancel()
+        shade.colour = SearchLook.INK
         stills = emptyList()
         picture.animate().cancel()
         letGo(pictures)
@@ -203,13 +197,8 @@ internal class HomeScene(private val look: SearchLook, private val onColour: (In
         picture = ImageView(look.screen)
     }
 
-    /** One colour, more or less see-through by [dark] at a share of the width and height: worked out once, small, and drawn large. */
-    private inner class Shade(dark: (Float, Float) -> Float) : View(look.screen) {
-        private val mask = Bitmap.createBitmap(W, H, Bitmap.Config.ALPHA_8).apply {
-            val alphas = java.nio.ByteBuffer.allocate(rowBytes * H)
-            for (y in 0 until H) for (x in 0 until W) alphas.put(y * rowBytes + x, (dark((x + .5f) / W, (y + .5f) / H) * 255).roundToInt().toByte())
-            copyPixelsFromBuffer(alphas)
-        }
+    /** One colour, more or less see-through as [mask] says. */
+    private inner class Shade(private val mask: Bitmap) : View(look.screen) {
         private val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG).apply { color = SearchLook.INK }
         private val all = RectF()
         var colour: Int
@@ -225,13 +214,27 @@ internal class HomeScene(private val look: SearchLook, private val onColour: (In
     }
 
     private companion object {
-        const val W = 240
-        const val H = 135
-        const val SIDE = 1920 / 1296f // the shade at the left belongs to the part of the picture that a tall row leaves free
         const val MELT_MS = 600L
         const val STAY_MS = 9_000L
         const val GLIDE_MS = 27_000L
         const val REST_MS = 4 * 60_000L
         const val NEAR = 1.09f
+    }
+}
+
+/** How dark Home's pages are at each place: worked out once, small, and drawn large. */
+private object Shades {
+    private const val W = 240
+    private const val H = 135
+    private const val SIDE = 1920 / 1296f // the shade at the left belongs to the part of the picture that a tall row leaves free
+
+    val low = mask { x, y -> 1 - (1 - shadeAt(x, 0f to 0xE0, .09f to 0x8C, .46f to 0)) * (1 - shadeAt(1 - y, 0f to 0xFA, .24f to 0xE0, .44f to 0x7A, .68f to 0)) * (1 - shadeAt(y, 0f to 0xB8, .222f to 0)) }
+    val high = mask { x, y -> 1 - (1 - shadeAt(x * SIDE, 0f to 0xD9, .1f to 0x80, .46f to 0)) * (1 - shadeAt(1 - y, 0f to 0xFA, .28f to 0xE6, .48f to 0x8C, .74f to 0)) * (1 - shadeAt(y, 0f to 0xA6, .204f to 0)) }
+
+    /** See-through by what [dark] says for a share of the width and height. */
+    private fun mask(dark: (Float, Float) -> Float) = Bitmap.createBitmap(W, H, Bitmap.Config.ALPHA_8).apply {
+        val alphas = java.nio.ByteBuffer.allocate(rowBytes * H)
+        for (y in 0 until H) for (x in 0 until W) alphas.put(y * rowBytes + x, (dark((x + .5f) / W, (y + .5f) / H) * 255).roundToInt().toByte())
+        copyPixelsFromBuffer(alphas)
     }
 }

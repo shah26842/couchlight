@@ -38,6 +38,13 @@ class HomeStageTest {
         assertEquals(0, shift(0, 0))
     }
 
+    /** The name of the next row waits at the foot of the page, and goes to the top with its own; the one after that comes in below. */
+    @Test fun aRowsNameLeadsToItsPage() {
+        fun at(away: Float) = nameAt(away, top = 45f, foot = 515f, page = 540f)
+        assertEquals(listOf(515f, 280f, 45f, -495f), listOf(1f, .5f, 0f, -1f).map(::at))
+        assertEquals("below the screen", 1055f, at(2f), .01f)
+    }
+
     /** The end of a row shows: fewer slices are left, and none after the last title. */
     @Test fun aRowRunsOut() {
         assertEquals(listOf(2, 2, 2, 1, 0), (0..4).map { slicesAfter(it, 5) })

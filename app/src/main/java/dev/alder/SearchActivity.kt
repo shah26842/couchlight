@@ -149,6 +149,9 @@ class SearchActivity : Screen() {
         super.onResume()
         if (!::menu.isInitialized) return
         updateNavTabs()
+        history = null // a title may have been watched since
+        seen.clear()
+        if (!rows.isEmpty) check()
         wall.drift(mode == Mode.SPEAK)
     }
 
@@ -556,8 +559,36 @@ class SearchActivity : Screen() {
     private fun show(titles: List<Pair<String, List<Meta>>>, more: Set<String> = emptySet()) {
         clearMessage()
         rows.show(titles, more, asked)
+        check()
         if (mode != Mode.RESULTS) open(Mode.RESULTS) else if (!menu.hasFocus() && (parked || !switch.hasFocus())) focusPage()
     }
+
+    private var history: Map<String, org.json.JSONObject>? = null // what the viewer has watched something of, by id
+    private val seen = HashMap<String, Boolean>() // whether that's all of it, by type and id
+
+    /** Finds out which of the titles were watched, from the library that's saved on this TV. */
+    private fun check() {
+        val account = authKey ?: return
+        val titles = rows.titles.filter { key(it) !in seen }
+        if (titles.isEmpty()) return
+        val known = history
+        background({ (known ?: Library.history(Stremio.savedLibrary(account).orEmpty())).let { items -> items to titles.filter { it.id in items } } }) { answer ->
+            val (items, begun) = answer.getOrNull() ?: return@background
+            history = items
+            val (films, shows) = begun.partition { it.type == "movie" }
+            for (title in titles) if (title !in begun) seen[key(title)] = false
+            for (film in films) seen[key(film)] = Library.seen(items[film.id], emptyList(), ::isEpisodeAired)
+            fun mark() { rows.watched = seen.filterValues { it }.keys.toSet() }
+            // How many episodes a show has by now is in its details.
+            for (show in shows) if (seen.put(key(show), false) == null) fullMeta(show) { full ->
+                seen[key(show)] = Library.seen(items[show.id], full.videos, ::isEpisodeAired)
+                mark()
+            }
+            mark()
+        }
+    }
+
+    private fun key(title: Meta) = "${title.type}:${title.id}"
 
     private fun clearMessage() {
         message.visibility = View.GONE

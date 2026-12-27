@@ -82,4 +82,31 @@ class WatchedToLibraryTest {
         assertTrue(Library.inList(merged(false)))
         assertFalse(Library.inList(merged(true)))
     }
+
+    /** In Search a title has its check mark by the same rule as the eye on its page. */
+    @Test fun `a film is seen once watched, a show when every episode that is out is`() {
+        val film = film()
+        assertFalse(Library.seen(null, emptyList()) { true })
+        assertFalse(Library.seen(film, emptyList()) { true })
+        film.play("tt1", 0.9)
+        assertTrue(Library.seen(film, emptyList()) { true })
+
+        fun video(season: Int, episode: Int, day: String) = Video("tt2:$season:$episode", "", season, episode, null, null, day)
+        val videos = listOf(video(0, 1, "out"), video(1, 1, "out"), video(1, 2, "out"), video(1, 3, "later"))
+        val show = show()
+        assertFalse(Library.seen(show, videos) { it == "out" })
+        Library.markWatched(show, videos, "tt2:1:1")
+        assertFalse("one is left", Library.seen(show, videos) { it == "out" })
+        Library.markWatched(show, videos, "tt2:1:2")
+        assertTrue("the special and the one to come don't count", Library.seen(show, videos) { it == "out" })
+        assertFalse("nor does a show without episodes", Library.seen(show, emptyList()) { true })
+    }
+
+    @Test fun `only what was watched is history`() {
+        val film = film()
+        val begun = show().also { Library.markWatched(it, listOf(Video("tt2:1:1", "", 1, 1, null, null, null)), "tt2:1:1") }
+        assertEquals(setOf("tt2"), Library.history(listOf(film, begun)).keys)
+        film.play("tt1", 0.9)
+        assertEquals(setOf("tt1", "tt2"), Library.history(listOf(film, begun)).keys)
+    }
 }

@@ -36,6 +36,7 @@ After that, Couchlight updates itself: **Settings › About › Updates**.
 - A Home of its own. Continue Watching fills the screen with the picture of the title in use, over small posters. The one in use is a ticket in the colour of its poster, over the episode's own picture, or another one of the film's than the one that fills the screen. It says where you stopped, or how long the next episode is. The line at the top left changes each time.
 - The apps on the TV are circles beside the clock, five at a time, one Up from Continue Watching. While the remote is there, the rest of the page is darker, and the app in use has the colour of its icon.
 - Every other row on Home has the whole screen: one title large, between the one before it and the next ones as tall slices, cut from a poster without words where a face is. The one before is nearly without colour. A row ends at its last title, which takes the place of the next ones.
+- Home's rows are pages, one below the other: Up and Down move the whole page, and the name of the next row goes from the foot of one to the top of the other.
 - **Classic** in **Settings › Profile › Home view** brings back the rows of posters. There, Continue Watching shows wide cards with the episode's own picture, or posters if you choose them.
 - Bigger posters, six across, on Shows, Movies and the classic Home.
 - Continue Watching plays at once. Hold OK for more choices.
@@ -93,7 +94,7 @@ After that, Couchlight updates itself: **Settings › About › Updates**.
 
 - In Search, press OK and talk. It listens on the page itself, or in Google's own window if the TV doesn't allow that.
 - A switch at the top goes from speaking to typing. The keyboard fills in the title while you type and lights the letters that come next.
-- Search shows a row of movies and a row of shows. Titles without a poster come last.
+- Search shows a row of movies and a row of shows. Titles without a poster come last. A check mark is on the films you watched and the shows of which you watched every episode that is out.
 - Back from the results opens the menu and leaves them as they are.
 - With your own key, Gemini finds titles from a description. A coloured spark beside your words shows that it did; a magnifying glass is the normal search. The tile at the end of each row asks it for up to 20 more. Without it, Search shows titles like the one you name, or of the genre you ask for.
 - Home shows the apps you installed on the TV, in circles, then the TV's own home screen, the Play Store, the TV's settings and quick settings. Apps that came with the TV aren't listed. Hold OK on one to move it left or right or see its info. In the classic Home they are a row above the first one, with the colour of the app in use behind it.
