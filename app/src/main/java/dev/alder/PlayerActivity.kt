@@ -62,8 +62,6 @@ import androidx.media3.ui.PlayerView
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
-import java.text.SimpleDateFormat
-import java.util.Date
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -2227,14 +2225,14 @@ class PlayerActivity : Screen() {
             clipChildren = false
             clipToPadding = false
             gravity = Gravity.CENTER_HORIZONTAL or Gravity.TOP
-            val inset = dp(PAD - 11) // a round button is 11 dp in from the edge of its cell
+            val inset = dp(PAD - CELL_SIDE)
             setPadding(inset, 0, inset, 0)
-            if (!isTrailer) addView(side(Gravity.START, buttonCell(streamButton), episodesCell, buttonCell(audioButton)))
+            if (!isTrailer) addView(side(Gravity.START, buttonCell(streamButton, edge = Gravity.START), episodesCell, buttonCell(audioButton)))
             if (!isTrailer) addView(buttonCell(startOverButton).apply { if (isLiveType(type)) visibility = View.INVISIBLE })
             addView(buttonCell(playPause, true))
             if (!isTrailer) addView(nextCell)
             if (!isTrailer) addView(if (profile == null) side(Gravity.END) else
-                side(Gravity.END, buttonCell(notForMeButton), buttonCell(likeButton)))
+                side(Gravity.END, buttonCell(likeButton), buttonCell(notForMeButton, edge = Gravity.END)))
         }
         for (button in listOf(streamButton, audioButton, startOverButton, playPause, nextButton, episodesButton, likeButton, notForMeButton))
             button.nextFocusUpId = bar.id
@@ -2367,13 +2365,15 @@ class PlayerActivity : Screen() {
         return control
     }
 
-    private fun buttonCell(control: TextView, primary: Boolean = false) = FrameLayout(this).apply {
+    /** A button with its words below: in line with its outer side at the left or right [edge] of the screen, so long ones stay on it, else in the middle. */
+    private fun buttonCell(control: TextView, primary: Boolean = false, edge: Int = Gravity.CENTER_HORIZONTAL) = FrameLayout(this).apply {
         clipChildren = false
         clipToPadding = false
         addView(control, FrameLayout.LayoutParams(dp(if (primary) 50 else 40), dp(if (primary) 50 else 40),
             Gravity.TOP or Gravity.CENTER_HORIZONTAL))
-        addView(buttonLabels.getValue(control), FrameLayout.LayoutParams(dp(160), dp(18),
-            Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(if (primary) 53 else 48) })
+        val side = if (edge == Gravity.CENTER_HORIZONTAL) 0 else dp(CELL_SIDE)
+        addView(buttonLabels.getValue(control).apply { gravity = Gravity.CENTER_VERTICAL or edge }, FrameLayout.LayoutParams(dp(160), dp(18),
+            Gravity.TOP or edge).apply { topMargin = dp(if (primary) 53 else 48); marginStart = side; marginEnd = side })
         layoutParams = LinearLayout.LayoutParams(dp(if (primary) 70 else 62), dp(76))
     }
 
@@ -2462,7 +2462,7 @@ class PlayerActivity : Screen() {
             optionsLeft.text = if (live || duration <= 0) "" else "−${clock((duration - position).coerceAtLeast(0))}"
         }
         val remaining = (duration - position).coerceAtLeast(0)
-        val end = if (duration > 0) SimpleDateFormat(if (android.text.format.DateFormat.is24HourFormat(this)) "HH:mm" else "h:mm a", Locale.getDefault()).format(Date(System.currentTimeMillis() + remaining)) else null
+        val end = if (duration > 0) timeIn(remaining) else null
         if (started) {
             pauseFacts.text = subtitle.text
             endTime.text = playerEndTime(end, isTrailer, live, getString(R.string.player_ends_at))
@@ -3484,6 +3484,7 @@ class PlayerActivity : Screen() {
         const val SKIP = 10_000L // ms a Left/Right press on the bar moves
         const val SEEK_SETTLE = 600L // ms after the last skip before seeking
         const val SKIP_SHOWN = 5_000L // ms the Skip intro pill stays for a guessed intro, whose end isn't known
+        const val CELL_SIDE = 11 // dp, from the edge of its cell to a round button
         const val SUBTITLES_TOP = 84 // dp, just under the clock and the end time
         const val NOTE_SHOWN = 7_000L // ms the "Intro skipped" note stays
         const val HIDE = 5_000L // ms the controls stay up while playing

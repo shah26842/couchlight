@@ -230,6 +230,10 @@ internal fun dialOrder(
     HeroControlFocus.NOT_FOR_ME.takeIf { marks },
 )
 
+/** How much there is to watch from [resumeAt]: of the file's own [duration] once it has been opened, else of the title's usual [runtime]. 0 when that isn't known. */
+internal fun msLeft(duration: Long, resumeAt: Long, runtime: String?): Long =
+    ((duration.takeIf { resumeAt in 1 until it } ?: runtimeMs(runtime)) - resumeAt).coerceAtLeast(0)
+
 /**
  * A button of a title's page. The main one always shows its [label], with more in [aside] and how much is watched in
  * [part]; the others show it while the remote is on them.
@@ -309,7 +313,7 @@ internal class Dial(private val look: SearchLook) : FrameLayout(look.screen) {
         private val main = choice.control == HeroControlFocus.PLAY
         private val icon = ImageView(look.screen)
         private val label = look.oneLine("", if (main) 19 else 16).apply { letterSpacing = -.015f; gravity = Gravity.CENTER_VERTICAL }
-        private val aside = look.oneLine("", 14).apply { gravity = Gravity.CENTER_VERTICAL }
+        private val aside = look.oneLine("", 14).apply { gravity = Gravity.CENTER_VERTICAL; fontFeatureSettings = "tnum" } // as wide a minute later
         private val done = Paint()
         private val face = Paint()
         private var shown = high
@@ -386,7 +390,7 @@ internal class Dial(private val look: SearchLook) : FrameLayout(look.screen) {
 
 // ---------- the page ----------
 
-/** What a title is, in one line: certificate, year, length, genres and ratings, and who made it. */
+/** What a title is, in one line with dots between: certificate, year, length, genres, ratings beside a star, and who made it. */
 @SuppressLint("ViewConstructor")
 internal class FactLine(private val look: SearchLook) : LinearLayout(look.screen) {
     private var said: Any? = null
@@ -407,8 +411,12 @@ internal class FactLine(private val look: SearchLook) : LinearLayout(look.screen
 
     private fun fill(certificate: String?, facts: List<String>, ratings: List<Pair<String, String>>, by: String?) {
         removeAllViews()
-        fun add(view: View, size: Int = -2, gap: Int = 14) =
+        fun put(view: View, size: Int = -2, gap: Int = GAP) =
             addView(view, LayoutParams(size, size).apply { if (childCount > 0) marginStart = look.of(gap) })
+        fun add(view: View, size: Int = -2) {
+            if (childCount > 0) put(look.oneLine("·", SIZE).apply { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO })
+            put(view, size)
+        }
         certificate?.let {
             add(look.oneLine(it, 12.5).apply {
                 setPadding(look.of(6), look.of(2), look.of(6), look.of(2))
@@ -418,12 +426,18 @@ internal class FactLine(private val look: SearchLook) : LinearLayout(look.screen
         facts.forEach { add(look.oneLine(it, SIZE)) }
         ratings.forEach { (source, value) ->
             add(ImageView(look.screen).apply { setImageResource(R.drawable.ic_star); setColorFilter(SearchLook.WARM) }, look.of(12))
-            add(look.oneLine("$value $source", SIZE), gap = 5)
+            // Letterboxd's are out of 5, so they say whose they are.
+            put(look.oneLine(if (source == LETTERBOXD) "$value $source" else value, SIZE).apply {
+                contentDescription = "$value ${look.screen.getString(R.string.rating_on, source)}"
+            }, gap = 5)
         }
         by?.let { add(look.oneLine(it, SIZE, SearchLook.WARM)) }
     }
 
-    private companion object { const val SIZE = 15 }
+    private companion object { // units
+        const val SIZE = 15
+        const val GAP = 7 // on each side of a dot
+    }
 }
 
 /** What stands in front of the scene: the title's logo, a line of facts and the buttons, and what's above and below. */
@@ -439,8 +453,8 @@ internal class TitleFront(private val look: SearchLook, onUp: () -> Unit, onDown
     }
     private val logo = LogoView(look.screen, centred = true)
     private val facts = FactLine(look)
-    private val above = Hint(R.drawable.ic_chevron_down, turned = true, onUp)
-    private val below = Hint(R.drawable.ic_chevron_down, turned = false, onDown)
+    private val above = PageHint(look, up = true, onUp)
+    private val below = PageHint(look, up = false, onDown)
 
     init {
         clipChildren = false
@@ -449,8 +463,8 @@ internal class TitleFront(private val look: SearchLook, onUp: () -> Unit, onDown
         addView(logo, middle(look.of(380), look.of(130), LOGO_FOOT - 130))
         addView(facts, middle(-2, look.of(20), 368))
         addView(dial, middle(-1, look.of(Dial.HIGH), 412))
-        addView(above, middle(-2, look.of(HINT), Stage.FIRST_LINE - HINT / 2)) // in line with the clock
-        addView(below, middle(-2, look.of(HINT), 540 - 14 - HINT))
+        addView(above, above.place(Stage.FIRST_LINE)) // in line with the clock
+        addView(below, below.place(540 - 14 - PageHint.HIGH / 2))
     }
 
     fun title(title: String, picture: String?) {
@@ -468,53 +482,64 @@ internal class TitleFront(private val look: SearchLook, onUp: () -> Unit, onDown
     /** The names of the pages above and below; null when there's none. */
     fun around(up: String?, down: String?) { above.say(up); below.say(down) }
 
-    private inner class Hint(icon: Int, turned: Boolean, open: () -> Unit) : LinearLayout(look.screen) {
-        private val words = SoftWords(look, 12)
-        private val arrow = ImageView(look.screen)
-
-        init {
-            gravity = Gravity.CENTER_VERTICAL
-            arrow.setImageResource(icon)
-            if (turned) arrow.rotation = 180f
-            addView(arrow, LayoutParams(look.of(15), look.of(15)))
-            addView(words, LayoutParams(-2, -2).apply { marginStart = look.of(5) - words.room; marginEnd = -words.room })
-            tint(null)
-            visibility = GONE
-            setOnClickListener { open() }
-            isFocusable = false // the arrow that points there opens it
-        }
-
-        fun tint(page: Int?) {
-            words.glow = page
-            arrow.setColorFilter(SoftWords.quiet(page))
-        }
-
-        fun say(name: String?) { words.text = name.orEmpty(); visibility = if (name == null) GONE else VISIBLE }
-    }
-
     private companion object {
         const val LOGO_FOOT = 348 // units
-        const val HINT = 42 // with the room around it
     }
+}
+
+/** An arrow with the name of the page above or below. */
+@SuppressLint("ViewConstructor")
+internal class PageHint(private val look: SearchLook, up: Boolean, open: () -> Unit) : LinearLayout(look.screen) {
+    private val words = SoftWords(look, 12)
+    private val arrow = ImageView(look.screen)
+
+    init {
+        gravity = Gravity.CENTER_VERTICAL
+        arrow.setImageResource(R.drawable.ic_chevron_down)
+        if (up) arrow.rotation = 180f
+        addView(arrow, LayoutParams(look.of(15), look.of(15)))
+        addView(words, LayoutParams(-2, -2).apply { marginStart = look.of(5) - words.room; marginEnd = -words.room })
+        tint(null)
+        visibility = GONE
+        setOnClickListener { open() }
+        isFocusable = false // the arrow that points there opens it
+    }
+
+    /** In the colour of the [page] it's on. */
+    fun tint(page: Int?) {
+        words.glow = page
+        arrow.setColorFilter(SoftWords.quiet(page))
+    }
+
+    var name: String? = null
+        private set
+
+    /** Nothing at all without a [name]. */
+    fun say(name: String?) { this.name = name; words.text = name.orEmpty(); visibility = if (name == null) GONE else VISIBLE }
+
+    /** In the middle of the screen, with its own middle [at] units down. */
+    fun place(at: Int) = FrameLayout.LayoutParams(-2, look.of(HIGH), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = look.of(at - HIGH / 2) }
+
+    companion object { const val HIGH = 42 } // units, with the room around it
 }
 
 /** The short lines at the right edge, one for each page above each other: the long one is where you are. */
 @SuppressLint("ViewConstructor")
 internal class PageMarks(private val look: SearchLook) : View(look.screen) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val lengths = List(3) { Slide() }
-    private var there = listOf(false, false, false)
+    private val lengths = List(MOST) { Slide() }
+    private var pages = 0
     private var at = -1
     private var glide: ValueAnimator? = null
 
     init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
 
-    /** [there] says which of the three pages there are, from the top; [at] is the one that shows. */
-    fun show(there: List<Boolean>, at: Int) {
-        if (there == this.there && at == this.at) return
-        val first = this.at < 0 || there != this.there
-        this.there = there; this.at = at
-        visibility = if (there.count { it } > 1) VISIBLE else INVISIBLE
+    /** [at] is the one of the [pages] that shows, from the top. */
+    fun show(pages: Int, at: Int) {
+        if (pages == this.pages && at == this.at) return
+        val first = pages != this.pages
+        this.pages = pages; this.at = at
+        visibility = if (pages > 1) VISIBLE else INVISIBLE
         lengths.forEachIndexed { i, length -> length.aim(if (i == at) 1f else 0f, first) }
         glide?.cancel()
         glide = ValueAnimator.ofFloat(0f, 1f).apply {
@@ -527,10 +552,10 @@ internal class PageMarks(private val look: SearchLook) : View(look.screen) {
     }
 
     override fun onDraw(canvas: Canvas) {
-        val shown = lengths.indices.filter { there[it] }
+        val shown = 0 until pages
         val gap = look.of(6)
         fun high(i: Int) = look.of(14) + look.of(18) * lengths[i].now
-        var y = (height - shown.sumOf { high(it).toDouble() }.toFloat() - gap * (shown.size - 1)) / 2
+        var y = (height - shown.sumOf { high(it).toDouble() }.toFloat() - gap * (pages - 1)) / 2
         val round = width / 2f
         for (i in shown) {
             val on = lengths[i].now
@@ -545,5 +570,8 @@ internal class PageMarks(private val look: SearchLook) : View(look.screen) {
         topMargin = (look.height - look.of(HIGH)) / 2; rightMargin = look.of(20)
     }
 
-    companion object { const val HIGH = 80 }
+    private companion object {
+        const val MOST = 4 // pages
+        const val HIGH = 100 // units
+    }
 }

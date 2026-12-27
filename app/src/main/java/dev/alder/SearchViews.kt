@@ -1039,7 +1039,7 @@ internal class TitleRows(
         private val picture = ImageView(look.screen).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
         private val logo = LogoView(look.screen)
         private val name = look.words(meta.name, 24 * larger).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END; gravity = Gravity.BOTTOM }
-        private val line = look.oneLine(look.screen.factsOf(meta), 12.5 * larger)
+        private val line = look.oneLine("", 12.5 * larger).apply { text = look.screen.factsOf(meta) }
         private val about = look.words(meta.description.orEmpty(), 12.5 * larger, 0xDBFBF7F0.toInt(), bold = false).apply {
             maxLines = lines
             ellipsize = TextUtils.TruncateAt.END

@@ -43,13 +43,10 @@ internal class Melt(look: SearchLook, private val ms: Long = SearchLook.GLIDE_MS
     }
 }
 
-/** What comes up over a title's page and takes the arrows: its episodes, titles like it, or a person's titles. */
+/** What comes up over a title's page and takes the arrows: its story, its episodes, titles like it, or a person's titles. */
 internal abstract class Stage(protected val look: SearchLook) : FrameLayout(look.screen) {
     /** How far down the middle of its first line is, in units: the page's clock goes there. */
     open val firstLine = FIRST_LINE
-
-    /** The arrow that leads back to the title's page, where there's nothing further that way here. */
-    open val back = KeyEvent.KEYCODE_DPAD_UP
 
     /** The colour around the clock's digits; none on a black bar. */
     open val glow: Int? = null
@@ -57,14 +54,14 @@ internal abstract class Stage(protected val look: SearchLook) : FrameLayout(look
     /** Puts the remote where it was here, or at the start. */
     abstract fun focus(): Boolean
 
-    /** One step with the remote; false when there's nothing further that way. */
+    /** One step with the remote; false when there's nothing further that way: up and down then lead to the next page. */
     abstract fun step(code: Int): Boolean
 
     companion object { const val FIRST_LINE = 41 } // where the clock is on every other page
 }
 
 /**
- * What lies below a title's page: its episodes or titles like it, over the soft picture of whatever the remote is on.
+ * A title's episodes or the titles like it, over the soft picture of whatever the remote is on.
  * With a [name] there's a black bar on top, for what passes below it. It has the title's logo at the left, and the page's
  * clock moves to its middle, at the right.
  */

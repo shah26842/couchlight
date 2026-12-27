@@ -41,10 +41,12 @@ internal class Story(
  * The face with the remote widens and says who it is; OK opens what they've been in.
  */
 @SuppressLint("ViewConstructor")
-internal class StoryPage(look: SearchLook, name: String, logo: String?, private val onOpen: (CastMember) -> Unit) : Stage(look) {
+internal class StoryPage(look: SearchLook, name: String, logo: String?, onUp: () -> Unit, private val onOpen: (CastMember) -> Unit) : Stage(look) {
     private val inset = look.of(48)
     private val art = ImageView(look.screen).apply { scaleType = ImageView.ScaleType.CENTER_CROP; alpha = 0f }
     private val words = look.words("", 20).apply { ellipsize = TextUtils.TruncateAt.END; letterSpacing = -.012f }
+    private val title = look.oneLine(name, NAME).apply { gravity = Gravity.CENTER_VERTICAL; letterSpacing = -.02f }
+    private val above = PageHint(look, up = true, onUp)
     private val facts = FactLine(look)
     private val score = LinearLayout(look.screen).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL or Gravity.RIGHT }
     private var faces = emptyList<Face>()
@@ -53,7 +55,6 @@ internal class StoryPage(look: SearchLook, name: String, logo: String?, private 
     private var glide: ValueAnimator? = null
     private var picture: String? = null
 
-    override val back = KeyEvent.KEYCODE_DPAD_DOWN
     override val glow get() = SceneArt.colorOf(art)
 
     init {
@@ -63,7 +64,7 @@ internal class StoryPage(look: SearchLook, name: String, logo: String?, private 
         noHighlight()
         descendantFocusability = FOCUS_AFTER_DESCENDANTS
         addView(art, LayoutParams(-1, -1))
-        val title = look.oneLine(name, 25).apply { gravity = Gravity.CENTER_VERTICAL; letterSpacing = -.02f }
+        addView(above, above.place(FIRST_LINE))
         addView(title, LayoutParams(look.of(700), look.of(40)).apply { leftMargin = inset; topMargin = look.of(FIRST_LINE - 20) })
         // The name in plain words, in the colour of the logo, which is here already: the title's page shows it at this size.
         val its = ImageView(look.screen)
@@ -87,13 +88,27 @@ internal class StoryPage(look: SearchLook, name: String, logo: String?, private 
         fun line(value: String, size: Number, top: Number) = score.addView(look.oneLine(value, size), LinearLayout.LayoutParams(-2, -2).apply { topMargin = look.of(top) })
         story.ratings.forEachIndexed { i, (source, value) ->
             if (i == 0) {
-                line(value, 66, 0)
-                (score.getChildAt(0) as android.widget.TextView).letterSpacing = -.05f
-                line(look.screen.getString(R.string.rating_on, source), 14, 2)
+                val imdb = source != LETTERBOXD
+                line("", 66, 0)
+                (score.getChildAt(0) as android.widget.TextView).run { letterSpacing = -.05f; text = if (imdb) withStars("$source $value", look.screen, .4f) else value }
+                if (!imdb) line(look.screen.getString(R.string.rating_on, source), 14, 2)
             } else line("$value ${look.screen.getString(R.string.rating_on, source)}", 14, 4)
         }
         story.awards?.let { line(it, 13, 5) }
         faces(story.people)
+    }
+
+    /** The [name] of the page above, at the top in the middle; null when there's none. A long title then has smaller letters. */
+    fun above(name: String?) {
+        if (above.name == name) return
+        above.say(name)
+        above.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED)
+        val room = if (name == null) look.of(700) else (look.width - above.measuredWidth) / 2 - inset - look.of(18)
+        for (size in NAME downTo 16 step 3) {
+            title.setTextSize(TypedValue.COMPLEX_UNIT_PX, look.of(size).toFloat())
+            if (title.paint.measureText(title.text.toString()) <= room) break
+        }
+        if (title.layoutParams.width != room) { title.layoutParams.width = room; title.requestLayout() }
     }
 
     /** The whole story: a long one in smaller words. */
@@ -120,6 +135,7 @@ internal class StoryPage(look: SearchLook, name: String, logo: String?, private 
         art.alpha = 0f
         Images.load(url, art, look.width, look = SceneArt.story(look.width, look.height)) {
             art.animate().alpha(1f).setDuration(SearchLook.GLIDE_MS).start()
+            above.tint(glow)
             onLight?.invoke()
         }
     }
@@ -146,7 +162,7 @@ internal class StoryPage(look: SearchLook, name: String, logo: String?, private 
         when (code) {
             KeyEvent.KEYCODE_DPAD_LEFT -> go(at - 1)
             KeyEvent.KEYCODE_DPAD_RIGHT -> go(at + 1)
-            KeyEvent.KEYCODE_DPAD_DOWN -> return false
+            else -> return false
         }
         return true
     }
@@ -202,7 +218,11 @@ internal class StoryPage(look: SearchLook, name: String, logo: String?, private 
             role?.let { short.addView(look.words(it, 12, bold = false).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = look.of(2) }) }
             addView(short, LayoutParams(slim - look.of(17), -2, Gravity.BOTTOM).apply { leftMargin = look.of(10); bottomMargin = look.of(11) })
             full.setPadding(look.of(14), 0, look.of(10), 0)
-            full.addView(look.oneLine(person.name, if (person.name.length > 20) 15 else 17, SearchLook.INK).apply { letterSpacing = -.02f })
+            full.addView(look.oneLine(person.name, 17, SearchLook.INK).apply {
+                letterSpacing = -.02f
+                val over = paint.measureText(person.name) / (wide - full.paddingLeft - full.paddingRight)
+                if (over > 1) setTextSize(TypedValue.COMPLEX_UNIT_PX, maxOf(textSize / over * .99f, look.of(13).toFloat())) // a long name whole
+            })
             role?.let { full.addView(look.oneLine(if (person.isDirector) it else look.screen.getString(R.string.person_role, it), 13, SearchLook.INK, bold = false), LinearLayout.LayoutParams(-2, -2).apply { topMargin = look.of(2) }) }
             full.addView(look.oneLine(look.screen.getString(R.string.person_open), 12, SearchLook.INK), LinearLayout.LayoutParams(-2, -2).apply { topMargin = look.of(3) })
             addView(full, LayoutParams(wide, said, Gravity.BOTTOM))
@@ -250,6 +270,7 @@ internal class StoryPage(look: SearchLook, name: String, logo: String?, private 
     }
 
     private companion object { // units
+        const val NAME = 25
         const val TOP = 68
         const val ROW = 248
         const val HIGH = 246

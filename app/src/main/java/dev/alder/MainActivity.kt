@@ -507,10 +507,7 @@ class MainActivity : Screen() {
     private fun endsAt(item: Item): String? {
         if (item.live) return null
         val length = if (item.resumeAt > 0 && item.progress > 0f) (item.resumeAt / item.progress).toLong() else runtimeMs(metas[item.id]?.runtime)
-        val left = length - item.resumeAt
-        if (length <= 0 || left <= 0) return null
-        val pattern = if (android.text.format.DateFormat.is24HourFormat(this)) "HH:mm" else "h:mm a"
-        return getString(R.string.player_ends_at, java.text.SimpleDateFormat(pattern, java.util.Locale.getDefault()).format(java.util.Date(System.currentTimeMillis() + left)))
+        return endsIn(length - item.resumeAt)
     }
 
     /** The new Home has more than one picture behind [card], so there it isn't of frosted glass. */

@@ -58,8 +58,9 @@ After that, Couchlight updates itself: **Settings › About › Updates**.
 - What you watch goes into My library by itself: a film once it counts as watched, a show from its first watched episode. Not for me keeps a title out, or takes it out.
 - Mark a film, one episode or a whole show as watched, and undo it.
 - Seasons lie under each other, and the open one is a row of episode cards. Each card has the colour of its own picture, and the one in use opens wide, with the story. Up and Down go through the seasons, Left and Right through the episodes. An episode without a picture gets a colour and its number.
-- A title's page has three parts above each other. In the middle are the logo and the buttons, over stills from the film that glide by and melt into each other. Up opens the story and the cast, Down the episodes or More like this. Lines at the right edge show which part you're on.
-- Play and Resume name the season and episode that they open, and how much is left. Beside them is the trailer, or Start over once a title is half watched.
+- A title's page has parts above each other. On the one that opens first are the logo and the buttons, over stills from the film that glide by and melt into each other. Up opens the story and the cast, Down a show's episodes or More like this for a film. A show has More like this above the story. Lines at the right edge show which part you're on.
+- Play and Resume name the season and episode that they open, and say when it ends. Beside them is the trailer, or Start over once a title is half watched.
+- One line says what the title is, with dots between: certificate, year, seasons, the length (a show's is its usual episode's), genres and the rating beside a star.
 - The story page has the whole story, the rating, what the title has won and the faces of the cast.
 - Watched episodes have a check mark, and each season shows how many are watched. Hold OK on an episode for the source and for marking it, the ones before it or its season as watched.
 - More like this is one row of large posters under the title's name. The one in use opens wide, with its logo, facts and story.
@@ -84,7 +85,7 @@ After that, Couchlight updates itself: **Settings › About › Updates**.
 - An Episodes button with pictures, and the episode's year.
 - The end time in 24-hour style when the TV's clock is.
 - Only two labels, after a dot: the resolution, and the video and audio format.
-- Play in the middle between Start over (new) and Next, Like and Not for me at the right end, the other buttons at the left end, without separators.
+- Play in the middle between Start over (new) and Next, Like, then Not for me, at the right end, the other buttons at the left end, without separators.
 - In Audio & subtitles only the remote's place is filled in: a line marks the open tab, a dot the active choice. The remote stays in that window, and the controls stay hidden behind it.
 - Like and Not for me, instead of playback speed and info.
 - Playback pauses when the TV goes off or you go to another app, and waits for you to press Play.

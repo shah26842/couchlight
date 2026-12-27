@@ -3,6 +3,7 @@ package dev.alder
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
+import android.graphics.drawable.Drawable
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.ReplacementSpan
@@ -44,6 +45,28 @@ internal fun withTags(line: String): CharSequence {
 /** Where the names of ratings stand in [line], each before its number. */
 internal fun tagsIn(line: String): List<IntRange> = Regex("""(IMDb|$LETTERBOXD)(?= \d)""").findAll(line).map { it.range }.toList()
 
+/** [line] with a star where it says IMDb before a rating; Letterboxd's, which is out of 5, keeps its name. Read aloud, it's still the name. */
+internal fun withStars(line: String, screen: Screen, size: Float = .82f): CharSequence {
+    val at = tagsIn(line).filter { line.startsWith("IMDb", it.first) }.ifEmpty { return line }
+    val star = screen.getDrawable(R.drawable.ic_star)?.mutate()?.apply { setTint(SearchLook.WARM) } ?: return line
+    return SpannableString(line).apply { for (r in at) setSpan(RatingStar(star, size), r.first, r.last + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
+}
+
+/** In line with the middle of the numbers beside it, whose [size] it has a part of. */
+private class RatingStar(private val star: Drawable, private val size: Float) : ReplacementSpan() {
+    override fun getSize(paint: Paint, text: CharSequence, start: Int, end: Int, fm: Paint.FontMetricsInt?): Int {
+        if (fm != null) paint.getFontMetricsInt(fm)
+        return (paint.textSize * size).roundToInt()
+    }
+
+    override fun draw(canvas: Canvas, text: CharSequence, start: Int, end: Int, x: Float, top: Int, y: Int, bottom: Int, paint: Paint) {
+        val side = (paint.textSize * size).roundToInt()
+        val head = (y - paint.textSize * RatingTag.CAPITALS / 2 - side / 2f).roundToInt()
+        star.setBounds(x.roundToInt(), head, x.roundToInt() + side, head + side)
+        star.draw(canvas)
+    }
+}
+
 /** Warm letters in a thin warm frame, a little taller than the words beside it. */
 private class RatingTag : ReplacementSpan() {
     private val glass = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Screen.GLASS }
@@ -67,7 +90,7 @@ private class RatingTag : ReplacementSpan() {
         canvas.drawText(text, start, end, x + SIDE * size, middle + letters.textSize * CAPITALS / 2, letters)
     }
 
-    private companion object {
+    companion object {
         const val CAPITALS = .727f // their height in Inter, of the size of the letters
         const val LETTERS = .82f
         const val HALF = .56f // of its height

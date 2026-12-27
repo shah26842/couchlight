@@ -387,7 +387,7 @@ internal class PersonYears(look: SearchLook, private val person: CastMember, yea
             ellipsize = TextUtils.TruncateAt.END
             setLineSpacing(look.of(21) - paint.getFontMetricsInt(null).toFloat(), 1f)
         }
-        private val facts = look.oneLine(look.screen.factsOf(meta), 14)
+        private val facts = look.oneLine("", 14).apply { text = look.screen.factsOf(meta) }
         private var filled = false
         private val ask = Runnable {
             if (!isAttachedToWindow) return@Runnable // the remote went on

@@ -16,6 +16,23 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
+## 2.48
+
+### New
+
+- **More like this, for shows.** On a show's page, go up past **Story and cast** to find shows like it.
+
+### Easier to use
+
+- **When does it end?** On a title's page, **Play** and **Resume** say what time you'll be done. For a show they also name the season and the episode.
+- **How long is an episode?** A show's page has it after the number of seasons.
+- **A star and a number.** On a title's page, on people's pages and in **Search**, that's all a rating is now, with dots between the facts.
+- **Like comes first.** In the player, **Like** is now left of **Not for me**, as it is on a title's page.
+
+### Fixes
+
+- **Story and cast** shows long names whole.
+
 ## 2.47
 
 ### Easier to use

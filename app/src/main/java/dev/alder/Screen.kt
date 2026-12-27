@@ -868,6 +868,13 @@ abstract class Screen : Activity() {
         }
     }
 
+    /** "Ends 8:50 PM", for something with [left] ms to go; null when that isn't known. */
+    protected fun endsIn(left: Long): String? = if (left <= 0) null else getString(R.string.player_ends_at, timeIn(left))
+
+    /** The time of day in [ms] from now, as the clocks show it. */
+    protected fun timeIn(ms: Long): String = java.text.SimpleDateFormat(if (android.text.format.DateFormat.is24HourFormat(this)) "HH:mm" else "h:mm a",
+        java.util.Locale.getDefault()).format(java.util.Date(System.currentTimeMillis() + ms))
+
     protected fun isInside(v: View, parent: View): Boolean = generateSequence(v) { it.parent as? View }.any { it === parent }
 
     /**
@@ -946,12 +953,12 @@ abstract class Screen : Activity() {
     }
 
     /** Year, genre, length and ratings of a title in a row. */
-    internal fun factsOf(meta: Meta): String {
+    internal fun factsOf(meta: Meta): CharSequence {
         val length = if (hasEpisodes(meta.type, meta.videos)) {
             meta.videos.map { it.season }.filter { it > 0 }.distinct().size.takeIf { it > 0 }?.let { plural(R.plurals.seasons, it) }
         } else meta.runtime
-        return (listOfNotNull(meta.year, meta.genres.firstOrNull(), length) +
-            shownRatings(Settings.ratings(this), meta.rating, null).map { (source, value) -> "$source $value" }).joinToString("  ·  ") { "\u2068$it\u2069" } // each stays whole in Arabic
+        return withStars((listOfNotNull(meta.year, meta.genres.firstOrNull(), length) +
+            shownRatings(Settings.ratings(this), meta.rating, null).map { (source, value) -> "$source $value" }).joinToString(DOT) { "\u2068$it\u2069" }, this) // each stays whole in Arabic
     }
 
     private val fullMetas = HashMap<String, Meta>()

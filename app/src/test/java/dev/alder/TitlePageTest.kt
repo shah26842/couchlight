@@ -35,6 +35,18 @@ class TitlePageTest {
         assertEquals(listOf(LIST, PLAY, TRAILER, LIKE, NOT_FOR_ME), order(waiting = true, watched = false)) // before the premiere
     }
 
+    /** What "Ends 8:50 PM" on the main button is reckoned from. */
+    @Test
+    fun whatIsLeftComesFromTheFileOnceItWasOpenedAndElseFromTheUsualLength() {
+        val minute = 60_000L
+        assertEquals(155 * minute, msLeft(0, 0, "2h 35m"))
+        assertEquals(49 * minute, msLeft(30 * minute, 0, "49 min")) // a new episode: the 30 minutes were another one's
+        assertEquals(26 * minute, msLeft(52 * minute, 26 * minute, "49 min"))
+        assertEquals(23 * minute, msLeft(0, 26 * minute, "49 min"))
+        assertEquals(0, msLeft(0, 0, null))
+        assertEquals(0, msLeft(0, 60 * minute, "49 min"))
+    }
+
     @Test
     fun awardsAreReadFromTheLine() {
         assertEquals(Awards(6, 177, 299), awardsIn("Won 6 Oscars. 177 wins & 299 nominations total"))

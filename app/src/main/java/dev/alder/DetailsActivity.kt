@@ -120,7 +120,7 @@ class DetailsActivity : Screen() {
         val look = SearchLook(this)
         heroArt = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP; alpha = 0f }
         scene = LivingScene(this).apply { onCover = { heroArt.visibility = View.INVISIBLE } }
-        front = TitleFront(look, onUp = { turnTo(above()) }, onDown = { turnTo(below()) })
+        front = TitleFront(look, onUp = { turn(-1) }, onDown = { turn(1) })
         hero = FrameLayout(this).apply { clipChildren = false; addView(front, FrameLayout.LayoutParams(-1, -1)) }
         clock = SoftClock(this)
         marks = PageMarks(look)
@@ -149,7 +149,7 @@ class DetailsActivity : Screen() {
             if (richCast.none { it.tmdbId != null }) richCast = m.castMembers // else the names with their faces are here already
             certificate = m.certification ?: certificate
             refresh()
-            if (!hasEpisodes(type, m.videos) && !similarRequested) { similarRequested = true; loadSimilar() }
+            if (!similarRequested) { similarRequested = true; loadSimilar() }
             loadRichCast()
             loadExtras()
             if (!certificateRequested && certificate == null && m.id.startsWith("tt")) {
@@ -217,12 +217,22 @@ class DetailsActivity : Screen() {
 
     override fun onStart() {
         super.onStart()
-        if (::scene.isInitialized) scene.move(page == null)
+        if (!::scene.isInitialized) return
+        scene.move(page == null)
+        root.post(minute)
     }
 
     override fun onStop() {
-        if (::scene.isInitialized) scene.move(false)
+        if (::scene.isInitialized) { scene.move(false); root.removeCallbacks(minute) }
         super.onStop()
+    }
+
+    /** The main button says when the title would end, so it goes on with the clock. */
+    private val minute = object : Runnable {
+        override fun run() {
+            meta?.let { front.dial.show(choices(it)) }
+            root.postDelayed(this, 60_000 - System.currentTimeMillis() % 60_000)
+        }
     }
 
     // ---------- the title ----------
@@ -268,17 +278,18 @@ class DetailsActivity : Screen() {
             return
         }
         val seasons = m.videos.map { it.season }.filter { it > 0 }.distinct().size.takeIf { episodic && it > 0 }?.let(::seasons)
+        val facts = listOfNotNull(m.year, seasons, m.runtime) // a show's length is its usual episode's
         val ratings = shownRatings(Settings.ratings(this), m.rating, letterboxdScore)
-        front.facts(certificate, listOfNotNull(m.year, seasons ?: m.runtime), m.genres.take(3), ratings)
+        front.facts(certificate, facts, m.genres.take(3), ratings)
         front.dial.show(choices(m))
         val people = peopleInOrder(richCast.ifEmpty { m.directors.map { CastMember(it, role = "director") } + m.castMembers })
         val directors = people.filter { it.isDirector }.map { it.name }
         val creators = extras?.creators.orEmpty().take(2)
         if (!::story.isInitialized) {
-            story = underneath(StoryPage(SearchLook(this), m.name, m.logo ?: Images.logoFor(metaId), ::showFilmography))
+            story = underneath(StoryPage(SearchLook(this), m.name, m.logo ?: Images.logoFor(metaId), onUp = { turn(-1) }, ::showFilmography))
             story.onLight = ::glow
         }
-        story.show(Story(m.description, certificate, listOfNotNull(m.year, m.runtime, seasons), m.genres.take(3),
+        story.show(Story(m.description, certificate, facts, m.genres.take(3),
             by = when {
                 episodic -> creators.ifEmpty { null }?.let { getString(R.string.created_by, it.joinToString(", ")) }
                 else -> directors.ifEmpty { null }?.let { getString(R.string.directed_by, it.joinToString(", ")) }
@@ -327,12 +338,12 @@ class DetailsActivity : Screen() {
                 val airDate = airDay(unairedNext.released) ?: getString(R.string.details_airs_soon)
                 return Choice(HeroControlFocus.PLAY, getString(R.string.action_episodes), R.drawable.ic_chevron_down,
                     aside = getString(if (airedVideos.isEmpty()) R.string.details_premiere else R.string.details_up_to_date,
-                        unairedNext.season, unairedNext.episode, airDate)) { turnTo(below()) }
+                        unairedNext.season, unairedNext.episode, airDate)) { turn(1) }
             }
             val duration = item?.optJSONObject("state")?.optLong("duration") ?: 0L
             val number = episode?.let { "S${it.season} E${it.episode}" }
             return Choice(HeroControlFocus.PLAY, getString(if (resumeAt > 0) R.string.action_resume else R.string.action_play), R.drawable.ic_play,
-                aside = listOfNotNull(number, timeLeft(duration, resumeAt) ?: m.runtime.takeIf { number == null }).joinToString(DOT).ifEmpty { null },
+                aside = listOfNotNull(number, endsIn(msLeft(duration, resumeAt, m.runtime))).joinToString(DOT).ifEmpty { null },
                 part = if (resumeAt > 0 && duration > 0) resumeAt.toFloat() / duration else 0f,
                 // Held OK: every source, to choose one by hand.
                 hold = { openSources(videoId, startOver = false, pick = true) }) { openSources(videoId, startOver = false) }
@@ -469,24 +480,33 @@ class DetailsActivity : Screen() {
 
     // ---------- the pages above and below, and a person's titles ----------
 
-    private fun above(): Stage? = if (::story.isInitialized) story else null
-    private fun below(): Stage? = if (episodic) { if (::guide.isInitialized) guide else null } else if (::similar.isInitialized) similar else null
+    /** The pages from top to bottom; null is the title's own. What's like a film is below it, and above the story of a show, which has its episodes there. */
+    private fun pages(): List<Stage?> {
+        val like = if (::similar.isInitialized) similar else null
+        val episodes = if (::guide.isInitialized) guide else null
+        return listOfNotNull(like.takeIf { episodic }, if (::story.isInitialized) story else null) + listOf(null) + listOfNotNull(if (episodic) episodes else like)
+    }
+
     private val stage: Stage? get() = if (filmographyOpen) filmography else page
 
     /** The page's colour around the clock's digits; none on the black bar of a stage. */
     private fun glow() { clock.glow = stage.let { if (it == null) SceneArt.colorOf(heroArt) else it.glow } }
 
-    /** The lines at the right edge, and what the arrows on the title's page lead to. */
+    /** The lines at the right edge, and what the arrows lead to. */
     private fun mark() {
-        front.around(getString(R.string.details_story_and_cast).takeIf { above() != null },
-            below()?.let { getString(if (episodic) R.string.action_episodes else R.string.details_more_like_this) })
-        val at = if (page == null) 1 else if (page === above()) 0 else 2
-        marks.show(listOf(above() != null, true, below() != null), at)
+        val pages = pages()
+        fun name(at: Int) = pages.getOrNull(at)?.let {
+            getString(when (it) { is StoryPage -> R.string.details_story_and_cast; is SeasonRows -> R.string.action_episodes; else -> R.string.details_more_like_this })
+        }
+        val title = pages.indexOf(null)
+        front.around(name(title - 1), name(title + 1))
+        if (::story.isInitialized) story.above(name(pages.indexOf(story) - 1))
+        marks.show(pages.size, pages.indexOf(page))
         val look = SearchLook(this)
-        // Up there the faces go on to the edge, so the lines are beside the story. The cards below take the whole width: there they go.
-        val y = if (at == 0) look.of(158f) - look.height / 2f else 0f
+        // The faces go on to the edge, so there the lines are beside the story. Rows of cards take the whole width: there they go.
+        val y = if (page is StoryPage) look.of(158f) - look.height / 2f else 0f
         marks.animate().translationY(y).alpha(if (filmographyOpen) 0f else 1f).setStartDelay(0).setDuration(SearchLook.GLIDE_MS).setInterpolator(SearchLook.GLIDE)
-            .withEndAction { if (page != null && at == 2) marks.animate().alpha(0f).setStartDelay(700).setDuration(ENTER_MS).start() }.start()
+            .withEndAction { if (page is TitleStage) marks.animate().alpha(0f).setStartDelay(700).setDuration(ENTER_MS).start() }.start()
     }
 
     /** The clock is in line with what's at the top of the page: the logo, or the name of the page above. */
@@ -495,41 +515,46 @@ class DetailsActivity : Screen() {
 
     private fun clockShift(top: Int, bottom: Int) = SearchLook(this).of(stage?.firstLine ?: Stage.FIRST_LINE) - (top + bottom) / 2f
 
-    /** The other page comes in from where it is, and the title goes out the other way with its scene a little behind. */
-    private fun turnTo(next: Stage?) {
-        if (next == null || page != null || filmographyOpen) return
-        page = next
-        val way = if (next === above()) -1f else 1f
-        val high = resources.displayMetrics.heightPixels
-        scene.move(false)
-        if (next === above()) story.light(extras?.stills.orEmpty().let { it.getOrNull(2) ?: it.getOrNull(1) } ?: meta?.background ?: initialArt ?: poster) // the first still is often the page's own
-        next.animate().cancel()
-        next.visibility = View.VISIBLE
-        next.alpha = 1f
-        next.translationY = way * high
-        next.enter(TURN_MS).setInterpolator(SearchLook.GLIDE).translationY(0f).withEndAction {
-            if (page === next) for (view in listOf(hero, scene, heroArt)) view.visibility = View.INVISIBLE
-        }.start()
-        hero.enter(TURN_MS).setInterpolator(SearchLook.GLIDE).translationY(-way * high).start()
-        scene.enter(TURN_MS).setInterpolator(SearchLook.GLIDE).translationY(-way * high * BEHIND).start()
-        next.focus()
-        glow()
-        placeClock()
-        mark()
+    /** To the page above this one, with [way] -1, or below it, if there is one. */
+    private fun turn(way: Int) {
+        val pages = pages()
+        val to = pages.indexOf(page) + way
+        if (!filmographyOpen && to in pages.indices) turnTo(pages[to])
     }
 
-    private fun turnBack() {
-        val last = page ?: return
-        page = null
-        val way = if (last === above()) -1f else 1f
+    /** [next], or the title's own page, comes in from where it is, and this one goes out the other way. The title's scene stays a little behind. */
+    private fun turnTo(next: Stage?) {
+        val last = page
+        if (next === last) return
+        page = next
+        val pages = pages()
+        val way = if (pages.indexOf(next) < pages.indexOf(last)) -1f else 1f
         val high = resources.displayMetrics.heightPixels
-        hero.visibility = View.VISIBLE
-        scene.visibility = View.VISIBLE
-        if (!scene.covers) heroArt.visibility = View.VISIBLE
-        front.dial.take()
-        last.enter(TURN_MS).setInterpolator(SearchLook.GLIDE).translationY(way * high).withEndAction { last.visibility = View.GONE }.start()
-        hero.enter(TURN_MS).setInterpolator(SearchLook.GLIDE).translationY(0f).start()
-        scene.enter(TURN_MS).setInterpolator(SearchLook.GLIDE).translationY(0f).withEndAction { if (page == null) scene.move(true) }.start()
+        val from = (last ?: hero).translationY + way * high // right after this one, also when that was still moving
+        if (last == null) {
+            scene.move(false)
+            hero.enter(TURN_MS).setInterpolator(SearchLook.GLIDE).translationY(-way * high).start()
+            scene.enter(TURN_MS).setInterpolator(SearchLook.GLIDE).translationY(-way * high * BEHIND).start()
+        } else last.enter(TURN_MS).setInterpolator(SearchLook.GLIDE).translationY(-way * high)
+            .withEndAction { if (page !== last) last.visibility = View.GONE }.start()
+        if (next == null) {
+            hero.visibility = View.VISIBLE
+            scene.visibility = View.VISIBLE
+            if (!scene.covers) heroArt.visibility = View.VISIBLE
+            front.dial.take()
+            hero.enter(TURN_MS).setInterpolator(SearchLook.GLIDE).translationY(0f).start()
+            scene.enter(TURN_MS).setInterpolator(SearchLook.GLIDE).translationY(0f).withEndAction { if (page == null) scene.move(true) }.start()
+        } else {
+            if (next is StoryPage) next.light(extras?.stills.orEmpty().let { it.getOrNull(2) ?: it.getOrNull(1) } ?: meta?.background ?: initialArt ?: poster) // the first still is often the page's own
+            next.animate().cancel()
+            next.visibility = View.VISIBLE
+            next.alpha = 1f
+            next.translationY = from
+            next.enter(TURN_MS).setInterpolator(SearchLook.GLIDE).translationY(0f).withEndAction {
+                if (page === next) for (view in listOf(hero, scene, heroArt)) view.visibility = View.INVISIBLE
+            }.start()
+            next.focus()
+        }
         glow()
         placeClock()
         mark()
@@ -899,15 +924,12 @@ class DetailsActivity : Screen() {
             val first = event.repeatCount == 0 // an arrow that's held doesn't go on to another page
             val stage = stage
             if (event.keyCode in ARROWS && stage != null && stage.hasFocus()) {
-                if (!stage.step(event.keyCode) && event.keyCode == stage.back && first) onBackPressed()
+                if (!stage.step(event.keyCode) && first) WAYS[event.keyCode]?.let(::turn)
                 return true
             }
             if (event.keyCode in ARROWS && stage == null && front.hasFocus()) {
-                when (event.keyCode) {
-                    KeyEvent.KEYCODE_DPAD_UP -> if (first) turnTo(above())
-                    KeyEvent.KEYCODE_DPAD_DOWN -> if (first) turnTo(below())
-                    else -> front.dial.step(event.keyCode)
-                }
+                val way = WAYS[event.keyCode]
+                if (way == null) front.dial.step(event.keyCode) else if (first) turn(way)
                 return true
             }
         }
@@ -917,7 +939,7 @@ class DetailsActivity : Screen() {
     override fun onBackPressed() {
         when {
             filmographyOpen -> hideFilmography()
-            page != null -> turnBack()
+            page != null -> turnTo(null)
             else -> super.onBackPressed()
         }
     }
@@ -925,6 +947,7 @@ class DetailsActivity : Screen() {
     private companion object {
         const val TURN_MS = 420L // from one page to the one above or below it
         const val BEHIND = 0.4f // how much of the way the scene goes along
-        val ARROWS = setOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT)
+        val WAYS = mapOf(KeyEvent.KEYCODE_DPAD_UP to -1, KeyEvent.KEYCODE_DPAD_DOWN to 1) // to the page above or below
+        val ARROWS = WAYS.keys + setOf(KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT)
     }
 }
