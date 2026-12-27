@@ -16,6 +16,24 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
+## 2.40
+
+### New
+
+- **Episodes in color.** A show's seasons lie under each other. The open one is a row of big cards, each in the color of its own picture. Up and Down change the season, Left and Right the episode.
+- **A button for Search.** Give one button on your remote to **Search**, and it opens from any app. Press it again to talk. **Settings › Remote buttons › A button for Search**
+
+### Easier to use
+
+- **See what you've watched.** Watched episodes have a check mark on their picture, and each season says how many you've seen.
+- **Mark a whole season.** Hold OK on any of its episodes.
+- **Back keeps your results.** In **Search**, Back opens the menu beside the titles it found, instead of leaving them.
+- **The keyboard holds on to you.** Down from the bottom row goes to the top row. The **Speak** key made room for a wider **Space**.
+
+### Fixes
+
+- **More room beside the menu.** Rows no longer touch the profile's circle.
+
 ## 2.39
 
 ### New

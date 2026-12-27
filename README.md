@@ -54,6 +54,8 @@ After that, Couchlight updates itself: **Settings › About › Updates**.
 - Like and Not for me. A heart from Stremio counts as a like.
 - What you watch goes into My library by itself: a film once it counts as watched, a show from its first watched episode. Not for me keeps a title out, or takes it out.
 - Mark a film, one episode or a whole show as watched, and undo it.
+- Seasons lie under each other, and the open one is a row of episode cards. Each card has the colour of its own picture, and the one in use opens wide, with the story. Up and Down go through the seasons, Left and Right through the episodes. An episode without a picture gets a colour and its number.
+- Watched episodes have a check mark, and each season shows how many are watched. Hold OK on an episode for the source and for marking it, the ones before it or its season as watched.
 - A button to choose a source.
 - The name of the selected button shows below it.
 - The background melts into a dark colour taken from the picture, so the text stays readable.
@@ -84,9 +86,11 @@ After that, Couchlight updates itself: **Settings › About › Updates**.
 - In Search, press OK and talk. It listens on the page itself, or in Google's own window if the TV doesn't allow that.
 - A switch at the top goes from speaking to typing. The keyboard fills in the title while you type and lights the letters that come next.
 - Search shows a row of movies and a row of shows.
+- Back from the results opens the menu and leaves them as they are.
 - With your own key, Gemini finds titles from a description. The tile at the end of each row asks it for up to 20 more. Without it, Search shows titles like the one you name, or of the genre you ask for.
 - Up from Home's first row shows the apps you installed on the TV, in circles, then the TV's own home screen, the Play Store, quick settings and the TV's settings. Apps that came with the TV aren't listed. Hold OK on one to move it left or right or see its info. Behind the row is the colour of the app in use.
 - Couchlight can take over the TV's Home button. This is off until you turn it on.
+- A button of your choice on the remote can open Search from any app, and pressing it again starts the microphone. Google TV keeps some buttons for itself, such as the one for Gemini on many remotes. This is off until you choose a button.
 
 ### Your own database
 
