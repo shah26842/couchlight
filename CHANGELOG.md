@@ -16,6 +16,15 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
+## 2.51
+
+### Easier to use
+
+- **More of each title on Home.** The rows below Continue Watching show the poster of the title you're on and three lines of its story. The next two titles are wider.
+- **The end of a row looks like one.** At the last title, the posters before it peek out at the left.
+- **Faster pictures on Home.** The tall pictures come in about twice as fast the first time, and many are ready before you get there.
+- **Episodes, right beside Play.** In the player, **Episodes** takes the place of **Start over**. Movies have just Play in the middle.
+
 ## 2.50
 
 ### New

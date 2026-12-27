@@ -194,10 +194,17 @@ private val metahub = Regex("""(images\.metahub\.space/(?:poster|background)/)(s
 
 internal fun sharpImageUrl(url: String) = url.replace(metahub, "$1large/")
 
+private const val TINY_PX = 150
+private val anyTmdb = Regex("""(image\.tmdb\.org/t/p/)(original|w1280|w780|w500)/""")
+private val anyMetahub = Regex("""(images\.metahub\.space/(?:poster|background)/)(small|medium|large)/""")
+
+/** The copy that comes soonest, 300 px wide or a little more: to look for faces in, or to show out of focus. MetaHub's others are up to 30 times as big. */
+internal fun smallImageUrl(url: String) = url.replace(anyMetahub, "$1small/").replace(anyTmdb, "$1w342/")
+
 /**
  * TMDB serves every picture in a few widths: a card needs the 780 px copy, full-screen art the 1280 px one (as NuvioTV
  * asks). Never the original: at 2-3 MB and 3840 px it took long to decode on the TV and filled the disk cache, pushing
  * posters out so they downloaded again.
  */
-internal fun sizedImageUrl(url: String, widthPx: Int) =
+internal fun sizedImageUrl(url: String, widthPx: Int) = if (widthPx <= TINY_PX) smallImageUrl(url) else
     sharpImageUrl(url).replace(tmdb, "$1${if (widthPx <= 780) "w780" else "w1280"}/")

@@ -50,6 +50,8 @@ class HomeStageTest {
         assertEquals(listOf(2, 2, 2, 1, 0), (0..4).map { slicesAfter(it, 5) })
         assertEquals(0, slicesAfter(0, 1))
         assertEquals(0, slicesAfter(0, 0))
+        assertEquals("only the last title says that there are others before it", listOf(false, false, false, false, true), (0..4).map { endsAt(it, 5) })
+        assertEquals("nothing is before the only one", false, endsAt(0, 1))
     }
 
     @Test fun fiveAppsStayWhereTheyAreAndMoreOfThemSlide() {

@@ -596,7 +596,7 @@ class PlayerActivity : Screen() {
             subtitle.text = if (isTrailer) getString(R.string.action_trailer) else episode?.let(::episodeLine) ?: m.year.orEmpty()
             if (!started) titleCard.load(m.logo ?: Images.logoFor(m.id))
             nextCell.visibility = if (isTrailer || nextVideo() == null) View.INVISIBLE else View.VISIBLE
-            episodesCell.visibility = if (isTrailer || seasonEpisodes(m.videos, videoId).size < 2) View.GONE else View.VISIBLE
+            episodesCell.visibility = if (isTrailer || seasonEpisodes(m.videos, videoId).size < 2) View.INVISIBLE else View.VISIBLE
         }
 
         placeSubtitles()
@@ -2180,9 +2180,6 @@ class PlayerActivity : Screen() {
         playPause = button(getString(R.string.player_pause), R.drawable.ic_pause, primary = true) {
             if (player.playWhenReady) player.pause() else player.play()
         }
-        val startOverButton = button(getString(R.string.action_start_over), R.drawable.ic_start_over) {
-            if (canSeek()) { scrubTo = -1; player.seekTo(0); player.play() }
-        }
         val nextButton = button(getString(R.string.player_next_episode), R.drawable.ic_next_episode) { playNext() }
         episodesButton = button(getString(R.string.action_episodes), R.drawable.ic_episodes) { openEpisodes() }
         // Like and Not for me: a filled thumb shows which one is set.
@@ -2211,9 +2208,10 @@ class PlayerActivity : Screen() {
         }
         val likeButton = thumb(true, R.string.action_like, R.string.action_undo_like, R.drawable.ic_like, R.drawable.ic_like_on)
         val notForMeButton = thumb(false, R.string.action_not_for_me, R.string.action_undo_not_for_me, R.drawable.ic_not_for_me, R.drawable.ic_not_for_me_on)
-        nextCell = buttonCell(nextButton).apply { visibility = View.INVISIBLE } // keeps its place, so Play stays in the middle
-        episodesCell = buttonCell(episodesButton).apply { visibility = View.GONE }
-        // Play is in the middle, between Start over and Next; the thumbs line up with the right end of the timeline, the rest with its left end.
+        // Only a show has these two, but they keep their places, so Play stays in the middle.
+        nextCell = buttonCell(nextButton).apply { visibility = View.INVISIBLE }
+        episodesCell = buttonCell(episodesButton).apply { visibility = View.INVISIBLE }
+        // Play is in the middle, between Episodes and Next; the thumbs line up with the right end of the timeline, the rest with its left end.
         fun side(edge: Int, vararg cells: View) = LinearLayout(this).apply {
             clipChildren = false // a focused button's label is wider than its cell
             clipToPadding = false
@@ -2227,14 +2225,14 @@ class PlayerActivity : Screen() {
             gravity = Gravity.CENTER_HORIZONTAL or Gravity.TOP
             val inset = dp(PAD - CELL_SIDE)
             setPadding(inset, 0, inset, 0)
-            if (!isTrailer) addView(side(Gravity.START, buttonCell(streamButton, edge = Gravity.START), episodesCell, buttonCell(audioButton)))
-            if (!isTrailer) addView(buttonCell(startOverButton).apply { if (isLiveType(type)) visibility = View.INVISIBLE })
+            if (!isTrailer) addView(side(Gravity.START, buttonCell(streamButton, edge = Gravity.START), buttonCell(audioButton)))
+            if (!isTrailer) addView(episodesCell)
             addView(buttonCell(playPause, true))
             if (!isTrailer) addView(nextCell)
             if (!isTrailer) addView(if (profile == null) side(Gravity.END) else
                 side(Gravity.END, buttonCell(likeButton), buttonCell(notForMeButton, edge = Gravity.END)))
         }
-        for (button in listOf(streamButton, audioButton, startOverButton, playPause, nextButton, episodesButton, likeButton, notForMeButton))
+        for (button in listOf(streamButton, audioButton, episodesButton, playPause, nextButton, likeButton, notForMeButton))
             button.nextFocusUpId = bar.id
         playPause.id = View.generateViewId()
         bar.nextFocusDownId = playPause.id

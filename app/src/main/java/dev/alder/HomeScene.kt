@@ -58,11 +58,11 @@ internal class HomeScene(private val look: SearchLook, tall: Boolean, private va
     }
 
     /**
-     * Shows [art], or [orElse] when it can't be had. The page leaves [open] pixels of the width to it, [from] pixels from
-     * the left: what a tall row covers at both sides doesn't count, and [face], a share of the picture's width, stays clear of it.
+     * Shows [art], or [orElse] when it can't be had. The page leaves [open] pixels of the width to it, from the left: what
+     * a tall row covers at the right doesn't count, and [face], a share of the picture's width, stays clear of it.
      * The first picture comes up out of the dark if it's to be [soft]; one on a page that comes in is there with it.
      */
-    fun show(art: String?, orElse: String?, from: Int, open: Int, face: Float?, wait: Long, soft: Boolean = true) {
+    fun show(art: String?, orElse: String?, open: Int, face: Float?, wait: Long, soft: Boolean = true) {
         val url = art ?: orElse
         if (url == wanted) return
         wanted = url
@@ -72,7 +72,7 @@ internal class HomeScene(private val look: SearchLook, tall: Boolean, private va
         coming?.tag = null
         if (url == null) return put(ImageView(look.screen), null)
         val there = Images.cached(url, look.width, SceneArt.plain)
-        val task = Runnable { bring(url, orElse, from - startOf(open.toFloat(), look.width.toFloat(), face), soft || !there) }
+        val task = Runnable { bring(url, orElse, -startOf(open.toFloat(), look.width.toFloat(), face), soft || !there) }
         load = task
         if (wait == 0L || there) task.run() else postDelayed(task, wait)
     }
@@ -226,7 +226,7 @@ internal class HomeScene(private val look: SearchLook, tall: Boolean, private va
 private object Shades {
     private const val W = 240
     private const val H = 135
-    private const val SIDE = 1920 / 1296f // the shade at the left belongs to the part of the picture that a tall row leaves free
+    private const val SIDE = 1920 / 1400f // the shade at the left belongs to the part of the picture that a tall row leaves free
 
     val low = mask { x, y -> 1 - (1 - shadeAt(x, 0f to 0xE0, .09f to 0x8C, .46f to 0)) * (1 - shadeAt(1 - y, 0f to 0xFA, .24f to 0xE0, .44f to 0x7A, .68f to 0)) * (1 - shadeAt(y, 0f to 0xB8, .222f to 0)) }
     val high = mask { x, y -> 1 - (1 - shadeAt(x * SIDE, 0f to 0xD9, .1f to 0x80, .46f to 0)) * (1 - shadeAt(1 - y, 0f to 0xFA, .28f to 0xE6, .48f to 0x8C, .74f to 0)) * (1 - shadeAt(y, 0f to 0xA6, .204f to 0)) }
