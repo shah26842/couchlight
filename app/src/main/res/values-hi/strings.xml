@@ -64,6 +64,11 @@
         <item quantity="one">%1$d सीज़न</item>
         <item quantity="other">%1$d सीज़न</item>
     </plurals>
+    <plurals name="episodes">
+        <item quantity="one">%1$d एपिसोड</item>
+        <item quantity="other">%1$d एपिसोड</item>
+    </plurals>
+    <string name="season_progress">%2$d में से %1$d देखे गए</string>
     <string name="home_unreachable">Stremio से संपर्क नहीं हो सका। टीवी का कनेक्शन जाँचें।</string>
     <string name="row_continue">देखना जारी रखें</string>
     <string name="home_no_picks">इस प्रोफ़ाइल के Stremio खाते पर Watchly इंस्टॉल होते ही आपके लिए सुझाव यहाँ दिखेंगे। शो और फ़िल्में में देखने को और भी है।</string>
@@ -672,15 +677,23 @@
     <string name="apps_failed">इसे खोला नहीं जा सका।</string>
     <string name="quick_settings">क्विक सेटिंग</string>
     <string name="quick_settings_none">यह टीवी दूसरे ऐप्स को अपनी क्विक सेटिंग खोलने नहीं देता।</string>
-    <string name="group_home">होम बटन</string>
-    <string name="hint_home">Couchlight को इस टीवी की होम स्क्रीन बनाएँ।</string>
+    <string name="group_home">रिमोट के बटन</string>
+    <string name="hint_home">होम बटन Couchlight खोलता है, और आपका चुना हुआ बटन खोज खोलता है।</string>
     <string name="home_button">होम बटन से Couchlight खुले</string>
     <string name="home_button_hint">होम बटन से Couchlight खुलता है। क्विक सेटिंग के लिए उसे दबाए रखें। टीवी की अपनी होम स्क्रीन “देखना जारी रखें” के ऊपर आपके ऐप्स में रहती है।</string>
     <string name="home_button_waiting">अभी अनुमति नहीं है</string>
     <string name="home_button_allow">चालू करें</string>
     <string name="home_button_stop">बंद रखें</string>
-    <string name="home_button_about">होम बटन पर जवाब देने और टीवी की अपनी होम स्क्रीन खुलने का पता लगाने के लिए Couchlight को Android की सुलभता अनुमति चाहिए। यह स्क्रीन पर मौजूद चीज़ें नहीं पढ़ सकता। खुलने वाले पेज पर Couchlight चालू करें।</string>
+    <string name="home_button_about">होम बटन और खोज के लिए आपके चुने बटन पर जवाब देने, और टीवी की अपनी होम स्क्रीन खुलने का पता लगाने के लिए Couchlight को Android की सुलभता अनुमति चाहिए। यह स्क्रीन पर मौजूद चीज़ें नहीं पढ़ सकता। खुलने वाले पेज पर Couchlight चालू करें।</string>
     <string name="home_button_no_page">टीवी की सेटिंग में सुलभता खोलें और वहाँ Couchlight चालू करें।</string>
+    <string name="search_button">खोज के लिए बटन</string>
+    <string name="search_button_hint">रिमोट का एक बटन किसी भी ऐप से खोज खोलता है। बोलने के लिए उसे फिर दबाएँ।</string>
+    <string name="search_button_press">खोज के लिए बटन दबाएँ</string>
+    <string name="search_button_press_hint">जैसे माइक्रोफ़ोन या किसी ऐप का बटन। तीर, OK, वापस, होम, आवाज़ और प्ले के बटन पहले जैसे ही रहेंगे।</string>
+    <string name="search_button_kept">यह टीवी वह बटन अपने लिए रखता है। कोई और आज़माएँ।</string>
+    <string name="search_button_done">यह बटन अब खोज खोलता है।</string>
+    <string name="search_button_other">दूसरा बटन चुनें</string>
+    <string name="search_button_off">बंद करें</string>
     <string name="own_database_key">Web API कुंजी</string>
     <string name="own_database_wrong_key">Firebase इस Web API कुंजी को नहीं पहचानता।</string>
     <string name="own_database_email">ईमेल</string>

@@ -65,6 +65,12 @@
         <item quantity="many">%1$d saisons</item>
         <item quantity="other">%1$d saisons</item>
     </plurals>
+    <plurals name="episodes">
+        <item quantity="one">%1$d épisode</item>
+        <item quantity="many">%1$d épisodes</item>
+        <item quantity="other">%1$d épisodes</item>
+    </plurals>
+    <string name="season_progress">%1$d sur %2$d vus</string>
     <string name="home_unreachable">Impossible de joindre Stremio. Vérifiez la connexion du téléviseur.</string>
     <string name="row_continue">Reprendre</string>
     <string name="home_no_picks">Des suggestions pour vous apparaissent ici dès que Watchly est installé sur le compte Stremio de ce profil. Séries et Films ont plus à découvrir.</string>
@@ -675,15 +681,23 @@
     <string name="apps_failed">Impossible de l\'ouvrir.</string>
     <string name="quick_settings">Réglages rapides</string>
     <string name="quick_settings_none">Cette TV ne laisse pas les autres applis ouvrir ses réglages rapides.</string>
-    <string name="group_home">Bouton Accueil</string>
-    <string name="hint_home">Utiliser Couchlight comme écran d\'accueil de cette TV.</string>
+    <string name="group_home">Boutons de la télécommande</string>
+    <string name="hint_home">Le bouton Accueil ouvre Couchlight et un bouton de votre choix ouvre la recherche.</string>
     <string name="home_button">Accueil ouvre Couchlight</string>
     <string name="home_button_hint">Le bouton Accueil ouvre Couchlight. Maintenez-le pour les réglages rapides. L\'écran d\'accueil de la TV reste parmi vos applications, au-dessus de « Reprendre ».</string>
     <string name="home_button_waiting">Pas encore autorisé</string>
     <string name="home_button_allow">Activer</string>
     <string name="home_button_stop">Laisser désactivé</string>
-    <string name="home_button_about">Couchlight a besoin de l\'autorisation Accessibilité d\'Android pour répondre au bouton Accueil et voir quand l\'écran d\'accueil de la TV s\'ouvre. Il ne peut pas lire le contenu de l\'écran. Activez Couchlight sur la page qui s\'ouvre.</string>
+    <string name="home_button_about">Couchlight a besoin de l\'autorisation Accessibilité d\'Android pour répondre au bouton Accueil et au bouton choisi pour la recherche, et pour voir quand l\'écran d\'accueil de la TV s\'ouvre. Il ne peut pas lire le contenu de l\'écran. Activez Couchlight sur la page qui s\'ouvre.</string>
     <string name="home_button_no_page">Ouvrez Accessibilité dans les réglages de la TV et activez Couchlight.</string>
+    <string name="search_button">Un bouton pour la recherche</string>
+    <string name="search_button_hint">Un bouton de la télécommande ouvre la recherche depuis n\'importe quelle application. Appuyez encore pour parler.</string>
+    <string name="search_button_press">Appuyez sur le bouton pour la recherche</string>
+    <string name="search_button_press_hint">Par exemple celui du micro ou d\'une application. Les flèches, OK, Retour, Accueil, le volume et les boutons de lecture ne changent pas.</string>
+    <string name="search_button_kept">Cette TV garde ce bouton pour elle. Essayez-en un autre.</string>
+    <string name="search_button_done">Ce bouton ouvre maintenant la recherche.</string>
+    <string name="search_button_other">Choisir un autre bouton</string>
+    <string name="search_button_off">Désactiver</string>
     <string name="own_database_key">Clé API Web</string>
     <string name="own_database_wrong_key">Firebase ne reconnaît pas cette clé API Web.</string>
     <string name="own_database_email">E-mail</string>

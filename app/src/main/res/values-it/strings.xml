@@ -65,6 +65,12 @@
         <item quantity="many">%1$d stagioni</item>
         <item quantity="other">%1$d stagioni</item>
     </plurals>
+    <plurals name="episodes">
+        <item quantity="one">%1$d episodio</item>
+        <item quantity="many">%1$d episodi</item>
+        <item quantity="other">%1$d episodi</item>
+    </plurals>
+    <string name="season_progress">%1$d di %2$d visti</string>
     <string name="home_unreachable">Impossibile raggiungere Stremio. Controlla la connessione della TV.</string>
     <string name="row_continue">Continua a guardare</string>
     <string name="home_no_picks">I consigli per te compaiono qui quando Watchly è installato sull’account Stremio di questo profilo. In Serie e Film c’è altro da scoprire.</string>
@@ -675,15 +681,23 @@
     <string name="apps_failed">Impossibile aprire.</string>
     <string name="quick_settings">Impostazioni rapide</string>
     <string name="quick_settings_none">Questa TV non consente ad altre app di aprire le impostazioni rapide.</string>
-    <string name="group_home">Tasto Home</string>
-    <string name="hint_home">Usa Couchlight come schermata Home di questa TV.</string>
+    <string name="group_home">Tasti del telecomando</string>
+    <string name="hint_home">Il tasto Home apre Couchlight e un tasto a tua scelta apre la ricerca.</string>
     <string name="home_button">Home apre Couchlight</string>
     <string name="home_button_hint">Il tasto Home apre Couchlight. Tienilo premuto per le impostazioni rapide. La schermata Home della TV resta tra le tue app, sopra “Continua a guardare”.</string>
     <string name="home_button_waiting">Non ancora consentito</string>
     <string name="home_button_allow">Attiva</string>
     <string name="home_button_stop">Lascia disattivato</string>
-    <string name="home_button_about">Couchlight ha bisogno dell\'autorizzazione Accessibilità di Android per rispondere al tasto Home e vedere quando si apre la schermata Home della TV. Non può leggere ciò che è sullo schermo. Attiva Couchlight nella pagina che si apre.</string>
+    <string name="home_button_about">Couchlight ha bisogno dell\'autorizzazione Accessibilità di Android per rispondere al tasto Home e al tasto che scegli per la ricerca, e per vedere quando si apre la schermata Home della TV. Non può leggere ciò che è sullo schermo. Attiva Couchlight nella pagina che si apre.</string>
     <string name="home_button_no_page">Apri Accessibilità nelle impostazioni della TV e attiva Couchlight.</string>
+    <string name="search_button">Un tasto per la ricerca</string>
+    <string name="search_button_hint">Un tasto del telecomando apre la ricerca da qualsiasi app. Premilo di nuovo per parlare.</string>
+    <string name="search_button_press">Premi il tasto per la ricerca</string>
+    <string name="search_button_press_hint">Per esempio quello del microfono o di un\'app. Le frecce, OK, Indietro, Home, il volume e i tasti di riproduzione restano come sono.</string>
+    <string name="search_button_kept">Questa TV tiene quel tasto per sé. Provane un altro.</string>
+    <string name="search_button_done">Ora questo tasto apre la ricerca.</string>
+    <string name="search_button_other">Scegli un altro tasto</string>
+    <string name="search_button_off">Disattiva</string>
     <string name="own_database_key">Chiave API web</string>
     <string name="own_database_wrong_key">Firebase non riconosce questa chiave API web.</string>
     <string name="own_database_email">Email</string>

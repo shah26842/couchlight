@@ -68,7 +68,7 @@ internal class AppsRow(private val screen: Screen) : LinearLayout(screen) {
         addView(screen.text(R.string.apps, Screen.BODY, bold = true).onArt(),
             LayoutParams(-2, -2).apply { marginStart = screen.dp(SideMenu.EDGE) })
         // Cut off at the line where the rows of titles are, so nothing shows behind the menu.
-        val cut = screen.dp(STRIP_END - Screen.PEEK)
+        val cut = screen.dp(SideMenu.CUT)
         val start = screen.dp(SideMenu.EDGE) - (screen.dp(TILE_W) - screen.dp(RING_D)) / 2 - cut // the first ring starts below the row's name
         val width = screen.resources.displayMetrics.widthPixels - cut
         // The row ends on a whole circle, so the last ones stand where the others did.

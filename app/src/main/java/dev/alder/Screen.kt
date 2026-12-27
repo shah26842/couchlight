@@ -975,11 +975,12 @@ abstract class Screen : Activity() {
 
     /**
      * A short list to pick from (a menu, a genre, a yes or no), on glass with tungsten focus, in
-     * place of Android's grey dialog. [checked] gets a tick (the choice in use); the remote starts on [focus].
+     * place of Android's grey dialog. [checked] gets a tick (the choice in use); the remote starts on [focus]. [shown] gets
+     * the list itself, for closing it before anything is picked.
      */
     internal fun choose(title: String, items: List<String>, message: String? = null, checked: Int = -1,
                          focus: Int = maxOf(checked, 0), widthDp: Int = if (items.size > 8) 300 else 340,
-                         picture: ((Int, ImageView) -> Unit)? = null, pick: (Int) -> Unit) {
+                         picture: ((Int, ImageView) -> Unit)? = null, shown: (android.app.Dialog) -> Unit = {}, pick: (Int) -> Unit) {
         val dialog = android.app.Dialog(this).apply { requestWindowFeature(android.view.Window.FEATURE_NO_TITLE) }
         val list = column(Gravity.START).apply { setPadding(dp(12), dp(14), dp(12), dp(14)) }
         val words = column(Gravity.START, text(title, BODY, bold = true)).apply { setPadding(dp(16), 0, dp(16), dp(10)) }
@@ -1044,6 +1045,7 @@ abstract class Screen : Activity() {
         }
         dialog.show()
         rows.getOrNull(focus)?.requestFocus()
+        shown(dialog)
     }
 
     /** Highlights come from CHANGELOG.md; the full release notes remain one remote action away. */
@@ -1397,7 +1399,7 @@ abstract class Screen : Activity() {
         // the focused card to grow), and above a heading, so each heading belongs to the row under it.
         const val CARD_GAP = 14
         const val CARD_GAP_RAIL = 14
-        const val PEEK = 13 // dp of the previous card that stay in view, left of the one in use
+        const val PEEK = 8 // dp of the previous card that stay in view, left of the one in use
         const val CARD_RADIUS = 6
         const val STILL_W = 128 // dp: an episode's picture in a list
         const val STILLS_AHEAD = 6 // rows on each side of the remote whose pictures load

@@ -64,6 +64,11 @@
         <item quantity="one">%1$d Staffel</item>
         <item quantity="other">%1$d Staffeln</item>
     </plurals>
+    <plurals name="episodes">
+        <item quantity="one">%1$d Folge</item>
+        <item quantity="other">%1$d Folgen</item>
+    </plurals>
+    <string name="season_progress">%1$d von %2$d gesehen</string>
     <string name="home_unreachable">Stremio ist nicht erreichbar. Prüfe die Verbindung des Fernsehers.</string>
     <string name="row_continue">Weiterschauen</string>
     <string name="home_no_picks">Vorschläge für dich erscheinen hier, sobald Watchly im Stremio-Konto dieses Profils installiert ist. Unter Serien und Filme gibt es mehr zu entdecken.</string>
@@ -672,15 +677,23 @@
     <string name="apps_failed">Das ließ sich nicht öffnen.</string>
     <string name="quick_settings">Schnelleinstellungen</string>
     <string name="quick_settings_none">Dieser Fernseher lässt andere Apps seine Schnelleinstellungen nicht öffnen.</string>
-    <string name="group_home">Home-Taste</string>
-    <string name="hint_home">Couchlight als Startbildschirm dieses Fernsehers verwenden.</string>
+    <string name="group_home">Tasten der Fernbedienung</string>
+    <string name="hint_home">Die Home-Taste öffnet Couchlight, und eine Taste deiner Wahl öffnet die Suche.</string>
     <string name="home_button">Home öffnet Couchlight</string>
     <string name="home_button_hint">Die Home-Taste öffnet Couchlight. Gedrückt halten für Schnelleinstellungen. Der eigene Startbildschirm des Fernsehers bleibt bei deinen Apps, über „Weiterschauen“.</string>
     <string name="home_button_waiting">Noch nicht erlaubt</string>
     <string name="home_button_allow">Einschalten</string>
     <string name="home_button_stop">Ausgeschaltet lassen</string>
-    <string name="home_button_about">Couchlight braucht Androids Bedienungshilfen-Berechtigung, um auf die Home-Taste zu reagieren und zu sehen, wann der Startbildschirm des Fernsehers öffnet. Bildschirminhalte kann es nicht lesen. Schalte Couchlight auf der nächsten Seite ein.</string>
+    <string name="home_button_about">Couchlight braucht Androids Bedienungshilfen-Berechtigung, um auf die Home-Taste und deine Taste für die Suche zu reagieren und zu sehen, wann der Startbildschirm des Fernsehers öffnet. Bildschirminhalte kann es nicht lesen. Schalte Couchlight auf der nächsten Seite ein.</string>
     <string name="home_button_no_page">Öffne die Bedienungshilfen in den TV-Einstellungen und schalte Couchlight dort ein.</string>
+    <string name="search_button">Eine Taste für die Suche</string>
+    <string name="search_button_hint">Eine Taste der Fernbedienung öffnet die Suche aus jeder App. Drück sie noch einmal, um zu sprechen.</string>
+    <string name="search_button_press">Drück die Taste für die Suche</string>
+    <string name="search_button_press_hint">Zum Beispiel die Mikrofontaste oder die Taste einer App. Pfeile, OK, Zurück, Home, Lautstärke und Wiedergabe bleiben, wie sie sind.</string>
+    <string name="search_button_kept">Diese Taste behält der Fernseher für sich. Probier eine andere.</string>
+    <string name="search_button_done">Diese Taste öffnet jetzt die Suche.</string>
+    <string name="search_button_other">Andere Taste wählen</string>
+    <string name="search_button_off">Ausschalten</string>
     <string name="own_database_key">Web-API-Schlüssel</string>
     <string name="own_database_wrong_key">Firebase kennt diesen Web-API-Schlüssel nicht.</string>
     <string name="own_database_email">E-Mail</string>

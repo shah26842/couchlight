@@ -69,6 +69,15 @@
         <item quantity="many">%1$d موسمًا</item>
         <item quantity="other">%1$d موسم</item>
     </plurals>
+    <plurals name="episodes">
+        <item quantity="zero">لا حلقات</item>
+        <item quantity="one">حلقة واحدة</item>
+        <item quantity="two">حلقتان</item>
+        <item quantity="few">%1$d حلقات</item>
+        <item quantity="many">%1$d حلقة</item>
+        <item quantity="other">%1$d حلقة</item>
+    </plurals>
+    <string name="season_progress">شوهد %1$d من %2$d</string>
     <string name="home_unreachable">تعذّر الاتصال بـ Stremio. تحقّق من اتصال التلفزيون.</string>
     <string name="row_continue">متابعة المشاهدة</string>
     <string name="home_no_picks">تظهر اقتراحات لك هنا بعد تثبيت Watchly في حساب Stremio المرتبط بهذا الملف الشخصي. يمكنك تصفّح المزيد في المسلسلات والأفلام.</string>
@@ -684,15 +693,23 @@
     <string name="apps_failed">تعذّر فتح هذا.</string>
     <string name="quick_settings">الإعدادات السريعة</string>
     <string name="quick_settings_none">لا يسمح هذا التلفاز للتطبيقات الأخرى بفتح إعداداته السريعة.</string>
-    <string name="group_home">زر الشاشة الرئيسية</string>
-    <string name="hint_home">استخدم Couchlight كشاشة رئيسية لهذا التلفاز.</string>
+    <string name="group_home">أزرار جهاز التحكم</string>
+    <string name="hint_home">زر الرئيسية يفتح Couchlight، وزر تختاره يفتح البحث.</string>
     <string name="home_button">زر الرئيسية يفتح Couchlight</string>
     <string name="home_button_hint">يفتح زر الرئيسية Couchlight. اضغط عليه مطولًا للإعدادات السريعة. تبقى الشاشة الرئيسية للتلفاز بين تطبيقاتك فوق «متابعة المشاهدة».</string>
     <string name="home_button_waiting">غير مسموح بعد</string>
     <string name="home_button_allow">تشغيل</string>
     <string name="home_button_stop">إبقاء الإيقاف</string>
-    <string name="home_button_about">يحتاج Couchlight إلى إذن إمكانية الوصول في Android للاستجابة لزر الرئيسية ومعرفة وقت فتح الشاشة الرئيسية للتلفاز. لا يمكنه قراءة ما يظهر على الشاشة. شغّل Couchlight في الصفحة التي ستفتح.</string>
+    <string name="home_button_about">يحتاج Couchlight إلى إذن إمكانية الوصول في Android للاستجابة لزر الرئيسية وللزر الذي تختاره للبحث، ومعرفة وقت فتح الشاشة الرئيسية للتلفاز. لا يمكنه قراءة ما يظهر على الشاشة. شغّل Couchlight في الصفحة التي ستفتح.</string>
     <string name="home_button_no_page">افتح إمكانية الوصول في إعدادات التلفاز وشغّل Couchlight هناك.</string>
+    <string name="search_button">زر للبحث</string>
+    <string name="search_button_hint">زر واحد في جهاز التحكم يفتح البحث من أي تطبيق. اضغطه مرة أخرى للتحدث.</string>
+    <string name="search_button_press">اضغط الزر المخصص للبحث</string>
+    <string name="search_button_press_hint">مثل زر الميكروفون أو زر أحد التطبيقات. تبقى الأسهم وOK والرجوع والرئيسية والصوت والتشغيل كما هي.</string>
+    <string name="search_button_kept">يحتفظ هذا التلفاز بذلك الزر لنفسه. جرّب زرًا آخر.</string>
+    <string name="search_button_done">هذا الزر يفتح البحث الآن.</string>
+    <string name="search_button_other">اختيار زر آخر</string>
+    <string name="search_button_off">إيقاف</string>
     <string name="own_database_key">مفتاح Web API</string>
     <string name="own_database_wrong_key">لا يتعرّف Firebase على مفتاح Web API هذا.</string>
     <string name="own_database_email">البريد الإلكتروني</string>

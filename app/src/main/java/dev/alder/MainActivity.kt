@@ -462,6 +462,7 @@ class MainActivity : Screen() {
         super.onCreate(savedInstanceState)
         profile = Profiles.active(this) ?: return switchProfile()
         Launcher.openHomes += this
+        if (savedInstanceState == null && intent.getBooleanExtra(Launcher.SEARCH, false)) main.post { startActivity(Intent(this, SearchActivity::class.java)) }
         main.postDelayed({ if (!isFinishing) whatsNewOnce() }, WHATS_NEW_WAIT)
         // Last launch's first cinema title: start its art and logo now, while the library is still being read.
         getSharedPreferences("home", MODE_PRIVATE).let { prefs ->

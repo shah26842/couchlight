@@ -47,15 +47,15 @@ internal class SideMenu(private val screen: Screen, letter: String, private val 
     private val profileName = screen.text(R.string.settings_title, Screen.BODY).apply { setSingleLine() }
     private val profile = LinearLayout(screen).apply {
         gravity = Gravity.CENTER_VERTICAL
-        setPadding(screen.dp(3), 0, screen.dp(12), 0)
+        setPadding(screen.dp((ITEM_H - CIRCLE) / 2), 0, screen.dp(12), 0)
         addView(FrameLayout(screen).apply {
             addView(screen.text(letter, Screen.SMALL, bold = true, color = Screen.TUNGSTEN).apply {
                 gravity = Gravity.CENTER
-                background = screen.rounded(AVATAR, 15)
+                background = screen.rounded(AVATAR, CIRCLE / 2)
             }, LayoutParams(-1, -1))
             addView(updateDot, LayoutParams(screen.dp(8), screen.dp(8), Gravity.TOP or Gravity.END))
-        }, LinearLayout.LayoutParams(screen.dp(30), screen.dp(30)))
-        addView(profileName, LinearLayout.LayoutParams(-2, -2).apply { marginStart = screen.dp(9) })
+        }, LinearLayout.LayoutParams(screen.dp(CIRCLE), screen.dp(CIRCLE)))
+        addView(profileName, LinearLayout.LayoutParams(-2, -2).apply { marginStart = screen.dp(11) })
         contentDescription = screen.getString(R.string.settings_title)
         isFocusable = true
         setOnFocusChangeListener { _, _ -> style() }
@@ -161,7 +161,10 @@ internal class SideMenu(private val screen: Screen, letter: String, private val 
 
     companion object {
         const val EDGE = 72 // dp: where the pages start, right of the icons
-        private const val X = 10 // dp
+        /** dp: where rows are cut off on the left, as far from the profile's circle as that is from the screen's edge. */
+        const val CUT = EDGE - Screen.CARD_GAP - Screen.PEEK
+        private const val CIRCLE = 26
+        private const val X = 7
         private const val WIDTH = 164
         private const val ITEM_H = 36
         private const val ICON = 19

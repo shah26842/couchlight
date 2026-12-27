@@ -66,6 +66,11 @@
         <item quantity="one">%1$d season</item>
         <item quantity="other">%1$d seasons</item>
     </plurals>
+    <plurals name="episodes">
+        <item quantity="one">%1$d episode</item>
+        <item quantity="other">%1$d episodes</item>
+    </plurals>
+    <string name="season_progress">%1$d of %2$d watched</string>
     <string name="home_unreachable">Couldn\'t reach Stremio. Check the TV\'s connection.</string>
     <string name="row_continue">Continue Watching</string>
     <string name="home_no_picks">No picks yet. Browse Shows or Movies, or add Watchly in Stremio.</string>
@@ -674,15 +679,23 @@
     <string name="apps_failed">Couldn\'t open this.</string>
     <string name="quick_settings">Quick settings</string>
     <string name="quick_settings_none">This TV doesn\'t let other apps open its quick settings.</string>
-    <string name="group_home">Home button</string>
-    <string name="hint_home">Use Couchlight as this TV\'s home screen.</string>
+    <string name="group_home">Remote buttons</string>
+    <string name="hint_home">The Home button opens Couchlight, and a button you choose opens Search.</string>
     <string name="home_button">Home opens Couchlight</string>
     <string name="home_button_hint">The Home button opens Couchlight. Hold it for quick settings. The TV\'s own home screen stays with your apps, above Continue Watching.</string>
     <string name="home_button_waiting">Not allowed yet</string>
     <string name="home_button_allow">Turn on</string>
     <string name="home_button_stop">Keep off</string>
-    <string name="home_button_about">Couchlight needs Android\'s Accessibility permission to answer the Home button and to see when the TV\'s own home screen opens. It can\'t read what is on the screen. Turn on Couchlight on the page that opens.</string>
+    <string name="home_button_about">Couchlight needs Android\'s Accessibility permission to answer the Home button and the button you choose for Search, and to see when the TV\'s own home screen opens. It can\'t read what is on the screen. Turn on Couchlight on the page that opens.</string>
     <string name="home_button_no_page">Open Accessibility in the TV\'s settings and turn on Couchlight there.</string>
+    <string name="search_button">A button for Search</string>
+    <string name="search_button_hint">One button on the remote opens Search from any app. Press it again to talk.</string>
+    <string name="search_button_press">Press the button for Search</string>
+    <string name="search_button_press_hint">The microphone button or an app\'s button, for example. The arrows, OK, Back, Home, volume and play buttons keep doing what they do.</string>
+    <string name="search_button_kept">This TV keeps that button for itself. Try another one.</string>
+    <string name="search_button_done">This button opens Search now.</string>
+    <string name="search_button_other">Choose another button</string>
+    <string name="search_button_off">Turn off</string>
     <string name="own_database_key">Web API key</string>
     <string name="own_database_wrong_key">Firebase doesn\'t know this Web API key.</string>
     <string name="own_database_email">Email</string>

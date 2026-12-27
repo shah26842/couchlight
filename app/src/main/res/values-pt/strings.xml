@@ -65,6 +65,12 @@
         <item quantity="many">%1$d temporadas</item>
         <item quantity="other">%1$d temporadas</item>
     </plurals>
+    <plurals name="episodes">
+        <item quantity="one">%1$d episódio</item>
+        <item quantity="many">%1$d episódios</item>
+        <item quantity="other">%1$d episódios</item>
+    </plurals>
+    <string name="season_progress">%1$d de %2$d assistidos</string>
     <string name="home_unreachable">Não foi possível acessar o Stremio. Verifique a conexão da TV.</string>
     <string name="row_continue">Continuar assistindo</string>
     <string name="home_no_picks">Sugestões para você aparecem aqui quando o Watchly está instalado na conta do Stremio deste perfil. Séries e Filmes têm mais para explorar.</string>
@@ -675,15 +681,23 @@
     <string name="apps_failed">Não foi possível abrir.</string>
     <string name="quick_settings">Configurações rápidas</string>
     <string name="quick_settings_none">Esta TV não deixa outros apps abrirem as configurações rápidas.</string>
-    <string name="group_home">Botão Início</string>
-    <string name="hint_home">Use o Couchlight como tela inicial desta TV.</string>
+    <string name="group_home">Botões do controle</string>
+    <string name="hint_home">O botão Início abre o Couchlight e um botão à sua escolha abre a busca.</string>
     <string name="home_button">Início abre o Couchlight</string>
     <string name="home_button_hint">O botão Início abre o Couchlight. Segure para as configurações rápidas. A tela inicial da TV continua entre seus apps, acima de “Continuar assistindo”.</string>
     <string name="home_button_waiting">Ainda não permitido</string>
     <string name="home_button_allow">Ativar</string>
     <string name="home_button_stop">Deixar desativado</string>
-    <string name="home_button_about">O Couchlight precisa da permissão de Acessibilidade do Android para responder ao botão Início e ver quando a tela inicial da TV abre. Ele não consegue ler o que está na tela. Ative o Couchlight na página que se abre.</string>
+    <string name="home_button_about">O Couchlight precisa da permissão de Acessibilidade do Android para responder ao botão Início e ao botão que você escolher para a busca, e para ver quando a tela inicial da TV abre. Ele não consegue ler o que está na tela. Ative o Couchlight na página que se abre.</string>
     <string name="home_button_no_page">Abra Acessibilidade nas configurações da TV e ative o Couchlight.</string>
+    <string name="search_button">Um botão para a busca</string>
+    <string name="search_button_hint">Um botão do controle abre a busca em qualquer aplicativo. Aperte de novo para falar.</string>
+    <string name="search_button_press">Aperte o botão para a busca</string>
+    <string name="search_button_press_hint">Por exemplo, o do microfone ou o de um aplicativo. As setas, OK, Voltar, Início, volume e reprodução continuam iguais.</string>
+    <string name="search_button_kept">Esta TV reserva esse botão. Tente outro.</string>
+    <string name="search_button_done">Este botão agora abre a busca.</string>
+    <string name="search_button_other">Escolher outro botão</string>
+    <string name="search_button_off">Desativar</string>
     <string name="own_database_key">Chave de API da Web</string>
     <string name="own_database_wrong_key">O Firebase não reconhece esta chave de API da Web.</string>
     <string name="own_database_email">E-mail</string>

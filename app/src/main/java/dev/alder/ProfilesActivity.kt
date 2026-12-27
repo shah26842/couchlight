@@ -97,6 +97,7 @@ class ProfilesActivity : Screen() {
         Profiles.setActive(this, profile.id)
         if (profile.pin != null || previousActiveId != profile.id) clearWatchNextAfterInvalidation()
         val home = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+            .putExtra(Launcher.SEARCH, intent.getBooleanExtra(Launcher.SEARCH, false))
         // Opened from the Google TV home's Continue Watching: Home, with that title's page on top of it.
         // A fresh task, so an app already open in the background doesn't end up with two Homes.
         if (hasValidTitleId(intent)) startActivities(arrayOf(home,

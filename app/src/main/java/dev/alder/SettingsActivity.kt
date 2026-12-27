@@ -657,7 +657,7 @@ class SettingsActivity : Screen() {
                 }
             }
             Group.LANGUAGE -> appLanguageRow()
-            Group.HOME -> homeButtonRow()
+            Group.HOME -> { homeButtonRow(); searchButtonRow() }
             Group.STORAGE -> {
                 authKey?.let(::ownDatabaseRow)
                 actionRow(getString(R.string.clear_storage), "", getString(R.string.clear_storage_hint)) {
@@ -846,13 +846,64 @@ class SettingsActivity : Screen() {
                 getString(R.string.home_button_about)) { i ->
                 Launcher.set(this, i == 0)
                 value.text = state() + "  ›"
-                if (i == 0 && HomeService.running == null) {
-                    val page = Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
-                    if (runCatching { startActivity(page) }.isFailure) toast(R.string.home_button_no_page)
-                }
+                if (i == 0 && HomeService.running == null) openAccessibility()
             }
         }
         refresh += { value.text = state() + "  ›" }
+    }
+
+    private fun openAccessibility() {
+        val page = Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
+        if (runCatching { startActivity(page) }.isFailure) toast(R.string.home_button_no_page)
+    }
+
+    private var learning: android.app.Dialog? = null // waits for the button that will open Search
+    private var learnNext = false // the viewer went to Android's page to allow it
+    private var keptByTv = false // another screen came up instead
+
+    /** A button of the viewer's choice on the remote opens Search, through the same service as the Home button. */
+    private fun searchButtonRow() {
+        lateinit var value: TextView
+        fun state() = getString(when {
+            Launcher.searchKey(this) == null -> R.string.state_off
+            HomeService.running == null -> R.string.home_button_waiting
+            else -> R.string.state_on
+        })
+        fun show() { value.text = state() + "  ›" }
+        fun learn() {
+            choose(getString(R.string.search_button_press), listOf(getString(R.string.action_cancel)), getString(R.string.search_button_press_hint), shown = {
+                learning = it
+                it.setOnDismissListener { HomeService.learn = null; learning = null }
+            }) {}
+            HomeService.learn = { key ->
+                Launcher.setSearchKey(this, key)
+                learning?.dismiss()
+                show()
+                toast(R.string.search_button_done)
+            }
+        }
+        value = actionRow(getString(R.string.search_button), state(), getString(R.string.search_button_hint)) {
+            if (HomeService.running == null) choose(getString(R.string.search_button), listOf(getString(R.string.home_button_allow), getString(R.string.home_button_stop)),
+                getString(R.string.home_button_about)) { i ->
+                learnNext = i == 0
+                if (i == 0) openAccessibility() else { Launcher.setSearchKey(this, null); show() }
+            } else if (Launcher.searchKey(this) == null) learn()
+            else choose(getString(R.string.search_button), listOf(getString(R.string.search_button_other), getString(R.string.search_button_off))) { i ->
+                if (i == 0) learn() else { Launcher.setSearchKey(this, null); show() }
+            }
+        }
+        refresh += {
+            show()
+            if (keptByTv) toast(R.string.search_button_kept)
+            keptByTv = false
+            if (learnNext && HomeService.running != null) { learnNext = false; if (Launcher.searchKey(this) == null) learn() }
+        }
+    }
+
+    override fun onPause() {
+        // The button opened something else instead: the TV didn't pass it on.
+        if (learning != null) { keptByTv = true; learning?.dismiss() }
+        super.onPause()
     }
 
     /** This profile's tabs after Home, in its order; its add-ons say whether Live and their own tabs (Trakt…) exist. */

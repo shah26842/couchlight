@@ -20,6 +20,8 @@ import android.view.accessibility.AccessibilityEvent
 internal object Launcher {
     private const val ARRIVE_MS = 1_500L
     const val HOME_PRESSED = "homePressed" // on the intent for MainActivity: it came from the Home button
+    const val SEARCH = "search" // on the way to MainActivity: it opens Search on top
+    const val TALK = "talk" // for SearchActivity: start the microphone
 
     private fun prefs(c: Context) = c.getSharedPreferences("launcher", Context.MODE_PRIVATE)
     private fun entry(c: Context) = ComponentName(c, HomeActivity::class.java)
@@ -32,7 +34,23 @@ internal object Launcher {
         c.packageManager.setComponentEnabledSetting(entry(c),
             if (on) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DEFAULT,
             PackageManager.DONT_KILL_APP)
-        if (!on) HomeService.running?.disableSelf()
+        if (!on && searchKey(c) == null) HomeService.running?.disableSelf()
+    }
+
+    /** The remote's button that opens Search from any app, when the viewer chose one. */
+    fun searchKey(c: Context) = prefs(c).getString("searchKey", null)?.let(RemoteKey::parse)
+
+    fun setSearchKey(c: Context, key: RemoteKey?) {
+        prefs(c).edit().putString("searchKey", key?.toString()).apply()
+        if (key == null && !isOn(c)) HomeService.running?.disableSelf()
+    }
+
+    /** Opens Search over whatever is on the TV; pressed again there, it starts the microphone. A profile's PIN is still asked for. */
+    fun openSearch(c: Context) {
+        val open = openHomes.any { !it.isFinishing }
+        c.startActivity((if (open) Intent(c, SearchActivity::class.java).putExtra(TALK, top is SearchActivity).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            else Intent(c, ProfilesActivity::class.java).putExtra(SEARCH, true))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
     }
 
     /** The Home screens that exist now; only touched on the main thread. */
@@ -40,14 +58,15 @@ internal object Launcher {
 
     private var started = 0 // Couchlight's screens that are up: more than none means it is in front
     val inFront get() = started > 0
+    private var top: Activity? = null // the screen that has the remote
     private var arrivals = 0 // how often it came to the front
 
     fun watch(app: Application) = app.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
         override fun onActivityStarted(activity: Activity) { if (started++ == 0) arrivals++ }
         override fun onActivityStopped(activity: Activity) { started-- }
         override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
-        override fun onActivityResumed(activity: Activity) {}
-        override fun onActivityPaused(activity: Activity) {}
+        override fun onActivityResumed(activity: Activity) { top = activity }
+        override fun onActivityPaused(activity: Activity) { if (top === activity) top = null }
         override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
         override fun onActivityDestroyed(activity: Activity) {}
     })
@@ -130,10 +149,33 @@ internal class Returns(private val most: Int = 3, private val windowMs: Long = 1
     }
 }
 
+/** A button on the remote. One that Android has no name for is known by its number on the remote. */
+internal data class RemoteKey(val code: Int, val scan: Int) {
+    override fun toString() = "$code:$scan"
+
+    companion object {
+        fun of(code: Int, scan: Int) = RemoteKey(code, if (code == KeyEvent.KEYCODE_UNKNOWN) scan else 0)
+        fun parse(text: String) = text.split(':').mapNotNull { it.toIntOrNull() }.takeIf { it.size == 2 }?.let { (code, scan) -> of(code, scan) }
+
+        private val BUSY = setOf(
+            KeyEvent.KEYCODE_HOME, KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_DEL,
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
+            KeyEvent.KEYCODE_POWER, KeyEvent.KEYCODE_SLEEP, KeyEvent.KEYCODE_WAKEUP, KeyEvent.KEYCODE_SOFT_SLEEP, KeyEvent.KEYCODE_TV_POWER, KeyEvent.KEYCODE_STB_POWER,
+            KeyEvent.KEYCODE_AVR_POWER, KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_VOLUME_MUTE, KeyEvent.KEYCODE_MUTE,
+            KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.KEYCODE_MEDIA_PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_MEDIA_STOP,
+            KeyEvent.KEYCODE_MEDIA_NEXT, KeyEvent.KEYCODE_MEDIA_PREVIOUS, KeyEvent.KEYCODE_MEDIA_REWIND, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD,
+        )
+
+        /** Whether a button can be given to Search: not one that is needed for moving around, playing, the sound or typing. */
+        fun isFree(code: Int, char: Int) = code !in BUSY && char == 0
+    }
+}
+
 /**
  * Google TV keeps its own home screen even when another is installed. Android lets an accessibility service that the
  * viewer turned on see the Home button and which screen opens, so this answers Home with Couchlight and comes back in
- * front when the TV's own home screen shows up (after starting or waking). It can't read what is on the screen.
+ * front when the TV's own home screen shows up (after starting or waking). It also answers the button that the viewer
+ * chose for Search. It can't read what is on the screen.
  */
 class HomeService : AccessibilityService() {
     private val main = Handler(Looper.getMainLooper())
@@ -151,6 +193,15 @@ class HomeService : AccessibilityService() {
     }
 
     override fun onKeyEvent(event: KeyEvent): Boolean {
+        val key = RemoteKey.of(event.keyCode, event.scanCode)
+        learn?.takeIf { RemoteKey.isFree(event.keyCode, event.unicodeChar) }?.let { learned ->
+            if (event.action == KeyEvent.ACTION_UP) { learn = null; learned(key) } // the whole press is Settings'
+            return true
+        }
+        if (key == Launcher.searchKey(this)) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) runCatching { Launcher.openSearch(this) }
+            return true
+        }
         if (event.keyCode != KeyEvent.KEYCODE_HOME || !Launcher.isOn(this)) return false
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
             held = false
@@ -190,6 +241,8 @@ class HomeService : AccessibilityService() {
     internal companion object {
         const val HOLD_MS = 600L
         var running: HomeService? = null
+        /** Settings waits for the button that will open Search: it gets the next one that is free for it. */
+        var learn: ((RemoteKey) -> Unit)? = null
         /** The viewer opened the TV's own home screen from the apps row: leave it until they press Home or open another app. */
         var stockAllowed = false
     }

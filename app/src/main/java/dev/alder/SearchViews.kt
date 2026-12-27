@@ -47,6 +47,9 @@ internal class SearchLook(val screen: Screen) {
 
     /** Where the page starts: right of the menu's icons, whose size does follow the setting. */
     val left = screen.dp(SideMenu.EDGE)
+
+    /** How far left of the page a row still shows, for the end of the previous card. */
+    val peek = left - screen.dp(SideMenu.CUT)
     val width = metrics.widthPixels
     val height = metrics.heightPixels
 
@@ -96,7 +99,7 @@ internal class SearchLook(val screen: Screen) {
 internal fun Meta.widePicture() = background ?: Images.backgroundFor(id) ?: poster
 
 /** A title's logo in the bottom left corner of its box, as large as fits: it stands on the words below it. */
-private class LogoView(screen: Screen) : ImageView(screen) {
+internal class LogoView(screen: Screen) : ImageView(screen) {
     override fun onDraw(canvas: Canvas) {
         val d = drawable?.takeIf { it.intrinsicWidth > 0 && it.intrinsicHeight > 0 } ?: return
         val shape = d.intrinsicWidth / d.intrinsicHeight.toFloat()
@@ -343,14 +346,14 @@ internal class NameCards(private val look: SearchLook, private val onFocus: (Met
     private val step = look.of(W + GAP)
     private val cards = List(COUNT) { Card(it) }
     private var titles = emptyList<Meta>()
-    private val inset = look.left - look.of(27) // the strip starts a little left of the page, for the end of the previous card
+    private val inset = look.left - look.peek
 
     init {
         cards.forEachIndexed { i, card ->
-            strip.addView(card, LayoutParams(look.of(W), -1).apply { leftMargin = look.of(27) + i * step })
+            strip.addView(card, LayoutParams(look.of(W), -1).apply { leftMargin = look.peek + i * step })
         }
         strip.clipChildren = false
-        addView(strip, LayoutParams(look.of(27) + COUNT * step, -1).apply { leftMargin = 0 })
+        addView(strip, LayoutParams(look.peek + COUNT * step, -1).apply { leftMargin = 0 })
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) { clipBounds = Rect(0, 0, w, h) }
@@ -440,8 +443,7 @@ internal class NameCards(private val look: SearchLook, private val onFocus: (Met
 /** Three rows of letters, with the other keys beside them, on one panel. */
 @SuppressLint("ViewConstructor")
 internal class SearchKeys(
-    private val look: SearchLook, canSpeak: Boolean,
-    private val onLetter: (Char) -> Unit, onDelete: () -> Unit, onClear: () -> Unit, onSpeak: () -> Unit, private val onShowAll: () -> Unit,
+    private val look: SearchLook, private val onLetter: (Char) -> Unit, onDelete: () -> Unit, onClear: () -> Unit, onShowAll: () -> Unit,
 ) : FrameLayout(look.screen) {
     private inner class Key(val view: TextView, val column: Int, val span: Int, val letter: Char?, val rest: Int)
 
@@ -466,17 +468,16 @@ internal class SearchKeys(
         clipChildren = false
         background = look.face(0x17FFFFFF, 20)
         addView(glow, LayoutParams(look.of(96), look.of(96)))
-        val speak = look.screen.getString(R.string.search_speak)
         val delete = key(0, 10, 1, "", R.drawable.ic_backspace) { onDelete() }.apply {
             view.contentDescription = look.screen.getString(R.string.search_delete)
             view.setOnLongClickListener { onClear(); true }
         }
         val signs = key(0, 11, 1, "123") { switchDigits() }
         numbers = signs.view
-        val space = key(1, 10, if (canSpeak) 1 else 2, look.screen.getString(R.string.search_space), letter = ' ') { onLetter(' ') }
+        val space = key(1, 10, 2, look.screen.getString(R.string.search_space), letter = ' ') { onLetter(' ') }
         rows = listOf(
             letters(0) + delete + signs,
-            letters(1) + space + (if (canSpeak) listOf(key(1, 11, 1, speak, R.drawable.ic_mic) { onSpeak() }) else emptyList()),
+            letters(1) + space,
             letters(2) + key(2, 10, 2, look.screen.getString(R.string.search_show_all), rest = 0x3DFFD79A) { onShowAll() },
         )
         rows.flatten().forEach(::style)
@@ -550,16 +551,14 @@ internal class SearchKeys(
 
     fun focus() = at(row, column).view.requestFocus()
 
-    val isLastRow get() = row == rows.lastIndex
-
     private fun at(row: Int, column: Int) = rows[row].first { column < it.column + it.span }
 
-    /** One key further, round from one end of a row to the other; [held], it stops there. False when the remote leaves at the top. */
+    /** One key further, round from one end of a row to the other and from the bottom row to the top; [held], it stops there. False when the remote leaves at the top. */
     fun step(code: Int, held: Boolean): Boolean {
         val key = at(row, column)
         when (code) {
             KeyEvent.KEYCODE_DPAD_UP -> if (row == 0) return false else return at(row - 1, column).view.requestFocus()
-            KeyEvent.KEYCODE_DPAD_DOWN -> if (row == rows.lastIndex) onShowAll() else return at(row + 1, column).view.requestFocus()
+            KeyEvent.KEYCODE_DPAD_DOWN -> if (row < rows.lastIndex || !held) at((row + 1) % rows.size, column).view.requestFocus()
             KeyEvent.KEYCODE_DPAD_LEFT -> if (key.column > 0 || !held) at(row, (key.column + COLUMNS - 1) % COLUMNS).view.requestFocus()
             KeyEvent.KEYCODE_DPAD_RIGHT -> if (key.column + key.span < COLUMNS || !held) at(row, (key.column + key.span) % COLUMNS).view.requestFocus()
         }
@@ -571,6 +570,14 @@ internal class SearchKeys(
         val LETTERS = listOf("qwertyuiop", "asdfghjkl'", "zxcvbnm-&:")
         val SIGNS = listOf("1234567890", "@#$%&*()!?", ".,:/+='-&\"")
     }
+}
+
+/** A value on its way from one place to the next. */
+internal class Slide {
+    var now = 0f; private var from = 0f; private var to = 0f
+    fun aim(value: Float, atOnce: Boolean = false) { to = value; if (atOnce) now = value; from = now }
+    fun step(t: Float) { now = from + (to - from) * t }
+    fun within(low: Float, high: Float) = maxOf(from, to) > low && minOf(from, to) < high
 }
 
 /**
@@ -585,14 +592,6 @@ internal class SearchRows(
 ) : FrameLayout(look.screen) {
     private inner class Row(val type: String, val name: TextView, var cards: List<Tile>) { var at = 0; val y = Slide(); val size = Slide() }
 
-    /** A value on its way from one place to the next. */
-    private class Slide {
-        var now = 0f; private var from = 0f; private var to = 0f
-        fun aim(value: Float, atOnce: Boolean = false) { to = value; if (atOnce) now = value; from = now }
-        fun step(t: Float) { now = from + (to - from) * t }
-        fun within(low: Float, high: Float) = maxOf(from, to) > low && minOf(from, to) < high
-    }
-
     private val strip = FrameLayout(look.screen)
     private var rows = emptyList<Row>()
     private var active = 0
@@ -601,7 +600,7 @@ internal class SearchRows(
     private val poster = look.of(TALL * 2 / 3.0)
     private val open = look.of(OPEN)
     private val tall = look.of(TALL)
-    private val room = look.of(27) // left of the cards, for the end of the previous one
+    private val room = look.peek
 
     init {
         addView(strip, LayoutParams(-1, -1).apply { leftMargin = look.left - room })

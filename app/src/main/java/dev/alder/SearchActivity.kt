@@ -67,7 +67,7 @@ class SearchActivity : Screen() {
     private lateinit var beside: TextView
     private lateinit var panes: Map<Mode, FrameLayout>
     private var mode = Mode.TYPE
-    private var from = Mode.TYPE // the mode that Back returns to from the results
+    private var from = Mode.TYPE // the mode that the results came from
     private var navTabIds = emptyList<String>()
 
     // The picture behind Type and the results, blurred; two, so one fades into the next.
@@ -106,7 +106,7 @@ class SearchActivity : Screen() {
         panes = mapOf(Mode.SPEAK to speakPane(), Mode.TYPE to typePane(), Mode.RESULTS to resultsPane())
         panes.values.forEach { root.addView(it.apply { visibility = View.GONE; clipChildren = false }, FrameLayout.LayoutParams(-1, -1)) }
 
-        switch = ModeSwitch(look, onSpeak = { speak() }, onType = { open(Mode.TYPE) })
+        switch = ModeSwitch(look, onSpeak = { speak() }, onType = { stopSearch(); open(Mode.TYPE) })
         beside = look.oneLine("", 15, 0xCCFBF7F0.toInt(), bold = false).apply { maxWidth = look.of(440) }
         root.addView(LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
@@ -123,6 +123,13 @@ class SearchActivity : Screen() {
             switch.visibility = View.GONE // a TV without speech recognition only types
             open(Mode.TYPE)
         } else speak(listen = false) // the page comes first: OK starts the microphone
+    }
+
+    /** The remote's button for Search, while Search is there already: once in front, it starts the microphone. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (!::menu.isInitialized) return
+        if (intent.getBooleanExtra(Launcher.TALK, false) && canListen()) speak() else if (menu.hasFocus()) focusPage()
     }
 
     override fun onRestart() {
@@ -398,8 +405,8 @@ class SearchActivity : Screen() {
         addView(names, names.place())
         none = column(Gravity.START).apply { visibility = View.GONE }
         addView(none, FrameLayout.LayoutParams(-2, -2).apply { leftMargin = look.left; topMargin = look.of(178) })
-        keys = SearchKeys(look, canListen(), onLetter = { type(typed + it) }, onDelete = { type(typed.dropLast(1)) }, onClear = { type("") },
-            onSpeak = { speak() }, onShowAll = { search(typed.trim(), Mode.TYPE) })
+        keys = SearchKeys(look, onLetter = { type(typed + it) }, onDelete = { type(typed.dropLast(1)) }, onClear = { type("") },
+            onShowAll = { search(typed.trim(), Mode.TYPE) })
         addView(keys, keys.place())
         showRecent()
         predict()
@@ -816,12 +823,8 @@ class SearchActivity : Screen() {
         type(text)
     }
 
-    /** From the results to where they came from, from Type to Speak, and from Speak to the menu. Going back never starts the mic. */
-    private fun goBack() = when {
-        mode == Mode.RESULTS && from == Mode.TYPE -> { stopSearch(); open(Mode.TYPE) }
-        mode != Mode.SPEAK && canListen() -> speak(listen = false)
-        else -> openMenu()
-    }
+    /** From Type to Speak, without starting the microphone; else to the menu. The results stay as they are beside it. */
+    private fun goBack() = if (mode == Mode.TYPE && canListen()) speak(listen = false) else openMenu()
 
     private fun openMenu() { menu.here?.requestFocus() }
 
@@ -858,8 +861,7 @@ class SearchActivity : Screen() {
                 up -> if (!focusRecent()) focusSwitch()
                 else -> keys.focus()
             }
-            // Holding Down runs through the keys, not out of them.
-            keys.hasFocus() -> if ((!held || !down || !keys.isLastRow) && !keys.step(code, held)) {
+            keys.hasFocus() -> if (!keys.step(code, held)) {
                 if (!names.focus() && !focusRecent()) focusSwitch()
             }
             else -> focusPage()
