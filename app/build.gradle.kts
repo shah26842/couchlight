@@ -15,8 +15,8 @@ android {
         applicationId = "app.couchlight.tv"
         minSdk = 23
         targetSdk = 36
-        versionCode = 39
-        versionName = "2.38"
+        versionCode = 40
+        versionName = "2.39"
         // TVs are ARM; the x86 builds of ffmpeg's native code would only add size.
         ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a") }
     }

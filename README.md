@@ -42,7 +42,7 @@ After that, Couchlight updates itself: **Settings › About › Updates**.
 - Rows refresh by themselves every 15 minutes.
 - Removing a title from Continue Watching keeps your place in the row.
 - Rows show a strip of the previous title at the left and of the next one at the right.
-- From another app, the Home button brings Couchlight back where it was left. In Couchlight it goes to the first title in Continue Watching. Back never leaves the app.
+- From another app, the Home button brings Couchlight back where it was left. In Couchlight it goes to the first title in Continue Watching, and the apps row starts over. Back never leaves the app.
 - A title removed from Continue Watching shrinks away, and the next ones slide into its place.
 - The profile button opens Settings.
 - Large lists open quickly, because only the rows near the remote are built.
@@ -84,7 +84,7 @@ After that, Couchlight updates itself: **Settings › About › Updates**.
 - In Search, press OK and talk. It listens on the page itself, or in Google's own window if the TV doesn't allow that.
 - A switch at the top goes from speaking to typing. The keyboard fills in the title while you type and lights the letters that come next.
 - Search shows a row of movies and a row of shows.
-- With your own key, Gemini finds titles from a description. Without it, Search shows titles like the one you name, or of the genre you ask for.
+- With your own key, Gemini finds titles from a description. The tile at the end of each row asks it for up to 20 more. Without it, Search shows titles like the one you name, or of the genre you ask for.
 - Up from Home's first row shows the apps you installed on the TV, in circles, then the TV's own home screen, the Play Store, quick settings and the TV's settings. Apps that came with the TV aren't listed. Hold OK on one to move it left or right or see its info. Behind the row is the colour of the app in use.
 - Couchlight can take over the TV's Home button. This is off until you turn it on.
 
@@ -131,9 +131,10 @@ data. The TV keeps a session, not your password. You can change the password or 
 3. On the TV, open **Settings › Add-ons › Gemini in Search** and enter the key with your phone.
 
 The key stays on the TV. Google gets the words you search for, not what you watch. The free tier has a daily limit, and Google's terms decide what
-it may be used for. A search takes one request, and up to three when Gemini is slow or busy. The TV keeps each answer for a week, so the same search
-again takes none. At the limit, or when Gemini doesn't answer, Search says so and shows the closest titles it finds by itself. After a refusal, such as
-at the limit, it leaves Gemini alone for a minute up to half an hour.
+it may be used for. A search takes one request, and up to three when Gemini is slow or busy. So does each press of More movies or More shows, which
+also sends the titles that Gemini found for that search. The TV keeps each answer for a week, so the same search again takes none. At the limit, or
+when Gemini doesn't answer, Search says so and shows the closest titles it finds by itself. After a refusal, such as at the limit, it leaves Gemini
+alone for a minute up to half an hour.
 
 ## Build
 

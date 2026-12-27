@@ -16,11 +16,21 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
-## Unreleased
+## 2.39
+
+### New
+
+- **More where that came from.** At the end of what Gemini found, **More movies** or **More shows** brings up to 20 other titles that fit.
+
+### Easier to use
+
+- **You can see when it's searching.** The lights in **Search** wave while you talk. Then one light runs along them while it looks.
+- **Home starts the apps over.** The Home button takes you to the first title in **Continue Watching**, and **Apps** begins at the first app again.
 
 ### Fixes
 
 - **"Press OK and talk" is on one line.** It's now above the row of lights in **Search**, larger and in line with the question.
+- **The rating stays in one piece.** On a show's page with a lot to say, "9.0" broke in two.
 
 ## 2.38
 
