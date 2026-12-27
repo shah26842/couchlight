@@ -122,7 +122,7 @@ class SearchActivity : Screen() {
         if (!canListen()) {
             switch.visibility = View.GONE // a TV without speech recognition only types
             open(Mode.TYPE)
-        } else speak(listen = savedInstanceState == null, pressed = false) // talking is quicker than typing with a remote
+        } else speak(listen = false) // the page comes first: OK starts the microphone
     }
 
     override fun onRestart() {
@@ -284,14 +284,14 @@ class SearchActivity : Screen() {
         status.setText(words)
     }
 
-    /** [pressed]: the viewer pressed OK to talk. Only then may Google's own window open, on a TV that can't do without. */
-    private fun speak(listen: Boolean = true, pressed: Boolean = true) {
+    /** [listen] only on a press of OK, or of the remote's mic button: coming to the page leaves the microphone off. */
+    private fun speak(listen: Boolean = true) {
         stopSearch()
         if (mode != Mode.SPEAK || prompt.isEmpty()) freshen() // other words at each visit, the same ones while it's open
         hear("")
         still()
         if (mode != Mode.SPEAK || !switch.speak.isFocused) open(Mode.SPEAK)
-        if (listen) listen(pressed)
+        if (listen) listen()
     }
 
     private val popUp = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
@@ -304,17 +304,17 @@ class SearchActivity : Screen() {
     private val store get() = getSharedPreferences("search", MODE_PRIVATE)
 
     /**
-     * On the page itself. Google's own window opens only on a press of OK, and only when there's no other way: on a TV
-     * that has never managed to listen on the page, or when the microphone was refused twice.
+     * On the page itself. Google's own window opens only when there's no other way: on a TV that has never managed to
+     * listen on the page, or when the microphone was refused twice.
      */
-    private fun listen(pressed: Boolean) {
+    private fun listen() {
         val refused = store.getInt("micRefused", 0)
         when {
-            !listensItself() -> if (pressed) listenInPopUp()
+            !listensItself() -> listenInPopUp()
             checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED -> listenHere()
-            refused >= 2 && hasPopUp() -> if (pressed) listenInPopUp() // Android doesn't ask a third time
+            refused >= 2 && hasPopUp() -> listenInPopUp() // Android doesn't ask a third time
             // Also when it was allowed "only this time": Android has taken that back since.
-            refused == 0 || pressed -> requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), MIC_REQUEST)
+            else -> requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), MIC_REQUEST)
         }
     }
 
@@ -817,7 +817,7 @@ class SearchActivity : Screen() {
             switch.hasFocus() -> when {
                 down -> if (mode != Mode.TYPE || !focusRecent() && !names.focus()) focusPage()
                 left && switch.speak.isFocused -> if (!held) openMenu()
-                left -> if (mode == Mode.TYPE) speak(pressed = false) else switch.speak.requestFocus()
+                left -> if (mode == Mode.TYPE) speak(listen = false) else switch.speak.requestFocus()
                 right -> switch.type.requestFocus()
             }
             mode == Mode.RESULTS -> if (rows.hasFocus()) {

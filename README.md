@@ -81,7 +81,7 @@ After that, Couchlight updates itself: **Settings › About › Updates**.
 
 ### Search and the TV itself
 
-- Search listens as soon as it opens, on the page itself. If the TV doesn't allow that, Google's own window listens once you press OK.
+- In Search, press OK and talk. It listens on the page itself, or in Google's own window if the TV doesn't allow that.
 - A switch at the top goes from speaking to typing. The keyboard fills in the title while you type and lights the letters that come next.
 - Search shows a row of movies and a row of shows.
 - With your own key, Gemini finds titles from a description. Without it, Search shows titles like the one you name, or of the genre you ask for.
