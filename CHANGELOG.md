@@ -16,6 +16,14 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
+## 2.46
+
+### Easier to use
+
+- **The one before.** On **Home**, a row now also shows the title before the one you're on, as a tall picture at the left.
+- **Every rating, everywhere.** All the tall pictures on **Home** have their rating, beside a star. On the title you're on, its tag is the quieter one that Movies and Shows have.
+- **Two pictures of a film.** In Continue Watching, a film's ticket has a picture of its own, not the one that fills the screen.
+
 ## 2.45
 
 ### Easier to use

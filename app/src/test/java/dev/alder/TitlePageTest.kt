@@ -4,6 +4,7 @@ import dev.alder.HeroControlFocus.*
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -52,6 +53,7 @@ class TitlePageTest {
             still("/huge.jpg", 7680), still("/b.jpg", 1920)).joinToString(",")}]}}""")
         assertEquals(listOf("https://image.tmdb.org/t/p/original/a.jpg", "https://image.tmdb.org/t/p/original/b.jpg"), stillsIn(details))
         assertEquals(emptyList<String>(), stillsIn(JSONObject("{}")))
+        assertEquals(listOf("https://image.tmdb.org/t/p/original/b.jpg"), stillsIn(details, skip = 1))
         assertEquals(8, stillsIn(JSONObject("""{"images":{"backdrops":[${(1..30).joinToString(",") { still("/$it.jpg", 1920) }}]}}""")).size)
     }
 
@@ -63,6 +65,20 @@ class TitlePageTest {
         val red = if (figure) 200 - (dy * 60).toInt() else 20
         val blue = if (figure) 60 + (dx * 50).toInt() else 60
         (0xFF shl 24) or (c(red + tone) shl 16) or (c((red + blue) / 2 + tone) shl 8) or c(blue + tone)
+    }
+
+    @Test
+    fun aFilmsTicketHasAnotherPictureThanThePage() {
+        fun stripes(across: Int, down: Int) = IntArray(ALIKE_W * ALIKE_H) { i ->
+            val light = if ((if (across > 0) i % ALIKE_W / across else 0) % 2 == (if (down > 0) i / ALIKE_W / down else 0) % 2) 220 else 20
+            (0xFF shl 24) or (light shl 16) or (light shl 8) or light
+        }
+        val pictures = mapOf("art" to still(16f, 6f), "same" to still(16f, 7f), "wide" to stripes(16, 0), "low" to stripes(0, 9))
+        fun second(stills: List<String>, more: List<String> = emptyList()) = secondPicture("art", stills, more) { pictures[it] }
+        assertEquals("low", second(listOf("same", "wide"), listOf("gone", "same", "wide", "low"))) // one that never fills the page
+        assertEquals("wide", second(listOf("wide", "same"), listOf("same"))) // or one of the page's, but not its first
+        assertEquals("", second(listOf("same")))
+        assertNull(secondPicture("gone", listOf("wide"), emptyList()) { pictures[it] })
     }
 
     @Test

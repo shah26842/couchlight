@@ -458,7 +458,14 @@ class MainActivity : Screen() {
 
         override fun length(item: Item) = metas[item.id]?.runtime // a show's is its usual episode's
 
-        override fun picture(item: Item) = episodeStill(item) ?: item.art?.takeIf { item.type != "series" || item.settled }
+        override fun picture(item: Item): String? {
+            val art = item.art
+            if (item.type != "movie" || art == null) return episodeStill(item) ?: art?.takeIf { item.type != "series" || item.settled }
+            // The page has a film's wide picture already, so this is another one of its pictures.
+            val second = SecondArt.known(item.id)
+            if (second == null) SecondArt.find(this@MainActivity, item.id, art) { item.onFill.forEach { it() } }
+            return second?.ifEmpty { art }
+        }
 
         override fun line(item: Item) = (listOfNotNull(genresOf(item)) + ratingsOf(item) + listOfNotNull(endsAt(item))).joinToString(DOT)
 
@@ -467,7 +474,7 @@ class MainActivity : Screen() {
             return (listOfNotNull(meta?.year ?: yearOf(item), seasonCount(item, meta) ?: meta?.runtime.takeIf { item.type == "movie" }, genresOf(item)) + ratingsOf(item)).joinToString(DOT)
         }
 
-        override fun rating(item: Item) = item.facts.firstOrNull { it.startsWith("IMDb") }
+        override fun rating(item: Item) = ratingsOf(item).firstOrNull()?.substringAfterLast(' ')
 
         override fun stills(item: Item, done: (List<String>) -> Unit) = background({ Tmdb.extras(item.id, item.type)?.stills }) { r -> r.getOrNull()?.let(done) }
 

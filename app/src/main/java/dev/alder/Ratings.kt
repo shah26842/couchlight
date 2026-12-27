@@ -2,6 +2,7 @@ package dev.alder
 
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.RectF
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.ReplacementSpan
@@ -34,20 +35,21 @@ internal fun shownRatings(pick: String, imdb: String?, letterboxd: String?): Lis
     }
 }
 
-/** [line] with IMDb's yellow badge in place of its name before a rating. Read aloud, it's still the name. */
-internal fun withBadge(line: String): CharSequence {
-    val at = badgeIn(line) ?: return line
-    return SpannableString(line).apply { setSpan(ImdbBadge(), at.first, at.last + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
+/** [line] with a tag around the name before each rating, as Classic has it ([Screen.ratingTag]). Read aloud, it's still the name. */
+internal fun withTags(line: String): CharSequence {
+    val tags = tagsIn(line).ifEmpty { return line }
+    return SpannableString(line).apply { for (at in tags) setSpan(RatingTag(), at.first, at.last + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
 }
 
-/** Where "IMDb" stands before a rating in [line]; null when it doesn't. */
-internal fun badgeIn(line: String): IntRange? = Regex("""IMDb(?= \d)""").find(line)?.range
+/** Where the names of ratings stand in [line], each before its number. */
+internal fun tagsIn(line: String): List<IntRange> = Regex("""(IMDb|$LETTERBOXD)(?= \d)""").findAll(line).map { it.range }.toList()
 
-/** A yellow plate with dark letters, a little taller than the capitals beside it. */
-private class ImdbBadge : ReplacementSpan() {
-    private val plate = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFF5C518.toInt() }
+/** Warm letters in a thin warm frame, a little taller than the words beside it. */
+private class RatingTag : ReplacementSpan() {
+    private val glass = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Screen.GLASS }
+    private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Screen.TUNGSTEN_RIM; style = Paint.Style.STROKE }
 
-    private fun letters(beside: Paint) = Paint(beside).apply { textSize = beside.textSize * .76f; letterSpacing = -.02f; isFakeBoldText = true; color = SearchLook.INK }
+    private fun letters(beside: Paint) = Paint(beside).apply { textSize = beside.textSize * LETTERS; letterSpacing = 0f; isFakeBoldText = true; color = Screen.TUNGSTEN }
 
     override fun getSize(paint: Paint, text: CharSequence, start: Int, end: Int, fm: Paint.FontMetricsInt?): Int {
         if (fm != null) paint.getFontMetricsInt(fm)
@@ -58,14 +60,17 @@ private class ImdbBadge : ReplacementSpan() {
         val size = paint.textSize
         val letters = letters(paint)
         val middle = y - size * CAPITALS / 2
-        val half = size * .52f
-        val right = x + letters.measureText(text, start, end) + 2 * SIDE * size
-        canvas.drawRoundRect(x, middle - half, right, middle + half, size * .2f, size * .2f, plate)
+        rim.strokeWidth = size / 14
+        val inset = rim.strokeWidth / 2 // the frame stays inside
+        val box = RectF(x + inset, middle - size * HALF + inset, x + letters.measureText(text, start, end) + 2 * SIDE * size - inset, middle + size * HALF - inset)
+        for (part in listOf(glass, rim)) canvas.drawRoundRect(box, size * .2f, size * .2f, part)
         canvas.drawText(text, start, end, x + SIDE * size, middle + letters.textSize * CAPITALS / 2, letters)
     }
 
     private companion object {
         const val CAPITALS = .727f // their height in Inter, of the size of the letters
+        const val LETTERS = .82f
+        const val HALF = .56f // of its height
         const val SIDE = .28f
         const val AFTER = .08f // with the space that follows
     }

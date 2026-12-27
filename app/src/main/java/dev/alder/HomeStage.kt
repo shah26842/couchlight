@@ -31,7 +31,7 @@ internal interface HomeHost {
     /** On the ticket of an episode that isn't started: how long it is; null while that isn't known. */
     fun length(item: Item): String?
 
-    /** Behind the ticket's words: the episode's own picture, or a film's wide one; null while that isn't known. */
+    /** Behind the ticket's words: the episode's own picture, or one of a film's other than its wide one; null while that isn't known. */
     fun picture(item: Item): String?
 
     /** Below the logo in Continue Watching: what it is, its ratings, and when it would end. */
@@ -39,6 +39,8 @@ internal interface HomeHost {
 
     /** Below the logo in the other rows. */
     fun facts(item: Item): String
+
+    /** The number alone, for the narrow slices: the first of those in [facts]. */
     fun rating(item: Item): String?
     fun stills(item: Item, done: (List<String>) -> Unit)
     fun play(item: Item)
@@ -64,8 +66,8 @@ internal fun slicesAfter(at: Int, count: Int): Int = (count - 1 - at).coerceIn(0
  * Home. It opens on Continue Watching: a line that says something else every time, the picture of the title in use over
  * the whole screen, and below it a shelf of small posters, where the one in use is as wide as a ticket and says where the
  * viewer stopped. The TV's apps are above it, beside the clock. Every other row has a page of its own below: the title in
- * use as a large picture, the next three as tall slices at the right. Near the end of a row there are fewer, and the
- * picture grows into their place, until it fills the screen for the last title.
+ * use as a large picture, the next three as tall slices at the right, and the one before it as a slice at the left, which
+ * goes on under the menu. Near the end of a row there are fewer, and the picture grows into their place.
  *
  * The remote is on the page as a whole. Up and Down go from part to part, Left and Right along it.
  */
@@ -114,6 +116,11 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
     private val under get() = if (items.isEmpty() && rows.isNotEmpty()) Part.ROWS else Part.CONTINUE
     private val tall get() = (if (part == Part.APPS) under else part) == Part.ROWS
     private val item: Item? get() = if (tall) row?.run { items.getOrNull(at) } else items.getOrNull(at)
+
+    private val lead = look.left - look.of(26) // of the slice at the left: what is under the menu
+    private val back = lead + look.of(SLICE) // the width of that slice
+    private val led get() = tall && (row?.at ?: 0) > 0 // whether there is one
+    private val start get() = if (led) back + look.of(24) else look.left // where the words of the page begin
 
     /** There is something for the remote here. */
     val filled get() = known && (items.isNotEmpty() || rows.isNotEmpty()) || part == Part.APPS
@@ -249,6 +256,7 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
 
     private fun filledIn(item: Item) {
         shelf.each { if (it.item === item) it.refresh() }
+        strips?.refresh(item)
         if (item !== this.item) return
         said?.refresh()
         picture(item)
@@ -347,6 +355,7 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
         greet()
         empty.visibility = if (known && item == null && empty.text.isNotEmpty()) VISIBLE else GONE
         val list = rows
+        for (view in listOf(name, hint)) shift(view, (start - look.left).toFloat())
         write(name, row?.title.takeIf { tall })
         write(hint, when { !known || part == Part.APPS -> null; tall -> list.getOrNull(list.indexOf(row) + 1)?.title; else -> list.firstOrNull()?.title })
         strips(row.takeIf { tall })
@@ -363,9 +372,10 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
 
     private fun picture(item: Item) {
         if (item.art == null && !item.settled) return // its details are on their way
-        val open = if (tall) look.width - (row?.run { slicesAfter(at, items.size) } ?: 0) * look.of(SLICE) else look.width
+        val from = if (led) back else 0
+        val open = look.width - from - if (tall) (row?.run { slicesAfter(at, items.size) } ?: 0) * look.of(SLICE) else 0
         val face = if (tall) Slices.known(item.id)?.face else null
-        scene.show(item.art, item.poster, open, face, if (held) 220 else 60)
+        scene.show(item.art, item.poster, from, open, face, if (held) 220 else 60)
     }
 
     /** What goes with a title once the remote rests on it: what's beside it, and its other stills. */
@@ -383,8 +393,11 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
             Images.prefetch(near.art, look.width, look = SceneArt.plain)
             Images.prefetch(near.logo, look.of(LOGO_W), look = SearchLook.lightLogo)
         }
+        // The slices have ratings, which not every list sends. Those of the next row are ready before it opens.
+        if (tall) list.subList((here - 1).coerceAtLeast(0), (here + SLICES + 2).coerceAtMost(list.size)).forEach(host::fill)
+        rows.getOrNull(if (tall) rows.indexOf(row) + 1 else 0)?.let { next -> next.items.drop((next.at - 1).coerceAtLeast(0)).take(SLICES + 2).forEach(host::fill) }
         // The first picture of the next part, too.
-        if (!tall) rows.firstOrNull()?.let { next -> next.items.getOrNull(next.at)?.let { host.fill(it); Images.prefetch(it.art, look.width, look = SceneArt.plain) } }
+        if (!tall) rows.firstOrNull()?.let { next -> next.items.getOrNull(next.at)?.let { Images.prefetch(it.art, look.width, look = SceneArt.plain) } }
         if (!tall) host.stills(item) { if (item === this.item && !tall) scene.follow(it) }
         row?.takeIf { tall && it.at >= it.items.size - 8 }?.let(::more)
     }
@@ -443,6 +456,19 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
     private fun fit(line: String) =
         title.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, ink.textSize * (look.of(478) / ink.measureText(line)).coerceAtMost(1f))
 
+    /** Moves a line at the top or the bottom aside for the slice at the left, or back. */
+    private fun shift(view: View, to: Float) {
+        val on = moves[view]
+        if (on == null && view.translationX == to || on?.second == to) return
+        on?.first?.cancel()
+        if (view.alpha == 0f) { moves.remove(view); view.translationX = to; return }
+        val move = android.animation.ObjectAnimator.ofFloat(view, View.TRANSLATION_X, to).apply { duration = SearchLook.GLIDE_MS; interpolator = SearchLook.GLIDE }
+        moves[view] = move to to
+        move.start()
+    }
+
+    private val moves = HashMap<View, Pair<ValueAnimator, Float>>() // not with the view's own animator, which [write] stops
+
     /** One line in place of another: the old one leaves before the new one is there. */
     private fun write(view: TextView, line: String?) {
         if (line == view.tag) return
@@ -465,7 +491,7 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
     private val tell = Runnable {
         val item = item ?: return@Runnable
         said = Words(item, tall).also {
-            words.addView(it, LayoutParams(look.of(550), -2, Gravity.BOTTOM).apply { leftMargin = look.left; bottomMargin = look.of(if (tall) 55 else 540 - 362) })
+            words.addView(it, LayoutParams(look.of(if (led) 460 else 550), -2, Gravity.BOTTOM).apply { leftMargin = start; bottomMargin = look.of(if (tall) 55 else 540 - 362) })
             it.arrive()
         }
     }
@@ -497,7 +523,7 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
         override fun hasOverlappingRendering() = false
 
         fun refresh() {
-            line.text = withBadge(if (tall) host.facts(item) else host.line(item))
+            line.text = withTags(if (tall) host.facts(item) else host.line(item))
             if (tall) story.text = item.about
             val url = item.logo ?: return
             if (url == shown) return
@@ -703,61 +729,98 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
         val old = strips
         if (old?.row === row) return old?.aim() ?: Unit
         strips = row?.let(::Strips)?.also { new ->
-            slices.addView(new, LayoutParams(SLICES * look.of(SLICE), -1, Gravity.END))
+            slices.addView(new, LayoutParams(-1, -1))
             new.enter(aside = old == null)
         }
         old?.leave(aside = row == null)
     }
 
-    /** The titles after the open one of a tall row, side by side at the right. */
+    /** The titles beside the open one of a tall row: the next three at the right, and the one before it at the left. */
     private inner class Strips(val row: Row) : FrameLayout(look.screen) {
         private val step = look.of(SLICE)
-        private val strips = HashMap<Item, Strip>()
+        private val after = Belt(step)
+        private val before = Belt(back, lead)
         private var glide: ValueAnimator? = null
+
+        init {
+            addView(after, LayoutParams(SLICES * step, -1, Gravity.END))
+            addView(before, LayoutParams(back, -1))
+        }
+
+        private fun stops(places: IntRange, x: (Int) -> Int, seen: (Int) -> Boolean) =
+            places.mapNotNull { place -> row.items.getOrNull(row.at + place)?.let { Stop(it, x(place).toFloat(), if (seen(place)) 1f else 0f) } }
 
         fun aim(fresh: Boolean = false) {
             val fit = slicesAfter(row.at, row.items.size)
-            // Those that show, the one that just went or comes back, and the one that comes next.
-            val near = (0..fit + 1).mapNotNull { place -> row.items.getOrNull(row.at + place)?.let { it to place } }.toMap()
-            for ((item, strip) in strips.toMap()) if (item !in near) { strips.remove(item); removeView(strip); letGo(strip) }
-            for ((item, place) in near) {
-                // The one that opens leaves to the left, under the edge of the picture. At the end of a row nothing takes
-                // its place: it stays where it is and goes, and the picture is there.
-                val x = ((SLICES - fit + place - 1) * step).toFloat()
-                val seen = if (place > 0 || fit == SLICES) 1f else 0f
-                val strip = strips[item] ?: Strip(item).also { strips[item] = it; it.aim(x, seen, true); addView(it, LayoutParams(step, -1)) }
-                strip.aim(x, seen, fresh)
-            }
+            // Those that show, the one that just went or comes back, and the one that comes next. The one that opens leaves
+            // to the left, under the edge of the picture. At the end of a row nothing takes its place: it stays where it is
+            // and goes, and the picture is there.
+            after.aim(stops(0..fit + 1, { (SLICES - fit + it - 1) * step }, { it > 0 || fit == SLICES }), fresh)
+            // The one before comes out from under the picture, on its other side.
+            before.aim(stops(-2..0, { (it + 1) * back }, { true }), fresh)
             glide?.cancel()
-            if (fresh) return strips.values.forEach { it.step(1f) }
+            if (fresh) return
             glide = ValueAnimator.ofFloat(0f, 1f).apply {
                 duration = SearchLook.GLIDE_MS
                 interpolator = SearchLook.GLIDE
-                addUpdateListener { a -> strips.values.forEach { it.step(a.animatedValue as Float) } }
+                addUpdateListener { a -> for (belt in listOf(after, before)) belt.step(a.animatedValue as Float) }
                 start()
             }
         }
 
-        /** Comes in from the right, or over the slices of the last row, one after the other. */
+        /** The details of [item] are in. */
+        fun refresh(item: Item) { for (belt in listOf(after, before)) belt.strips[item]?.refresh() }
+
+        /** Comes in from both sides, or over the slices of the last row, one after the other. */
         fun enter(aside: Boolean) {
             aim(fresh = true)
-            if (aside) { translationX = (SLICES * step).toFloat(); animate().translationX(0f).setDuration(SearchLook.GLIDE_MS).setInterpolator(SearchLook.GLIDE).start() }
-            else for (strip in strips.values) strip.enter(((strip.translationX / step).roundToInt() * 70L).coerceAtLeast(0))
+            if (aside) { after.translationX = (SLICES * step).toFloat(); before.translationX = -back.toFloat(); for (belt in listOf(after, before)) belt.go(0f) }
+            else {
+                for (strip in after.strips.values) strip.enter(((strip.translationX / step).roundToInt() * 70L).coerceAtLeast(0))
+                for (strip in before.strips.values) strip.enter(0)
+            }
         }
 
         fun leave(aside: Boolean) {
-            if (aside) animate().translationX((SLICES * step).toFloat()).setDuration(SearchLook.GLIDE_MS).setInterpolator(SearchLook.GLIDE).withEndAction(::drop).start()
+            if (aside) { before.go(-back.toFloat()); after.go((SLICES * step).toFloat()).withEndAction(::drop) }
             else animate().alpha(0f).setStartDelay(200).setDuration(SearchLook.GLIDE_MS).withEndAction(::drop).start()
         }
+
+        private fun View.go(to: Float) = animate().translationX(to).setDuration(SearchLook.GLIDE_MS).setInterpolator(SearchLook.GLIDE)
 
         private fun drop() { glide?.cancel(); slices.removeView(this); letGo(this) }
     }
 
-    /** A thin dark line, then the title's tall picture with its name at the foot. */
-    private inner class Strip(val item: Item) : FrameLayout(look.screen) {
+    /** Where a title's slice has to be on its [Belt], and whether it shows. */
+    private class Stop(val item: Item, val x: Float, val seen: Float)
+
+    /** Slices [wide] pixels wide that move along together. */
+    private inner class Belt(private val wide: Int, private val lead: Int = 0) : FrameLayout(look.screen) {
+        val strips = HashMap<Item, Strip>()
+
+        fun aim(stops: List<Stop>, fresh: Boolean) {
+            val near = stops.mapTo(HashSet()) { it.item }
+            for ((item, strip) in strips.toMap()) if (item !in near) { strips.remove(item); removeView(strip); letGo(strip) }
+            for (stop in stops) {
+                val strip = strips[stop.item] ?: Strip(stop.item, wide, lead).also { strips[stop.item] = it; it.aim(stop.x, stop.seen, true); addView(it, LayoutParams(wide, -1)) }
+                strip.aim(stop.x, stop.seen, fresh)
+            }
+        }
+
+        fun step(t: Float) = strips.values.forEach { it.step(t) }
+    }
+
+    /** A title's tall picture with its name at the foot, and a thin dark line between it and the open one. The first [lead] pixels are under the menu. */
+    private inner class Strip(val item: Item, wide: Int, lead: Int) : FrameLayout(look.screen) {
         private val x = Slide(); private val seen = Slide()
         private val face = FrameLayout(look.screen)
-        private val picture = SliceView(look.screen, look.of(SLICE - LINE_W), look.height, foot = look.of(210))
+        private val picture = SliceView(look.screen, wide - look.of(LINE_W), look.height, foot = look.of(210), lead = lead)
+        private val rating = look.oneLine("", 12, 0xC7FBF7F0.toInt()).apply {
+            val star = look.screen.getDrawable(R.drawable.ic_star)?.mutate()?.apply { setTint(SearchLook.WARM); setBounds(0, 0, look.of(11), look.of(11)) }
+            setCompoundDrawablesRelative(star, null, null, null)
+            compoundDrawablePadding = look.of(4)
+            gravity = Gravity.CENTER_VERTICAL
+        }
 
         init {
             setBackgroundColor(SearchLook.INK)
@@ -765,10 +828,18 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
             face.addView(picture, LayoutParams(-1, -1))
             val foot = LinearLayout(look.screen).apply { orientation = LinearLayout.VERTICAL }
             foot.addView(look.words(item.name, 14).apply { letterSpacing = -.018f; maxLines = 3; ellipsize = TextUtils.TruncateAt.END; setLineSpacing(look.of(17) - paint.getFontMetricsInt(null).toFloat(), 1f) })
-            host.rating(item)?.let { foot.addView(look.oneLine("", 12, 0xC7FBF7F0.toInt()).apply { text = withBadge(it) }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = look.of(4) }) }
-            face.addView(foot, LayoutParams(look.of(86), -2, Gravity.BOTTOM).apply { leftMargin = look.of(9); bottomMargin = look.of(30) })
-            addView(face, LayoutParams(-1, -1).apply { leftMargin = look.of(LINE_W) })
+            foot.addView(rating, LinearLayout.LayoutParams(-1, -2).apply { topMargin = look.of(4) })
+            face.addView(foot, LayoutParams(look.of(86), -2, Gravity.BOTTOM).apply { leftMargin = lead + look.of(9); bottomMargin = look.of(30) })
+            addView(face, LayoutParams(-1, -1).apply { if (lead > 0) rightMargin = look.of(LINE_W) else leftMargin = look.of(LINE_W) })
             picture.show(item.id, item.type, item.art, item.poster)
+            refresh()
+        }
+
+        /** Its rating is the one it has when it's open. The line keeps its place until it's known that there is none. */
+        fun refresh() {
+            val said = host.rating(item)
+            rating.text = said.orEmpty()
+            rating.visibility = if (said != null) VISIBLE else if (item.settled) GONE else INVISIBLE
         }
 
         fun aim(to: Float, shown: Float, atOnce: Boolean) { x.aim(to, atOnce); seen.aim(shown, atOnce); if (atOnce) step(1f) }

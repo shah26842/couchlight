@@ -41,19 +41,25 @@ internal object SceneArt {
         src.melting(color)
     }
 
-    /** The part of a picture around [cut]'s point that fills [w] by [h], as large as it can be; its last [foot] pixels turn dark, for a few words. */
-    fun slice(cut: Cut, w: Int, h: Int, foot: Int) = Images.Look("slice ${(cut.x * 1000).roundToInt()} ${(cut.y * 1000).roundToInt()} $w $h $foot") { src ->
+    /**
+     * The part of a picture around [cut]'s point that fills [w] by [h], as large as it can be; its last [foot] pixels turn
+     * dark, for a few words. So do its first [lead] pixels, for what stands on them: the point is in the middle of the rest.
+     */
+    fun slice(cut: Cut, w: Int, h: Int, foot: Int, lead: Int = 0) = Images.Look("slice ${(cut.x * 1000).roundToInt()} ${(cut.y * 1000).roundToInt()} $w $h $foot $lead") { src ->
         val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)
         val scale = maxOf(h / src.height.toFloat(), w / src.width.toFloat())
         val wide = src.width * scale
         val high = src.height * scale
-        val left = (cut.x * wide - w / 2f).coerceIn(0f, (wide - w).coerceAtLeast(0f))
+        val left = (cut.x * wide - (w + lead) / 2f).coerceIn(0f, (wide - w).coerceAtLeast(0f))
         val top = (cut.y * high - h / 2f).coerceIn(0f, (high - h).coerceAtLeast(0f))
         canvas.drawBitmap(src, null, RectF(-left, -top, wide - left, high - top), Paint(Paint.FILTER_BITMAP_FLAG))
         val color = samplePixels(src, 24, 24)?.let(::sceneColor) ?: Screen.BASE
         if (foot > 0) canvas.drawRect(0f, (h - foot).toFloat(), w.toFloat(), h.toFloat(), Paint(Paint.DITHER_FLAG).apply {
             shader = LinearGradient(0f, h - foot * .18f, 0f, (h - foot).toFloat(), color, color and 0xFFFFFF, Shader.TileMode.CLAMP)
+        })
+        if (lead > 0) canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), Paint(Paint.DITHER_FLAG).apply {
+            shader = LinearGradient(0f, 0f, lead * 1.6f, 0f, intArrayOf((0xF0 shl 24) or (color and 0xFFFFFF), (0xCC shl 24) or (color and 0xFFFFFF), color and 0xFFFFFF), floatArrayOf(0f, .5f, 1f), Shader.TileMode.CLAMP)
         })
         src.recycle()
         out.melting(color)

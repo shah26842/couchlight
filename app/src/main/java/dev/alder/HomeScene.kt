@@ -69,10 +69,10 @@ internal class HomeScene(private val look: SearchLook, private val onColour: (In
     }
 
     /**
-     * Shows [art], or [orElse] when it can't be had. The page leaves [open] pixels of the width to it: what a tall row
-     * covers at the right doesn't count, and [face], a share of the picture's width, stays clear of both sides.
+     * Shows [art], or [orElse] when it can't be had. The page leaves [open] pixels of the width to it, [from] pixels from
+     * the left: what a tall row covers at both sides doesn't count, and [face], a share of the picture's width, stays clear of it.
      */
-    fun show(art: String?, orElse: String?, open: Int, face: Float?, wait: Long) {
+    fun show(art: String?, orElse: String?, from: Int, open: Int, face: Float?, wait: Long) {
         val url = art ?: orElse
         if (url == wanted) return
         wanted = url
@@ -81,7 +81,7 @@ internal class HomeScene(private val look: SearchLook, private val onColour: (In
         load?.let(::removeCallbacks)
         coming?.tag = null
         if (url == null) return put(ImageView(look.screen), null)
-        val task = Runnable { bring(url, orElse, -startOf(open.toFloat(), look.width.toFloat(), face)) }
+        val task = Runnable { bring(url, orElse, from - startOf(open.toFloat(), look.width.toFloat(), face)) }
         load = task
         if (wait == 0L || Images.cached(url, look.width, SceneArt.plain)) task.run() else postDelayed(task, wait)
     }

@@ -8,11 +8,10 @@ import org.junit.Test
 class HomeStageTest {
 
     @Test
-    fun theBadgeStandsOnlyBeforeARating() {
-        assertEquals(17..20, badgeIn("Drama, Mystery · IMDb 8.6 · Ends 8:21 PM"))
-        assertEquals(0..3, badgeIn("IMDb 8.7"))
-        assertNull(badgeIn("Drama · Letterboxd 3.9"))
-        assertNull(badgeIn("IMDb"))
+    fun aTagStandsOnlyBeforeARating() {
+        assertEquals(listOf(17..20), tagsIn("Drama, Mystery · IMDb 8.6 · Ends 8:21 PM"))
+        assertEquals(listOf(0..3, 11..20), tagsIn("IMDb 8.7 · Letterboxd 3.9"))
+        assertEquals(emptyList<IntRange>(), tagsIn("IMDb · Drama"))
     }
 
     /** The open app has its icon's own colour; a white, grey or black icon has none to give. */

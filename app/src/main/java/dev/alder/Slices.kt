@@ -30,10 +30,10 @@ internal data class Cut(val url: String, val x: Float, val y: Float = .5f, val f
 /**
  * A title's picture for any tall, narrow place, [w] by [h] pixels: a slice of a Home row, a year of a person. It finds
  * what to cut and where by itself ([Slices]) and fades in; until then the view's background shows. [foot] pixels at the
- * bottom go over into the picture's dark colour, for a few words on them.
+ * bottom go over into the picture's dark colour, for a few words on them; so do [lead] pixels at the left, for a menu.
  */
 @SuppressLint("ViewConstructor", "AppCompatCustomView")
-internal class SliceView(private val screen: Screen, private val w: Int, private val h: Int, private val foot: Int = 0) : ImageView(screen) {
+internal class SliceView(private val screen: Screen, private val w: Int, private val h: Int, private val foot: Int = 0, private val lead: Int = 0) : ImageView(screen) {
     private var wanted: String? = null
 
     init { scaleType = ScaleType.FIT_XY }
@@ -46,7 +46,7 @@ internal class SliceView(private val screen: Screen, private val w: Int, private
     }
 
     private fun put(id: String, cut: Cut, wide: String?, poster: String?): Unit =
-        Images.load(cut.url, this, if (cut.url == wide) maxOf(h * 16 / 9, w) else maxOf(h * 2 / 3, w), look = SceneArt.slice(cut, w, h, foot), failed = {
+        Images.load(cut.url, this, if (cut.url == wide) maxOf(h * 16 / 9, w) else maxOf(h * 2 / 3, w), look = SceneArt.slice(cut, w, h, foot, lead), failed = {
             Slices.forget(screen, id)
             listOfNotNull(wide, poster).firstOrNull { it != cut.url }?.takeIf { cut.url != poster }?.let { put(id, Cut(it, .5f), wide, poster) }
         }) {
