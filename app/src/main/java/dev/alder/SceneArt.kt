@@ -35,6 +35,30 @@ internal object SceneArt {
     /** The art over the whole screen, darker behind the clock and below the title's logo. [LivingScene] has the same shade. */
     fun front(w: Int, h: Int) = Images.Look("front") { src -> whole(src, w, h) { color -> listOf(shade(h, color)) } }
 
+    /** A picture as it is, whose colour is known ([colorOf]): Home puts its own shades over it. */
+    val plain = Images.Look("plain") { src ->
+        val color = samplePixels(src, 32, 18)?.let(::sceneColor) ?: Screen.BASE
+        src.melting(color)
+    }
+
+    /** The part of a picture around [cut]'s point that fills [w] by [h], as large as it can be; its last [foot] pixels turn dark, for a few words. */
+    fun slice(cut: Cut, w: Int, h: Int, foot: Int) = Images.Look("slice ${(cut.x * 1000).roundToInt()} ${(cut.y * 1000).roundToInt()} $w $h $foot") { src ->
+        val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(out)
+        val scale = maxOf(h / src.height.toFloat(), w / src.width.toFloat())
+        val wide = src.width * scale
+        val high = src.height * scale
+        val left = (cut.x * wide - w / 2f).coerceIn(0f, (wide - w).coerceAtLeast(0f))
+        val top = (cut.y * high - h / 2f).coerceIn(0f, (high - h).coerceAtLeast(0f))
+        canvas.drawBitmap(src, null, RectF(-left, -top, wide - left, high - top), Paint(Paint.FILTER_BITMAP_FLAG))
+        val color = samplePixels(src, 24, 24)?.let(::sceneColor) ?: Screen.BASE
+        if (foot > 0) canvas.drawRect(0f, (h - foot).toFloat(), w.toFloat(), h.toFloat(), Paint(Paint.DITHER_FLAG).apply {
+            shader = LinearGradient(0f, h - foot * .18f, 0f, (h - foot).toFloat(), color, color and 0xFFFFFF, Shader.TileMode.CLAMP)
+        })
+        src.recycle()
+        out.melting(color)
+    }
+
     /** Behind the story and the cast: dark all over, most on the left, where the story is, and behind the faces. */
     fun story(w: Int, h: Int) = Images.Look("story") { src ->
         whole(src, w, h) { color ->

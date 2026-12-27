@@ -14,13 +14,13 @@ internal fun View.noHighlight() { if (android.os.Build.VERSION.SDK_INT >= 26) de
 
 /** Lets go of every picture in [view], and of those still on their way. */
 internal fun letGo(view: View) {
-    if (view is ImageView) { view.tag = null; view.setImageDrawable(null) }
+    if (view is SliceView) view.clear() else if (view is ImageView) { view.tag = null; view.setImageDrawable(null) }
     if (view is ViewGroup) for (i in 0 until view.childCount) letGo(view.getChildAt(i))
 }
 
 /** Shows one thing at a time, over its whole size: the next one melts in over the last, and nothing moves. */
 @SuppressLint("ViewConstructor")
-internal class Melt(look: SearchLook) : FrameLayout(look.screen) {
+internal class Melt(look: SearchLook, private val ms: Long = SearchLook.GLIDE_MS) : FrameLayout(look.screen) {
     fun show(next: View, atOnce: Boolean = false) {
         // Racing through many leaves two of them behind the newest at most.
         while (childCount > 2) drop()
@@ -28,7 +28,7 @@ internal class Melt(look: SearchLook) : FrameLayout(look.screen) {
         addView(next, LayoutParams(-1, -1))
         if (atOnce || childCount == 1) { while (childCount > 1) drop(); return }
         next.alpha = 0f
-        next.animate().alpha(1f).setDuration(SearchLook.GLIDE_MS).setInterpolator(Screen.EASE_OUT)
+        next.animate().alpha(1f).setDuration(ms).setInterpolator(Screen.EASE_OUT)
             .apply { if (next.hasOverlappingRendering()) withLayer() }
             .withEndAction { while (childCount > 1 && getChildAt(0) !== next && indexOfChild(next) >= 0) drop() }.start()
     }

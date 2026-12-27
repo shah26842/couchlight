@@ -664,6 +664,9 @@ internal class Slide {
     var now = 0f; private var from = 0f; private var to = 0f
     fun aim(value: Float, atOnce: Boolean = false) { to = value; if (atOnce) now = value; from = now }
     fun step(t: Float) { now = from + (to - from) * t }
+
+    /** Where it is going. */
+    val aimed get() = to
     fun within(low: Float, high: Float) = maxOf(from, to) > low && minOf(from, to) < high
 }
 

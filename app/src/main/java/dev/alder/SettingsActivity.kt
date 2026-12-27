@@ -88,7 +88,9 @@ object Settings {
             .takeIf { it.containsAll(ALWAYS_SHOWN) }.orEmpty() // an order from before these two could move no longer fits the menu
     fun setTabOrder(c: Context, ids: List<String>) = prefs(c).edit().putString(profileKey(c, "tabOrder"), org.json.JSONArray(ids).toString()).apply()
     fun featuredHome(c: Context) = prefs(c).getBoolean(profileKey(c, "featuredHome"), false)
-    /** Whether Continue Watching has wide pictures, or posters like the other rows. */
+    /** Whether Home is as it was before its page of its own: rows of posters below the title's picture. */
+    fun classicHome(c: Context) = prefs(c).getBoolean(profileKey(c, "classicHome"), false)
+    /** Whether Continue Watching has wide pictures, or posters like the other rows; only in the classic view. */
     fun wideContinue(c: Context) = prefs(c).getBoolean(profileKey(c, "wideContinue"), true)
     /** "imdb", "letterboxd" or "both"; Letterboxd needs [mdblistKey] and covers films only. */
     fun ratings(c: Context) = prefs(c).getString("ratings", "imdb").orEmpty().ifEmpty { "imdb" }
@@ -106,7 +108,7 @@ object Settings {
         listOf(
             "release", "dub", "audioLang", "audioFallback", "subLang", "subPref", "hidden", "blurThumbnails",
             "hiddenRows", "startTab", "showMovies", "showShows", "showLive", "showLibrary",
-            "tabOrder", "featuredHome", "wideContinue", "recentSubLangs", "recentAudioLangs",
+            "tabOrder", "featuredHome", "classicHome", "wideContinue", "recentSubLangs", "recentAudioLangs",
         ).forEach { remove("$it@$profileId") }
         prefs.all.keys.filter { (it.startsWith("title:") || it.startsWith("showTab:")) && it.endsWith("@$profileId") }.forEach(::remove)
     }.apply()
@@ -636,10 +638,16 @@ class SettingsActivity : Screen() {
                     tabsMenu { tabs -> tabsValue.text = tabsSummary(tabs) + "  ›" }
                 }
                 withTabs { tabs -> tabsValue.text = tabsSummary(tabs) + "  ›" }
+                choiceRow(Choice("classicHome", getString(R.string.home_view), getString(R.string.home_view_hint),
+                    listOf(false to getString(R.string.home_view_new), true to getString(R.string.home_view_classic)), perProfile = true))
+                // Only the classic view has these two kinds of cards; its row comes and goes with that choice.
+                val cards = choiceRow(Choice("wideContinue", getString(R.string.continue_cards), getString(R.string.continue_cards_hint),
+                    listOf(true to getString(R.string.continue_cards_wide), false to getString(R.string.continue_cards_posters)), perProfile = true))
+                fun showCards() { cards.visibility = if (Settings.classicHome(this)) View.VISIBLE else View.GONE }
+                refresh += ::showCards
+                showCards()
                 choiceRow(Choice("featuredHome", getString(R.string.featured_home), getString(R.string.featured_home_hint),
                     listOf(false to off, true to on), perProfile = true))
-                choiceRow(Choice("wideContinue", getString(R.string.continue_cards), getString(R.string.continue_cards_hint),
-                    listOf(true to getString(R.string.continue_cards_wide), false to getString(R.string.continue_cards_posters)), perProfile = true))
                 choiceRow(Choice("blurThumbnails", getString(R.string.blur_thumbnails), getString(R.string.blur_thumbnails_hint),
                     listOf(false to off, true to on), perProfile = true))
                 choiceRow(Choice("ratings", getString(R.string.ratings_source), getString(R.string.ratings_source_hint),
@@ -987,7 +995,7 @@ class SettingsActivity : Screen() {
     }.apply().also { if (c.key == "uiScale") { reopenGroup = selectedGroup; main.post { recreate() } } } // the new size shows at once
     private fun choice(key: String) = (streaming + pictureAndSound).first { it.key == key }
 
-    private fun choiceRow(c: Choice) {
+    private fun choiceRow(c: Choice): View {
         fun current() = c.values.indexOfFirst { it.first == stored(c) }.coerceAtLeast(0)
         // A switch only where the choice is On or Off; "Best source / Show sources" is a choice with words.
         val isSwitch = c.values.map { it.second }.toSet() == setOf(on, off)
@@ -1032,6 +1040,7 @@ class SettingsActivity : Screen() {
         }
         refresh += ::draw
         draw()
+        return row
     }
 
     /** A language for this profile, picked from a list (too many to step through with Left and Right). */

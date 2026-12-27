@@ -135,6 +135,7 @@
         <item quantity="other">%1$d nominaciones</item>
     </plurals>
     <string name="details_more_like_this">Más títulos similares</string>
+    <string name="details_more_like">Más títulos como %s</string>
     <string name="cast_director">Dirección</string>
     <string name="person_role">como %1$s</string>
     <plurals name="person_titles">
@@ -174,7 +175,7 @@
     <string name="skip_intro">Saltar intro</string>
     <string name="skip_recap">Saltar resumen</string>
     <string name="skip_intros">Saltar intros</string>
-    <string name="skip_intros_hint">La intro y el resumen de una serie, cuando se conocen sus tiempos</string>
+    <string name="skip_intros_hint">La intro y el resumen de una serie, cuando se conocen sus tiempos. En modo automático, el primer episodio de cada temporada muestra un botón</string>
     <string name="skip_intros_auto">Automáticamente</string>
     <string name="skip_intros_button">Con un botón</string>
     <string name="intro_skipped">Intro saltada  ·  Deshacer</string>
@@ -343,6 +344,10 @@
     <string name="tab_move_down">Mover abajo</string>
     <string name="featured_home">Destacados en Inicio</string>
     <string name="featured_home_hint">Muestra las mejores recomendaciones y tendencias debajo de Seguir viendo.</string>
+    <string name="home_view">Vista de Inicio</string>
+    <string name="home_view_hint">Una pantalla completa para lo que estás viendo y para cada fila. La clásica tiene filas de carteles.</string>
+    <string name="home_view_new">Pantalla completa</string>
+    <string name="home_view_classic">Clásica</string>
     <string name="continue_cards">Tarjetas de Seguir viendo</string>
     <string name="continue_cards_hint">Imágenes anchas, o pósteres como en las demás filas.</string>
     <string name="continue_cards_wide">Imágenes anchas</string>
@@ -418,6 +423,34 @@
     <string name="search_show_all">Ver todos los resultados</string>
     <string name="search_delete">Borrar. Mantén pulsado OK para borrar todo</string>
     <string name="speak_prompt_describe">¿No recuerdas el título? Descríbelo.</string>
+    <string-array name="home_titles">
+        <item>¿Por dónde íbamos?</item>
+        <item>¿Seguimos?</item>
+        <item>Cuando quieras.</item>
+        <item>Tu sitio sigue calentito.</item>
+        <item>Anteriormente, en tu sofá…</item>
+        <item>Sigamos donde lo dejaste.</item>
+    </string-array>
+    <string-array name="home_titles_morning">
+        <item>Buenos días. ¿Seguimos?</item>
+        <item>¿Café y un episodio?</item>
+    </string-array>
+    <string-array name="home_titles_afternoon">
+        <item>¿Una tarde de sofá?</item>
+        <item>¿Hora de una matiné?</item>
+    </string-array>
+    <string-array name="home_titles_evening">
+        <item>Buenas noches. ¿Apagamos la luz?</item>
+        <item>¿Un día largo? Siéntate.</item>
+    </string-array>
+    <string-array name="home_titles_night">
+        <item>¿Uno más antes de dormir?</item>
+        <item>¿Sigues despierto? Nosotros también.</item>
+    </string-array>
+    <string-array name="home_titles_weekend">
+        <item>Por fin es fin de semana.</item>
+        <item>Hoy no hay prisa.</item>
+    </string-array>
     <string-array name="speak_prompts">
         <item>¿Qué te apetece ver?</item>
         <item>Bueno, ¿qué vemos?</item>

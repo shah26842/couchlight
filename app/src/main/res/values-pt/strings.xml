@@ -135,6 +135,7 @@
         <item quantity="other">%1$d indicações</item>
     </plurals>
     <string name="details_more_like_this">Títulos parecidos</string>
+    <string name="details_more_like">Títulos parecidos com %s</string>
     <string name="cast_director">Direção</string>
     <string name="person_role">como %1$s</string>
     <plurals name="person_titles">
@@ -174,7 +175,7 @@
     <string name="skip_intro">Pular abertura</string>
     <string name="skip_recap">Pular resumo</string>
     <string name="skip_intros">Pular aberturas</string>
-    <string name="skip_intros_hint">A abertura e o resumo de uma série, quando os tempos são conhecidos</string>
+    <string name="skip_intros_hint">A abertura e o resumo de uma série, quando os tempos são conhecidos. No automático, o primeiro episódio da temporada mostra um botão</string>
     <string name="skip_intros_auto">Automaticamente</string>
     <string name="skip_intros_button">Com um botão</string>
     <string name="intro_skipped">Abertura pulada  ·  Desfazer</string>
@@ -343,6 +344,10 @@
     <string name="tab_move_down">Mover para baixo</string>
     <string name="featured_home">Destaques no Início</string>
     <string name="featured_home_hint">Mostra as principais recomendações e tendências abaixo de Continuar assistindo.</string>
+    <string name="home_view">Visual do Início</string>
+    <string name="home_view_hint">Uma tela inteira para o que você está vendo e para cada fileira. O clássico tem fileiras de pôsteres.</string>
+    <string name="home_view_new">Tela cheia</string>
+    <string name="home_view_classic">Clássico</string>
     <string name="continue_cards">Cartões de Continuar assistindo</string>
     <string name="continue_cards_hint">Imagens largas, ou pôsteres como nas outras fileiras.</string>
     <string name="continue_cards_wide">Imagens largas</string>
@@ -418,6 +423,34 @@
     <string name="search_show_all">Ver todos os resultados</string>
     <string name="search_delete">Apagar. Segure OK para apagar tudo</string>
     <string name="speak_prompt_describe">Esqueceu o nome? Descreva.</string>
+    <string-array name="home_titles">
+        <item>Onde a gente parou?</item>
+        <item>Vamos continuar?</item>
+        <item>Quando você quiser.</item>
+        <item>Seu lugar ainda está quentinho.</item>
+        <item>Anteriormente, no seu sofá…</item>
+        <item>Vamos continuar de onde você parou.</item>
+    </string-array>
+    <string-array name="home_titles_morning">
+        <item>Bom dia. Vamos continuar?</item>
+        <item>Café e um episódio?</item>
+    </string-array>
+    <string-array name="home_titles_afternoon">
+        <item>Uma tarde no sofá?</item>
+        <item>Hora de uma matinê?</item>
+    </string-array>
+    <string-array name="home_titles_evening">
+        <item>Boa noite. Apagamos a luz?</item>
+        <item>Dia longo? Senta aí.</item>
+    </string-array>
+    <string-array name="home_titles_night">
+        <item>Só mais um antes de dormir?</item>
+        <item>Ainda sem sono? A gente também.</item>
+    </string-array>
+    <string-array name="home_titles_weekend">
+        <item>Fim de semana. Até que enfim.</item>
+        <item>Hoje não tem pressa.</item>
+    </string-array>
     <string-array name="speak_prompts">
         <item>O que você quer ver hoje?</item>
         <item>Então, o que vamos ver?</item>

@@ -16,6 +16,24 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
+## 2.44
+
+### New
+
+- **A new Home.** What you're watching fills the whole screen, and a **Resume** ticket shows where you stopped. The line at the top left says something else each time.
+- **Every row has a page of its own.** Press Down: one title fills the screen, and the next ones stand beside it as tall slices. OK opens its page. The slices run out at the end of the row, so you know you've reached it.
+- **Your apps beside the clock.** Press Up from Continue Watching to open one. Hold OK to move it.
+- **The old Home is still there.** Choose **Classic** to get it back. **Settings › Profile › Home view.**
+
+### Easier to use
+
+- **The buttons on a title's page changed sides.** The trailer or **Start over**, **Mark as watched** and the sources are now right of **Play**. **Add to my library**, **Like** and **Not for me** are left of it.
+- **More like what?** The page below a movie now has its name at the top: **More like Dune**.
+- **The open season stands out.** In a show's episodes, the closed seasons above and below it have softer colors.
+- **Posters first in Search.** Titles without a poster now come after the ones that have one. If only one title has exactly the name you typed, it keeps its place.
+- **One title, one tall picture.** On a person's page, a year with only one title shows a picture made for that shape.
+- **Skip intros says what it does.** **By itself** is the default: it skips the intro and recap, and shows a button in the first episode of a season. That now also works with add-ons that don't start each season at episode 1. **Settings › Streams › Skip intros.**
+
 ## 2.43
 
 ### Easier to use

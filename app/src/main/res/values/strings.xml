@@ -132,6 +132,7 @@
         <item quantity="other">%1$d nominations</item>
     </plurals>
     <string name="details_more_like_this">More like this</string>
+    <string name="details_more_like">More like %s</string>
     <string name="cast_director">Director</string>
     <string name="person_role">as %1$s</string>
     <plurals name="person_titles">
@@ -171,7 +172,7 @@
     <string name="skip_intro">Skip intro</string>
     <string name="skip_recap">Skip recap</string>
     <string name="skip_intros">Skip intros</string>
-    <string name="skip_intros_hint">A series\' intro and recap, when their times are known</string>
+    <string name="skip_intros_hint">A series\' intro and recap, when their times are known. By itself still shows a button in a season\'s first episode</string>
     <string name="skip_intros_auto">By itself</string>
     <string name="skip_intros_button">With a button</string>
     <string name="intro_skipped">Intro skipped  ·  Undo</string>
@@ -342,6 +343,10 @@
     <string name="tab_move_down">Move down</string>
     <string name="featured_home">Featured on Home</string>
     <string name="featured_home_hint">Show top recommendations and trending rows below Continue Watching.</string>
+    <string name="home_view">Home view</string>
+    <string name="home_view_hint">A full screen for what you’re watching and for every row. Classic has rows of posters.</string>
+    <string name="home_view_new">Full screen</string>
+    <string name="home_view_classic">Classic</string>
     <string name="continue_cards">Continue Watching cards</string>
     <string name="continue_cards_hint">Wide pictures, or posters like the other rows.</string>
     <string name="continue_cards_wide">Wide pictures</string>
@@ -417,6 +422,34 @@
     <string name="search_show_all">Show all results</string>
     <string name="search_delete">Delete. Hold OK to clear everything</string>
     <string name="speak_prompt_describe">Can’t remember the name? Describe it.</string>
+    <string-array name="home_titles">
+        <item>Where were we?</item>
+        <item>Back to it?</item>
+        <item>Ready when you are.</item>
+        <item>Your seat is still warm.</item>
+        <item>Previously, on your couch…</item>
+        <item>Let’s pick up where you left off.</item>
+    </string-array>
+    <string-array name="home_titles_morning">
+        <item>Good morning. Back to it?</item>
+        <item>Coffee and an episode?</item>
+    </string-array>
+    <string-array name="home_titles_afternoon">
+        <item>An afternoon on the couch?</item>
+        <item>Time for a matinee?</item>
+    </string-array>
+    <string-array name="home_titles_evening">
+        <item>Good evening. Lights down?</item>
+        <item>Long day? Sit down.</item>
+    </string-array>
+    <string-array name="home_titles_night">
+        <item>One more before bed?</item>
+        <item>Still up? So are we.</item>
+    </string-array>
+    <string-array name="home_titles_weekend">
+        <item>It’s the weekend. Finally.</item>
+        <item>No rush today.</item>
+    </string-array>
     <string-array name="speak_prompts">
         <item>What are you in the mood for?</item>
         <item>So, what are we watching?</item>

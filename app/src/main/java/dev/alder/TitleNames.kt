@@ -75,9 +75,11 @@ internal fun betterKnown(typed: String, titles: List<Meta>, popularity: (Meta) -
  * What a search shows: movies and shows apart, best first. The kind with the best match leads, and a kind without titles
  * is left out. For a description, the titles that fit it ([described]) lead. Add-ons add theirs behind them, never a row
  * of their own, and not the ones that only share a word with it ("Something Like Summer" for "something like Dune").
- * Once a title carries the name, it was a name after all, and it leads.
+ * Once a title carries the name, it was a name after all, and it leads. Titles without a poster come last.
  */
-internal fun searchRows(query: String, found: List<Meta>, described: List<Meta>, perType: Int = 20, lead: String? = null): List<Pair<String, List<Meta>>> {
+internal fun searchRows(
+    query: String, found: List<Meta>, described: List<Meta>, perType: Int = 20, lead: String? = null, hasPoster: (Meta) -> Boolean = Posters::has,
+): List<Pair<String, List<Meta>>> {
     // The names as the predictions have them, so the results start with the title that Type showed first.
     val named = predictTitles(query, inTurn(found, lead)) { it.name }.filterNot { it.late }.map { it.item }
     val ranked = (named + rankSearchTitles(found, query, rating = { it.rating?.toDoubleOrNull() }) { it.name }).distinctBy { it.type to it.id }
@@ -85,11 +87,20 @@ internal fun searchRows(query: String, found: List<Meta>, described: List<Meta>,
         described.isEmpty() -> ranked
         carriesName(query, found) -> ranked + described
         else -> described + ranked.filter { t -> described.any { it.type == t.type } && !sharesWord(query, t.name) }
-    }.distinctBy { it.type to it.id }
+    }.distinctBy { it.type to it.id }.let { postersFirst(query, it, hasPoster) }
     val first = titles.firstOrNull()?.type
     return listOf("movie", "series").sortedBy { if (it == first) 0 else 1 }
         .map { type -> type to titles.filter { it.type == type }.take(perType) }
         .filter { it.second.isNotEmpty() }
+}
+
+/** The ones with a poster first, otherwise in their order. The only title with exactly the name asked for stays where it is. */
+private fun postersFirst(query: String, titles: List<Meta>, hasPoster: (Meta) -> Boolean): List<Meta> {
+    val words = searchWords(query)
+    fun asked(t: Meta) = if (words.isEmpty()) t.name.equals(query.trim(), ignoreCase = true) else searchWords(t.name) == words
+    val only = titles.filter(::asked).singleOrNull()
+    val (first, last) = titles.partition { hasPoster(it) || it === only }
+    return first + last
 }
 
 private fun sharesWord(query: String, title: String) = searchWords(query).filter { it.length > 2 }.toSet().let { words -> searchWords(title).any { it in words } }

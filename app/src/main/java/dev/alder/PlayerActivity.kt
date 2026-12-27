@@ -1996,7 +1996,7 @@ class PlayerActivity : Screen() {
         upNextPanel.visibility != View.VISIBLE && (!shown || !touched)
 
     /** A season's first episode: its intro is new, so it only gets the button. */
-    private fun seasonStart() = (introDbEpisode(metaId, videoId, meta?.videos)?.third ?: videoId.substringAfterLast(':').toIntOrNull()) == 1
+    private fun seasonStart() = startsSeason(metaId, videoId, meta?.videos)
 
     private fun jumpPast(s: IntroSegment) {
         player.seekTo(s.endMs)

@@ -33,16 +33,19 @@ After that, Couchlight updates itself: **Settings › About › Updates**.
 
 - A menu of slim icons on the left, instead of a bar at the top. OK on a name opens the page and closes the menu. Its pages are in the middle of the screen: Search, Discover, My library, Home, Movies and Shows. The profile, with Settings, is at the bottom. The clock is at the top right on every page and in the player (with the end time below it). Over a picture, a little of the page's colour follows the shape of its digits.
 - No logo beside the player's controls.
-- Bigger posters, six across, on Home, Shows and Movies.
-- Continue Watching shows wide cards with the episode's own picture, and the progress. The time left stands under the title at the top. A setting brings back posters.
+- A Home of its own. Continue Watching fills the screen with the picture of the title in use, over small posters. The one in use is a ticket with where you stopped. The line at the top left changes each time.
+- The apps on the TV are circles beside the clock, one Up from Continue Watching.
+- Every other row on Home has the whole screen: one title large, the next ones beside it as tall slices, cut from a poster without words where a face is. A row ends at its last title, which fills the screen.
+- **Classic** in **Settings › Profile › Home view** brings back the rows of posters. There, Continue Watching shows wide cards with the episode's own picture, or posters if you choose them.
+- Bigger posters, six across, on Shows, Movies and the classic Home.
 - Continue Watching plays at once. Hold OK for more choices.
 - The picture behind the rows sits at the top right and fades into a dark colour of its own.
 - The length, the seasons and the usual episode length are under the title, not under the posters.
 - No genre buttons above the rows. Genres are in Discover.
 - Rows refresh by themselves every 15 minutes.
 - Removing a title from Continue Watching keeps your place in the row.
-- Rows show a strip of the previous title at the left and of the next one at the right.
-- From another app, the Home button brings Couchlight back where it was left. In Couchlight it goes to the first title in Continue Watching, and the apps row starts over. Back never leaves the app.
+- Rows of posters show a strip of the previous title at the left and of the next one at the right.
+- From another app, the Home button brings Couchlight back where it was left. In Couchlight it goes to the first title in Continue Watching, and the apps start over. Back never leaves the app.
 - A title removed from Continue Watching shrinks away, and the next ones slide into its place.
 - The profile button opens Settings.
 - Large lists open quickly, because only the rows near the remote are built.
@@ -59,7 +62,7 @@ After that, Couchlight updates itself: **Settings › About › Updates**.
 - Play and Resume name the season and episode that they open, and how much is left. Beside them is the trailer, or Start over once a title is half watched.
 - The story page has the whole story, the rating, what the title has won and the faces of the cast.
 - Watched episodes have a check mark, and each season shows how many are watched. Hold OK on an episode for the source and for marking it, the ones before it or its season as watched.
-- More like this is one row of large posters. The one in use opens wide, with its logo, facts and story.
+- More like this is one row of large posters under the title's name. The one in use opens wide, with its logo, facts and story.
 - OK on a face shows what they played in or directed, year by year. Each year is a picture from top to bottom. The open one stays in place and melts into the next, and only the years beside it move. Talk shows and appearances as themselves are left out, and a guest role counts from the year of the episode they are in.
 - A button to choose a source.
 - The selected button widens and shows its name.
@@ -90,10 +93,10 @@ After that, Couchlight updates itself: **Settings › About › Updates**.
 
 - In Search, press OK and talk. It listens on the page itself, or in Google's own window if the TV doesn't allow that.
 - A switch at the top goes from speaking to typing. The keyboard fills in the title while you type and lights the letters that come next.
-- Search shows a row of movies and a row of shows.
+- Search shows a row of movies and a row of shows. Titles without a poster come last.
 - Back from the results opens the menu and leaves them as they are.
 - With your own key, Gemini finds titles from a description. A coloured spark beside your words shows that it did; a magnifying glass is the normal search. The tile at the end of each row asks it for up to 20 more. Without it, Search shows titles like the one you name, or of the genre you ask for.
-- Up from Home's first row shows the apps you installed on the TV, in circles, then the TV's own home screen, the Play Store, quick settings and the TV's settings. Apps that came with the TV aren't listed. Hold OK on one to move it left or right or see its info. Behind the row is the colour of the app in use.
+- Home shows the apps you installed on the TV, in circles, then the TV's own home screen, the Play Store, quick settings and the TV's settings. Apps that came with the TV aren't listed. Hold OK on one to move it left or right or see its info. In the classic Home they are a row above the first one, with the colour of the app in use behind it.
 - Couchlight can take over the TV's Home button. This is off until you turn it on.
 - A button of your choice on the remote can open Search from any app, and pressing it again starts the microphone. Google TV keeps some buttons for itself, such as the one for Gemini on many remotes. This is off until you choose a button.
 

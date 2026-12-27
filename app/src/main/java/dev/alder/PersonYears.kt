@@ -201,7 +201,8 @@ internal class PersonYears(look: SearchLook, private val person: CastMember, yea
     }
 
     private inner class Closed(private val year: Year) : Strip() {
-        private val cells = year.films.take(4).map { film -> picture().apply { setBackgroundColor(film.hue) } } // under each other; the colour shows where there's no picture
+        // Under each other; the colour shows where there's no picture. A title alone has all of the height, and a picture for that.
+        private val cells = year.films.take(4).map { film -> (if (year.films.size == 1) SliceView(look.screen, slim - line, tall) else picture()).apply { setBackgroundColor(film.hue) } }
 
         init {
             val high = tall / cells.size
@@ -210,7 +211,10 @@ internal class PersonYears(look: SearchLook, private val person: CastMember, yea
             addView(look.oneLine("${year.number}", 31).apply { letterSpacing = -.05f; gravity = Gravity.CENTER }, LayoutParams(-1, -2, Gravity.BOTTOM).apply { bottomMargin = look.of(28) })
         }
 
-        override fun fill() = cells.forEachIndexed { i, cell -> year.small(year.films[i], cell) }
+        override fun fill() = cells.forEachIndexed { i, cell ->
+            val meta = year.films[i].credit.meta
+            if (cell is SliceView) cell.show(meta.id, meta.type, meta.widePicture(), meta.poster) else year.small(year.films[i], cell)
+        }
     }
 
     /** What's in the open column is as wide as the screen; [fit] says how much of that can be seen. */

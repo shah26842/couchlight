@@ -46,6 +46,23 @@ object Http {
         if (strict && code >= 400) throw HttpError(code) else body
     }
 
+    /** Whether there's something at [url], without fetching it; null when that can't be told now. */
+    fun exists(url: String): Boolean? = runCatching {
+        val c = URL(url).openConnection() as HttpURLConnection
+        c.requestMethod = "HEAD"
+        c.setRequestProperty("User-Agent", userAgent)
+        c.connectTimeout = 5_000
+        c.readTimeout = 5_000
+        val code = c.responseCode
+        (if (code < 400) c.inputStream else c.errorStream)?.close() // hands the connection back for the next one
+        when (code) {
+            in 200..299 -> true
+            // Some servers only answer a real request, and call anything else missing.
+            404, 410 -> try { bytes(url, strict = true); true } catch (e: HttpError) { if (e.code == 404 || e.code == 410) false else null }
+            else -> null
+        }
+    }.getOrNull()
+
     private fun text(url: String, json: String?, keep: Boolean, timeoutMs: Int = 20_000, strict: Boolean = false, headers: Map<String, String> = emptyMap()): String {
         val (code, body) = request(url, json, cache = false, timeoutMs, headers)
         val text = String(body, Charsets.UTF_8)

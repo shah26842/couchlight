@@ -66,6 +66,20 @@ class TitleNamesTest {
         assertTrue(rows("dune", emptyList()).isEmpty())
     }
 
+    @Test fun titlesWithoutAPosterComeLast() {
+        fun names(query: String, bare: Set<String>, vararg found: Meta) =
+            searchRows(query, found.toList(), emptyList(), hasPoster = { it.id !in bare }).map { (type, list) -> type to list.map { it.id } }
+        val found = arrayOf(title("Ludwig", "movie", "a"), title("Ludwig", "movie", "b"), title("Ludwig II", "movie", "c"), title("Ludwigana", "movie", "d"))
+        assertEquals(listOf("movie" to listOf("a", "c", "d", "b")), names("ludwig", setOf("b"), *found))
+        assertEquals(listOf("movie" to listOf("c", "d", "a", "b")), names("ludwig", setOf("a", "b"), *found))
+        // The one title with exactly the name asked for isn't hidden behind others.
+        assertEquals(listOf("movie" to listOf("c", "a")), names("ludwig ii", setOf("c"), found[0], found[2]))
+        // The movies lead no longer when only the show has a poster.
+        assertEquals(listOf("series" to listOf("y"), "movie" to listOf("x")), names("the office", setOf("x"), title("The Office", "movie", "x"), title("The Office", "series", "y")))
+        // They don't take a place from one that has a poster, either.
+        assertEquals(listOf("a", "c"), searchRows("ludwig", found.toList(), emptyList(), perType = 2, hasPoster = { it.id != "b" }).single().second.map { it.id })
+    }
+
     @Test fun geminisTitlesAreSplitIntoMoviesAndShowsToo() {
         val described = listOf(title("Monk", "series"), title("Knives Out", "movie"), title("Poker Face", "series"))
         assertEquals(listOf("series" to listOf("Monk", "Poker Face"), "movie" to listOf("Knives Out")),

@@ -242,7 +242,7 @@ class MainActivity : Screen() {
     }
 
     private lateinit var profile: Profile
-    override val backdrop get() = art
+    override val backdrop get() = if (staged) home.picture else art
     private lateinit var scroller: ScrollView
     private lateinit var content: LinearLayout
     private lateinit var header: SideMenu
@@ -270,6 +270,10 @@ class MainActivity : Screen() {
     private val discoverChips = mutableListOf<TextView>()
     private var pageWarning: View? = null
     private lateinit var warningHost: FrameLayout
+    private lateinit var home: HomeStage // Home, unless Settings has the classic view
+    private var classicHome = false
+    /** Home's own page is on: none of the rows, art and title block here show then. */
+    private val staged get() = page == Page.HOME && !classicHome && ::home.isInitialized
     private var mode = Mode.BROWSE
     private var library: List<JSONObject> = emptyList()
         set(value) {
@@ -424,7 +428,7 @@ class MainActivity : Screen() {
     private lateinit var dots: LinearLayout
 
     /** A title in a row or the cinema. Details the catalog didn't send are filled in from the meta addon. */
-    private class Item(
+    internal class Item(
         val id: String, val type: String, val name: String, val poster: String?,
         var art: String?, var logo: String?, var about: String, var facts: List<String>,
         val videoId: String?, val progress: Float,
@@ -441,6 +445,92 @@ class MainActivity : Screen() {
         var settled = false // its details are in (or failed): what it has now is all it will get
         var warming = false
         val onFill = mutableListOf<() -> Unit>()
+    }
+
+    private val homeHost = object : HomeHost {
+        override fun fill(item: Item) = this@MainActivity.fill(item)
+
+        override fun place(item: Item): String {
+            val code = episodeLabel(item)
+            if (code != null) return listOfNotNull(code, episode(item)?.title?.takeIf { it.isNotBlank() }).joinToString(DOT)
+            return listOfNotNull(metas[item.id]?.year ?: yearOf(item), metas[item.id]?.runtime).joinToString(DOT)
+        }
+
+        override fun line(item: Item) = (listOfNotNull(genresOf(item)) + ratingsOf(item) + listOfNotNull(endsAt(item))).joinToString(DOT)
+
+        override fun facts(item: Item): String {
+            val meta = metas[item.id]
+            return (listOfNotNull(meta?.year ?: yearOf(item), seasonCount(item, meta) ?: meta?.runtime.takeIf { item.type == "movie" }, genresOf(item)) + ratingsOf(item)).joinToString(DOT)
+        }
+
+        override fun rating(item: Item) = item.facts.firstOrNull { it.startsWith("IMDb") }
+
+        override fun stills(item: Item, done: (List<String>) -> Unit) = background({ Tmdb.extras(item.id, item.type)?.stills }) { r -> r.getOrNull()?.let(done) }
+
+        override fun play(item: Item) = this@MainActivity.play(item)
+        override fun open(item: Item) = openDetails(item)
+        override fun hold(item: Item, row: String?) = if (row == null) continueMenu(item) else rowMenu(row, item)
+        override fun colour(value: Int) { if (staged) header.clock.glow = value; refrost() }
+        override fun moved() { loadMoreSections?.invoke() }
+    }
+
+    private fun yearOf(item: Item) = item.facts.firstOrNull { it.firstOrNull()?.isDigit() == true }
+
+    private fun genresOf(item: Item) = item.facts.firstOrNull { it.firstOrNull()?.isDigit() == false && !it.startsWith("IMDb") }
+
+    /** "IMDb 8.1", or what Settings › Ratings has instead; a Letterboxd score that isn't known yet is asked for. */
+    private fun ratingsOf(item: Item): List<String> {
+        val imdb = metas[item.id]?.rating ?: item.facts.firstOrNull { it.startsWith("IMDb") }?.removePrefix("IMDb ")
+        val wanted = Settings.wantsLetterboxd(this, item.type, item.id)
+        val score = if (wanted) knownLetterboxd(item.id) else null
+        if (wanted && score == null && askedLetterboxd.add(item.id)) {
+            val key = Settings.mdblistKey(this)
+            background({ letterboxd(item.id, key) }) { r -> if (r.getOrNull() != null) item.onFill.forEach { it() } }
+        }
+        return shownRatings(Settings.ratings(this), imdb, score).map { (source, value) -> "$source $value" }
+    }
+
+    private val askedLetterboxd = mutableSetOf<String>()
+
+    /** When [item] would be over if it went on now; null when its length isn't known. */
+    private fun endsAt(item: Item): String? {
+        if (item.live) return null
+        val length = if (item.resumeAt > 0 && item.progress > 0f) (item.resumeAt / item.progress).toLong() else runtimeMs(metas[item.id]?.runtime)
+        val left = length - item.resumeAt
+        if (length <= 0 || left <= 0) return null
+        val pattern = if (android.text.format.DateFormat.is24HourFormat(this)) "HH:mm" else "h:mm a"
+        return getString(R.string.player_ends_at, java.text.SimpleDateFormat(pattern, java.util.Locale.getDefault()).format(java.util.Date(System.currentTimeMillis() + left)))
+    }
+
+    /** The new Home has more than one picture behind [card], so there it isn't of frosted glass. */
+    private fun plain(card: View) = card.apply { if (staged) background = android.graphics.drawable.LayerDrawable(arrayOf(rounded(BASE, 14), glass(14))) }
+
+    /** The line at the top of Home: another one than last time, which goes with the time of day or the weekend. */
+    private fun greeting(): String {
+        val store = getSharedPreferences("home", MODE_PRIVATE)
+        val shown = store.getString("greetings", "").orEmpty().split("\n")
+        val now = java.util.Calendar.getInstance()
+        val line = freshLines(resources.getStringArray(R.array.home_titles).toList() +
+            momentsAt(now.get(java.util.Calendar.DAY_OF_WEEK), now.get(java.util.Calendar.HOUR_OF_DAY)).flatMap {
+                resources.getStringArray(when (it) {
+                    Moment.MORNING -> R.array.home_titles_morning
+                    Moment.AFTERNOON -> R.array.home_titles_afternoon
+                    Moment.EVENING -> R.array.home_titles_evening
+                    Moment.NIGHT -> R.array.home_titles_night
+                    Moment.WEEKEND -> R.array.home_titles_weekend
+                }).toList()
+            }, 1, shown, kotlin.random.Random.Default).first()
+        store.edit().putString("greetings", (shown + line).takeLast(GREETINGS).joinToString("\n")).apply()
+        return line
+    }
+
+    /** Home's own page has something for the remote: it goes there, unless the viewer is in the menu. */
+    private val enterHome = Runnable {
+        if (!staged || focusedSomething || !home.filled || mode != Mode.BROWSE) return@Runnable
+        focusedSomething = true
+        if (header.hasFocus() && !jump) return@Runnable
+        jump = false
+        home.requestFocus()
     }
 
     private var generation = 0 // which showPage answers belong to: late ones from an earlier page are dropped
@@ -466,7 +556,7 @@ class MainActivity : Screen() {
         main.postDelayed({ if (!isFinishing) whatsNewOnce() }, WHATS_NEW_WAIT)
         // Last launch's first cinema title: start its art and logo now, while the library is still being read.
         getSharedPreferences("home", MODE_PRIVATE).let { prefs ->
-            Images.prefetch(prefs.getString("art:${profile.id}", null), artW, urgent = true, look = cornered)
+            Images.prefetch(prefs.getString("art:${profile.id}", null), artW, urgent = true, look = if (Settings.classicHome(this)) cornered else SceneArt.plain)
             Images.prefetch(prefs.getString("logo:${profile.id}", null), dp(LOGO_W), urgent = true)
         }
 
@@ -554,6 +644,9 @@ class MainActivity : Screen() {
             addView(nextRowHint, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END).apply {
                 rightMargin = dp(PAD); bottomMargin = dp(CAPTION_BOTTOM + 5)
             })
+            val menu = header().apply { alpha = 0f } // fades in if the page wants it
+            home = HomeStage(SearchLook(this@MainActivity), homeHost, header.clock).apply { visibility = View.GONE }
+            addView(home, FrameLayout.LayoutParams(-1, -1))
             warningHost = FrameLayout(context).apply { clipChildren = false; clipToPadding = false }
             addView(warningHost, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply {
                 topMargin = dp(HEADER_H + 54); rightMargin = dp(PAD)
@@ -573,7 +666,7 @@ class MainActivity : Screen() {
             addView(genreStrip, FrameLayout.LayoutParams(-1, dp(44), Gravity.TOP).apply {
                 topMargin = dp(HEADER_H + 6); leftMargin = dp(EDGE - CARD_ROOM) // chips that scroll away stop short of the menu
             })
-            addView(header().apply { alpha = 0f }, FrameLayout.LayoutParams(-1, -1)) // fades in if the page wants it
+            addView(menu, FrameLayout.LayoutParams(-1, -1))
             val (loading, loadingText) = loadingOverlay()
             loadingView = loading
             loadingStatus = loadingText
@@ -631,6 +724,7 @@ class MainActivity : Screen() {
 
     /** To Home's first title: Continue Watching's, or the top row's when nothing is being watched. The apps start over too. */
     private fun focusStart() {
+        if (staged) { home.toStart(); if (home.filled) home.requestFocus(); return }
         val row = rows.firstOrNull { it.continueRow && it.view.isAttachedToWindow } ?: firstRow()
         if (row?.cards?.firstOrNull()?.requestFocus() == true) appsRow.rewind()
     }
@@ -722,7 +816,7 @@ class MainActivity : Screen() {
         }
     }
 
-    private val loadApps = Runnable { appsRow.load() }
+    private val loadApps = Runnable { if (staged) home.load() else appsRow.load() }
 
     private var lastNotForMe: Set<String> = emptySet()
     private var lastFeaturedHome = false
@@ -743,10 +837,12 @@ class MainActivity : Screen() {
             showPage(Page.HOME)
             return
         }
-        if (hiddenRowsChanged || (page == Page.HOME && (featured != lastFeaturedHome || Settings.wideContinue(this) != lastWideContinue))) {
+        if (hiddenRowsChanged || (page == Page.HOME && (featured != lastFeaturedHome || Settings.classicHome(this) != classicHome ||
+                classicHome && Settings.wideContinue(this) != lastWideContinue))) {
             lastFeaturedHome = featured
             showPage(page)
         } else {
+            if (staged) home.greet(greeting())
             refreshLibrary?.invoke()
             refreshAddons?.invoke()
             if (lastNotForMe != Library.savedNotForMe(this, profile.id)) rebuildCatalogs?.invoke()
@@ -764,6 +860,7 @@ class MainActivity : Screen() {
         super.onResume()
         if (!::profile.isInitialized) return
         main.removeCallbacks(loadApps)
+        if (staged) home.move(true)
         if (appsUp) appsRow.load() else main.postDelayed(loadApps, APPS_WAIT) // after the rows, which come first
         val key = profile.authKey
         if (catalogsAt == 0L) catalogsAt = android.os.SystemClock.elapsedRealtime()
@@ -780,6 +877,10 @@ class MainActivity : Screen() {
             val count = newEpisodeCount(item.id, metas[item.id])
             if (count != item.newEpisodeCount) { item.newEpisodeCount = count; card.setNewEpisodes(count) }
         } }
+        if (staged) {
+            home.titles.forEach { it.newEpisodeCount = newEpisodeCount(it.id, metas[it.id]) }
+            home.badges()
+        }
         if (Updates.due(this)) background({ Updates.latest(applicationContext) }) { r ->
             val release = r.getOrNull()?.takeIf { newerVersion(it.version, Updates.mine(this)) } ?: return@background
             updateDot?.visibility = View.VISIBLE
@@ -802,6 +903,7 @@ class MainActivity : Screen() {
     override fun onPause() {
         cancelStreamResolution()
         super.onPause()
+        if (::home.isInitialized) home.move(false)
         main.removeCallbacks(refreshCatalogs)
         main.removeCallbacks(loadApps)
         main.removeCallbacks(idle)
@@ -850,6 +952,17 @@ class MainActivity : Screen() {
                 if (chip?.isShown != true || !chip.requestFocus()) navItems[page]?.requestFocus()
             }
             return true
+        }
+        if (staged && mode == Mode.BROWSE && event.action == KeyEvent.ACTION_DOWN) {
+            val arrow = event.keyCode in KeyEvent.KEYCODE_DPAD_UP..KeyEvent.KEYCODE_DPAD_RIGHT
+            if (arrow && warningHost.hasFocus() && event.keyCode != KeyEvent.KEYCODE_DPAD_UP) return home.requestFocus()
+            if (arrow && home.hasFocus()) {
+                if (home.step(event.keyCode, held = event.repeatCount > 0)) return true
+                if (event.keyCode == KeyEvent.KEYCODE_DPAD_UP) warning()?.requestFocus()
+                // A held Left stops at the first title; the menu takes a press of its own.
+                else if (event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT && event.repeatCount == 0) { menuFrom = home; navItems[page]?.requestFocus() }
+                return true
+            }
         }
         if (event.action == KeyEvent.ACTION_DOWN && (page.isCatalog || page.isGrid) && mode == Mode.BROWSE) {
             if (event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN && genreStrip.hasFocus()) {
@@ -1035,7 +1148,7 @@ class MainActivity : Screen() {
     /** Right, from the menu: back to where the remote was, or on a page just opened to its chips or its first title. */
     private fun menuToPage() {
         val back = menuFrom?.takeIf(::onPage)
-        val to = back ?: warning() ?: pageChip() ?: last?.takeIf(::onPage)
+        val to = back ?: warning() ?: home.takeIf { staged && it.filled } ?: pageChip() ?: last?.takeIf(::onPage)
         if (to?.requestFocus() != true) firstRow()?.focusFirst()
     }
 
@@ -1620,6 +1733,15 @@ class MainActivity : Screen() {
             genreStrip.removeAllViews()
         }
         page = p
+        classicHome = Settings.classicHome(this)
+        home.clear()
+        home.visibility = if (staged) View.VISIBLE else View.GONE
+        home.move(staged)
+        if (staged) {
+            home.greet(greeting())
+            main.removeCallbacks(loadApps)
+            main.postDelayed(loadApps, APPS_WAIT)
+        }
         appsUp = false
         appsRow.animate().cancel()
         appsRow.visibility = View.INVISIBLE
@@ -1700,7 +1822,7 @@ class MainActivity : Screen() {
         scroller.scrollTo(0, 0)
         mode = Mode.BROWSE
         main.removeCallbacks(advance)
-        scroller.visibility = View.VISIBLE
+        scroller.visibility = if (staged) View.GONE else View.VISIBLE
         scroller.translationY = 0f
         scroller.alpha = 1f
         stage.isFocusable = false
@@ -1716,11 +1838,19 @@ class MainActivity : Screen() {
             val view = failed(failureMessage(if (p == Page.HOME || grid) R.string.library_load_failed else R.string.home_unreachable,
                 failureOf(error))) { showPage(page) }
             failure = view
+            if (staged) {
+                home.give()
+                if (pageWarning != null) return // it says so already, and trying again there gets everything
+                warningHost.addView(plain(view), FrameLayout.LayoutParams(dp(320), -2))
+                pageWarning = view.getChildAt(1)
+                view.post { if (!home.filled && !focusedSomething && (jump || !header.hasFocus())) { jump = false; pageWarning?.requestFocus() } }
+                return
+            }
             content.addView(view, 0, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(EDGE) })
             view.post { if (view.isAttachedToWindow && !focusedSomething && (jump || !header.hasFocus())) { jump = false; view.getChildAt(1).requestFocus() } }
         }
         fun clearFailure() {
-            failure?.let(content::removeView)
+            failure?.let { (it.parent as? android.view.ViewGroup)?.removeView(it); if (staged && pageWarning?.parent === it) pageWarning = null }
             failure = null
         }
 
@@ -1761,6 +1891,14 @@ class MainActivity : Screen() {
                     background({ WatchNext.sync(applicationContext, me.authKey, cw, me.pin != null, syncGeneration) }) {}
                 }
                 if (asDrawn) return startCinema(cw.map(::libraryItem).take(CINEMA_MAX))
+                if (staged) {
+                    val items = cw.map(::libraryItem)
+                    home.show(items)
+                    startCinema(items.take(CINEMA_MAX))
+                    if (toContinue) focusStart() else enterHome.run()
+                    if (firstShow) android.util.Log.d("Alder", "page ${p.label}: Continue in ${android.os.SystemClock.uptimeMillis() - opened} ms")
+                    return
+                }
                 rows.filter { isInside(it.view, slot) }.forEach { r -> r.cards.forEach { it.unload() }; rows.remove(r) }
                 slot.removeAllViews()
                 val place = placeInRedrawnRow(before, at, cw.map { it.optString("_id") })
@@ -1850,9 +1988,10 @@ class MainActivity : Screen() {
             if (message == oldMessage) return
             val restoreFocus = catalogWarning?.hasFocus() == true
             catalogWarning?.let(warningHost::removeView)
+            if (staged && message != null) clearFailure() // one card is enough
             catalogWarning = message?.let {
                 failed(it) { showPage(p) }.also { card ->
-                    warningHost.addView(card, FrameLayout.LayoutParams(dp(320), -2))
+                    warningHost.addView(plain(card), FrameLayout.LayoutParams(dp(320), -2))
                     if (restoreFocus) card.getChildAt(1).requestFocus()
                 }
             }
@@ -1894,11 +2033,12 @@ class MainActivity : Screen() {
                     else -> R.string.page_no_show_catalogs
                 }
                 // Home holds only Continue and Watchly's picks, so a new account sees nothing there without a word.
-                noCatalogs = text(none, BODY, color = TEXT_2).apply {
+                if (staged) home.say(getString(none))
+                else noCatalogs = text(none, BODY, color = TEXT_2).apply {
                     setPadding(dp(EDGE), 0, dp(PAD), 0)
                     content.addView(this)
                 }
-            }
+            } else if (staged) home.say(null)
             val hiddenRows = Settings.hiddenRows(this@MainActivity)
             val sections = sections(p, shelves, featuredHome).filterNot { it.first in hiddenRows }
             val initialSections = maxOf(nextCatalogSection(sections.size, 0), minOf(oldSlots.size, sections.size))
@@ -1963,6 +2103,7 @@ class MainActivity : Screen() {
                     fun add() {
                         if (g != generation || build != catalogBuild || version != rowVersion) return
                         if (items.isEmpty()) { if (completed == rowCatalogs.size) main.post { loadMoreSections?.invoke() }; return }
+                        if (staged) { home.show(key, title, items, more); return enterHome.run() }
                         val old = rows.firstOrNull { it.view.parent === slot }
                         if (old != null && reused != null && old.pendingUpdate == null && slot.tag == notForMe &&
                             results.map { it.first } == kept?.map { it.first }) return
@@ -2067,6 +2208,7 @@ class MainActivity : Screen() {
             var nextSection = initialSections
             batchPending = nextSection
             for (i in 0 until nextSection) buildSection(i)
+            if (staged) home.order(catalogSlots.keys.toList())
             oldSlots.values.forEach { slot ->
                 rows.firstOrNull { it.view.parent === slot }?.let { row ->
                     row.cards.forEach { it.unload() }
@@ -2106,10 +2248,11 @@ class MainActivity : Screen() {
                 val focusedSlot = rows.firstOrNull { it.view.hasFocus() }?.view?.parent as? View
                 val nearFocus = focusedSlot != null && content.indexOfChild(focusedSlot) >= content.childCount - 3
                 val nearEnd = batchPending == 0 && scroller.scrollY + scroller.height >= content.height - dp(350)
-                if (g == generation && build == catalogBuild && nextSection < sections.size && (nearFocus || nearEnd)) {
+                if (g == generation && build == catalogBuild && nextSection < sections.size && (if (staged) batchPending == 0 && home.nearLast else nearFocus || nearEnd)) {
                     val end = nextCatalogSection(sections.size, nextSection)
                     batchPending = end - nextSection
                     for (i in nextSection until end) buildSection(i)
+                    if (staged) home.order(catalogSlots.keys.toList())
                     nextSection = end
                 }
             }
@@ -2741,7 +2884,7 @@ class MainActivity : Screen() {
             val updated = JSONObject(original.toString())
             val offset = Library.hideFromContinueWatching(updated)
             // It goes at once; Stremio's answer can take a second or two.
-            val gone = rows.firstOrNull { it.continueRow && item in it.items }?.remove(item) == true
+            val gone = if (staged) home.remove(item) else rows.firstOrNull { it.continueRow && item in it.items }?.remove(item) == true
             if (gone) leftContinue?.invoke(item.id)
             background({ Stremio.saveLibrary(profile.authKey, listOf(updated)) }) { result ->
                 result.fold({
@@ -2759,14 +2902,14 @@ class MainActivity : Screen() {
     }
 
     /** Hold OK on a catalog card: choose a source yourself, or take the whole row off the page. */
-    private fun rowMenu(row: Row, item: Item) {
+    private fun rowMenu(row: String, item: Item) {
         val source = getString(R.string.action_choose_source)
         val known = item.type == "movie" || item.type == "series"
         val watched = getString(if (item.type == "movie") R.string.action_mark_watched else R.string.mark_show_watched).takeIf { known }
         val liked = item.id in Library.savedLiked(this, profile.id)
         val like = getString(if (liked) R.string.action_undo_like else R.string.action_like).takeIf { known }
         val notForMe = getString(R.string.action_not_for_me).takeIf { known }
-        val hide = getString(R.string.action_hide_row, row.title).takeIf { row.title.isNotEmpty() }
+        val hide = getString(R.string.action_hide_row, row).takeIf { row.isNotEmpty() }
         val options = listOfNotNull(source, watched, like, notForMe, hide)
         choose(item.name, options) { selected ->
             when (options[selected]) {
@@ -2781,7 +2924,7 @@ class MainActivity : Screen() {
                     if (title != null) refreshLibrary?.invoke()
                 }
                 hide -> {
-                    Settings.hideRow(this, row.title)
+                    Settings.hideRow(this, row)
                     showPage(page)
                 }
             }
@@ -2880,10 +3023,10 @@ class MainActivity : Screen() {
         val bounds = Rect()
         val listener = object : ViewTreeObserver.OnPreDrawListener {
             override fun onPreDraw(): Boolean {
-                if (scroller.alpha <= 0f || !rows.any { row ->
+                if (staged && !home.filled || !staged && (scroller.alpha <= 0f || !rows.any { row ->
                         row.view.isShown && row.view.alpha > 0f &&
                             row.cards.firstOrNull()?.getGlobalVisibleRect(bounds) == true
-                    }) return true
+                    })) return true
                 decor.viewTreeObserver.removeOnPreDrawListener(this)
                 rowDrawListener = null
                 decor.postOnAnimation {
@@ -3008,7 +3151,7 @@ class MainActivity : Screen() {
             setOnClickListener { if (item.live || continueRow) play(item) else openDetails(item) }
             if (grid && page == Page.LIBRARY) setOnLongClickListener { listMenu(item); true }
             else if (continueRow) setOnLongClickListener { continueMenu(item); true }
-            else setOnLongClickListener { rowMenu(this@Row, item); true }
+            else setOnLongClickListener { rowMenu(title, item); true }
         }
 
         fun peek(show: Boolean) { if (!grid) heading.visibility = if (show) View.VISIBLE else View.INVISIBLE } // a grid row has no name
@@ -3385,6 +3528,7 @@ class MainActivity : Screen() {
         const val GRID_ROW_BOTTOM = 20
         const val INFO_W = 360 // the cinema's line
         const val WARM_AFTER = 3000L // ms after launch before other pages' posters are fetched ahead
+        const val GREETINGS = 12 // the last lines at the top of Home: each has had its turn before one comes again
         const val APPS_WAIT = 1_500L // ms after Home shows before the TV's apps are listed
         const val LOGO_W = 360 // the cinema's title logo
         const val LOGO_H = 100

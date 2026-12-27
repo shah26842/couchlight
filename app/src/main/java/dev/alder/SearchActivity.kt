@@ -446,6 +446,7 @@ class SearchActivity : Screen() {
                 show(titles, null) // at once; which of the movie and the show is better known takes another question
                 val lead = lead(query, titles, catalog)
                 if (lead != null && lead != titles.first().type) show(titles, lead)
+                Posters.check(titles) // known by the time OK shows the results
             }.onFailure { show(emptyList(), null, failureOf(it)) }
         }
     }
@@ -707,7 +708,7 @@ class SearchActivity : Screen() {
                     val new = answer.getOrNull().orEmpty().filterNot { rows.has(it) }
                     val failure = answer.exceptionOrNull()
                     if (new.isEmpty()) return@background rows.tell(type, failure?.let(::geminiFailure) ?: getString(R.string.search_more_none), again = failure != null)
-                    extra[type] = extra[type].orEmpty() + new
+                    extra[type] = extra[type].orEmpty() + new.sortedByDescending(Posters::has)
                     update()
                 }
             }
@@ -720,6 +721,7 @@ class SearchActivity : Screen() {
                 searchTasks += searchPool.submit {
                     val answer = runCatching { addon.searchCatalogs(query) }
                     val kind = answer.getOrNull()?.takeIf { addon.id == CINEMETA }?.let { lead(query, it.first, addon) }
+                    answer.getOrNull()?.let { Posters.check(it.first) }
                     main.post {
                         if (isDestroyed || token != request || finished) return@post
                         completed++

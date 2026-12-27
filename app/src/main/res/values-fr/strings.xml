@@ -135,6 +135,7 @@
         <item quantity="other">%1$d nominations</item>
     </plurals>
     <string name="details_more_like_this">Titres similaires</string>
+    <string name="details_more_like">Titres similaires à %s</string>
     <string name="cast_director">Réalisation</string>
     <string name="person_role">dans le rôle de %1$s</string>
     <plurals name="person_titles">
@@ -174,7 +175,7 @@
     <string name="skip_intro">Passer l’intro</string>
     <string name="skip_recap">Passer le récap</string>
     <string name="skip_intros">Passer les génériques</string>
-    <string name="skip_intros_hint">Le générique et le résumé d\'une série, quand leurs temps sont connus</string>
+    <string name="skip_intros_hint">Le générique et le résumé d\'une série, quand leurs temps sont connus. En automatique, le premier épisode d\'une saison affiche un bouton</string>
     <string name="skip_intros_auto">Automatiquement</string>
     <string name="skip_intros_button">Avec un bouton</string>
     <string name="intro_skipped">Générique passé  ·  Annuler</string>
@@ -343,6 +344,10 @@
     <string name="tab_move_down">Déplacer vers le bas</string>
     <string name="featured_home">À la une sur l’Accueil</string>
     <string name="featured_home_hint">Affiche les meilleures recommandations et tendances sous Reprendre.</string>
+    <string name="home_view">Vue de l’accueil</string>
+    <string name="home_view_hint">Un écran entier pour ce que vous regardez et pour chaque rangée. La vue classique a des rangées d’affiches.</string>
+    <string name="home_view_new">Plein écran</string>
+    <string name="home_view_classic">Classique</string>
     <string name="continue_cards">Cartes de Reprendre</string>
     <string name="continue_cards_hint">Images larges, ou affiches comme dans les autres rangées.</string>
     <string name="continue_cards_wide">Images larges</string>
@@ -418,6 +423,34 @@
     <string name="search_show_all">Voir tous les résultats</string>
     <string name="search_delete">Effacer. Maintenez OK pour tout effacer</string>
     <string name="speak_prompt_describe">Le titre vous échappe ? Décrivez.</string>
+    <string-array name="home_titles">
+        <item>Où en étions-nous ?</item>
+        <item>On reprend ?</item>
+        <item>Quand vous voulez.</item>
+        <item>Votre place est encore chaude.</item>
+        <item>Précédemment, sur votre canapé…</item>
+        <item>Reprenons là où vous étiez.</item>
+    </string-array>
+    <string-array name="home_titles_morning">
+        <item>Bonjour. On reprend ?</item>
+        <item>Un café et un épisode ?</item>
+    </string-array>
+    <string-array name="home_titles_afternoon">
+        <item>Un après-midi canapé ?</item>
+        <item>L’heure d’une matinée ?</item>
+    </string-array>
+    <string-array name="home_titles_evening">
+        <item>Bonsoir. On baisse la lumière ?</item>
+        <item>Longue journée ? Asseyez-vous.</item>
+    </string-array>
+    <string-array name="home_titles_night">
+        <item>Un dernier avant de dormir ?</item>
+        <item>Encore debout ? Nous aussi.</item>
+    </string-array>
+    <string-array name="home_titles_weekend">
+        <item>C’est le week-end. Enfin.</item>
+        <item>Rien ne presse aujourd’hui.</item>
+    </string-array>
     <string-array name="speak_prompts">
         <item>Vous avez envie de quoi ?</item>
         <item>Alors, on regarde quoi ?</item>

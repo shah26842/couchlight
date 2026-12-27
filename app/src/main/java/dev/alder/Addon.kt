@@ -393,6 +393,17 @@ internal fun introDbEpisode(metaId: String, videoId: String, videos: List<Video>
 }
 
 /**
+ * Whether an episode is the first of its season, where the intro is new and never skipped by itself. That's number 1, or
+ * the lowest one of its season in the show's [videos]: some add-ons count on from the season before.
+ */
+internal fun startsSeason(metaId: String, videoId: String, videos: List<Video>?): Boolean {
+    val number = introDbEpisode(metaId, videoId, videos)?.third ?: videoId.substringAfterLast(':').toIntOrNull()
+    if (number == 1) return true
+    val video = videos?.firstOrNull { it.id == videoId && it.episode > 0 } ?: return false
+    return videos.none { it.season == video.season && it.episode in 1 until video.episode }
+}
+
+/**
  * Whether a title has episodes. A type is only a word an add-on picks ("anime", "channel", "podcast"), so for any type
  * but movie, series and live, the title's own videos decide, as stremio-core does.
  */

@@ -672,7 +672,10 @@ class DetailsActivity : Screen() {
             result.getOrNull()?.let { titles ->
                 titles.asSequence().filter { it.id != metaId && it.type == type }
                     .distinctBy { it.id }.take(20).toList().takeIf { it.isNotEmpty() }
-                    ?.let { showSimilar(getString(R.string.details_more_like_this), it) }
+                    ?.let { list ->
+                        val name = meta?.name?.ifBlank { null } ?: name.ifBlank { null }
+                        showSimilar(name?.let { getString(R.string.details_more_like, it) } ?: getString(R.string.details_more_like_this), list)
+                    }
             }
         }
     }

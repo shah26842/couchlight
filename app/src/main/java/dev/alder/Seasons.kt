@@ -4,6 +4,8 @@ import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.PorterDuff
@@ -202,12 +204,12 @@ internal class SeasonRows(
         }
     }
 
-    /** Stands in for an episode's missing picture: the show's own, soft, in a colour of the episode's. */
-    private fun standIn(video: Video, picture: ImageView) {
+    /** Stands in for an episode's missing picture: the show's own, soft, in a colour of the episode's, as strong as [vivid]. */
+    private fun standIn(video: Video, picture: ImageView, vivid: Float = .55f) {
         val hue = ownHue(video.season, video.episode)
         colours[video.id] = hsl(hue, .5f, .21f)
-        picture.setBackgroundColor(hsl(hue, .5f, .33f))
-        picture.colorFilter = PorterDuffColorFilter(hsl(hue, .55f, .36f) and 0xB8FFFFFF.toInt(), PorterDuff.Mode.SRC_ATOP)
+        picture.setBackgroundColor(hsl(hue, vivid, .33f))
+        picture.colorFilter = PorterDuffColorFilter(hsl(hue, vivid, .36f) and 0xB8FFFFFF.toInt(), PorterDuff.Mode.SRC_ATOP)
         Images.load(showArt, picture, 480, look = Images.blurred)
     }
 
@@ -281,8 +283,8 @@ internal class SeasonRows(
             val want = episode.video.id to episode.blur
             if (want == pictured) return
             pictured = want
-            still.colorFilter = null
-            Images.load(episode.video.thumbnail, still, look.width, look = if (episode.blur) Images.blurred else null, failed = { standIn(episode.video, still) })
+            still.colorFilter = CALM
+            Images.load(episode.video.thumbnail, still, look.width, look = if (episode.blur) Images.blurred else null, failed = { standIn(episode.video, still, .22f) })
         }
 
         fun dropPicture() {
@@ -480,6 +482,12 @@ internal class SeasonRows(
         const val BEFORE = 5 // cards kept left of the remote's, and right of it
         const val AFTER = 7
         const val PLAIN = 0xFF2A2622.toInt() // a card whose picture isn't there yet
+
+        /** Over the pictures of the closed seasons: fewer colours and a little darker, so that the open one stands out. */
+        val CALM = ColorMatrixColorFilter(ColorMatrix().apply {
+            setSaturation(.4f)
+            postConcat(ColorMatrix().apply { setScale(.8f, .8f, .8f, 1f) })
+        })
     }
 }
 

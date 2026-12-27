@@ -2,24 +2,10 @@ package dev.alder
 
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
-import android.content.ComponentName
-import android.content.Context
-import android.content.Intent
-import android.content.pm.ApplicationInfo
-import android.content.pm.ResolveInfo
 import android.graphics.Bitmap
-import android.graphics.BitmapShader
 import android.graphics.Canvas
-import android.graphics.Paint
 import android.graphics.Rect
-import android.graphics.Shader
-import android.graphics.drawable.AdaptiveIconDrawable
-import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
-import android.net.Uri
-import android.os.Build
-import android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS
-import android.provider.Settings.ACTION_SETTINGS
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.KeyEvent
@@ -32,17 +18,10 @@ import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 
-/**
- * The row above Home's first one: the apps the viewer installed on this TV, in circles, then the TV's own home screen,
- * the Play Store ("Add apps"), quick settings and the TV's settings. Apps that came with the TV aren't listed.
- */
+/** The row above the first one of Home's classic view: the TV's apps ([TvApps]) in circles, each with its name below. */
 @SuppressLint("ViewConstructor")
 internal class AppsRow(private val screen: Screen) : LinearLayout(screen) {
-    private class App(val name: String, val screen: ComponentName, val stockHome: Boolean = false) {
-        val id: String get() = screen.packageName
-    }
-
-    private val prefs = screen.getSharedPreferences("launcher", Context.MODE_PRIVATE)
+    private val tv = TvApps(screen)
     private val strip = LinearLayout(screen).apply { clipChildren = false; clipToPadding = false }
     private val rail = object : HorizontalScrollView(screen) {
         // [show] moves the row; Android's own scroll stops as soon as the circle in use is just in view.
@@ -57,7 +36,7 @@ internal class AppsRow(private val screen: Screen) : LinearLayout(screen) {
         isFocusable = false
         addView(strip)
     }
-    private var shown: List<App> = emptyList()
+    private var shown: List<TvApps.App> = emptyList()
     private var last: View? = null // where the remote last was in the row
     private val step = screen.dp(TILE_W) + screen.dp(GAP)
     private var glide: ValueAnimator? = null
@@ -79,8 +58,8 @@ internal class AppsRow(private val screen: Screen) : LinearLayout(screen) {
     }
 
     /** Lists the apps again: one may have been installed or removed since. */
-    fun load() = screen.background({ installed() }) { r ->
-        val apps = inOrder(r.getOrNull() ?: return@background, order()) { it.id }
+    fun load() = screen.background({ tv.list() }) { r ->
+        val apps = r.getOrNull() ?: return@background
         if (apps.map { it.screen } != shown.map { it.screen }) { shown = apps; draw(apps) }
     }
 
@@ -107,41 +86,17 @@ internal class AppsRow(private val screen: Screen) : LinearLayout(screen) {
         return true
     }
 
-    /** What the viewer installed, by name, then the TV's own home screen. */
-    private fun installed(): List<App> {
-        val pm = screen.packageManager
-        val own = (launchable(Intent.CATEGORY_LEANBACK_LAUNCHER) + launchable(Intent.CATEGORY_LAUNCHER)) // a TV app's TV screen first
-            .distinctBy { it.activityInfo.packageName }
-            .filter { it.activityInfo.packageName != screen.packageName && it.activityInfo.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM == 0 }
-            .map { App(it.loadLabel(pm).toString(), ComponentName(it.activityInfo.packageName, it.activityInfo.name)) }
-            .sortedBy { it.name.lowercase() }
-        val stock = Launcher.stockHomes(screen).distinctBy { it.packageName }.filter { home -> own.none { it.id == home.packageName } }.mapNotNull { home ->
-            runCatching { pm.getApplicationInfo(home.packageName, 0).loadLabel(pm).toString() }.getOrNull()?.takeUnless(::isSetup)?.let { App(it, home, stockHome = true) }
-        }
-        return own + stock
-    }
-
-    @Suppress("DEPRECATION")
-    private fun launchable(category: String): List<ResolveInfo> =
-        screen.packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(category), 0)
-
-    private fun draw(apps: List<App>) {
+    private fun draw(apps: List<TvApps.App>) {
         val old = strip.childCount
         val keep = strip.focusedChild?.tag
         last = null
         apps.forEach { app ->
             val picture = ImageView(screen)
-            val tile = add(app.id, app.name, picture, { backdrop(app) }) { start(app) }
+            val tile = add(app.id, app.name, picture, { backdrop(app) }) { tv.start(app) }
             tile.setOnLongClickListener { menu(app, tile); true }
-            screen.background({ circle(app) }) { r -> r.getOrNull()?.let(picture::setImageBitmap) }
+            screen.background({ tv.circle(app, screen.dp(CIRCLE)) }) { r -> r.getOrNull()?.let(picture::setImageBitmap) }
         }
-        action(R.string.apps_add, R.drawable.ic_add) { open(store()) }
-        action(R.string.quick_settings, R.drawable.ic_tune) {
-            // The panel covers this page when it opens; still in front after a moment means that it didn't.
-            if (!Launcher.openQuickSettings(screen)) screen.toast(R.string.quick_settings_none)
-            else postDelayed({ if (!screen.isDestroyed && screen.hasWindowFocus()) screen.toast(R.string.quick_settings_none) }, 2_500)
-        }
-        action(R.string.apps_settings, R.drawable.ic_settings) { open(Intent(ACTION_SETTINGS)) }
+        tv.actions.forEach { action(it.words, it.icon, it.open) }
         // The old circles go last: without the one in use, the remote would jump to the rows below.
         if (keep != null) ((old until strip.childCount).map(strip::getChildAt).firstOrNull { it.tag == keep } ?: strip.getChildAt(old)).requestFocus()
         strip.removeViews(0, old)
@@ -219,35 +174,6 @@ internal class AppsRow(private val screen: Screen) : LinearLayout(screen) {
 
     private fun oval(color: Int) = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(color) }
 
-    /** The app's icon to fill the circle: a modern one from edge to edge, an older one smaller, on the plain circle. */
-    private fun circle(app: App): Bitmap {
-        val icon = icon(app)
-        val size = screen.dp(CIRCLE)
-        val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(out)
-        var round = false
-        if (Build.VERSION.SDK_INT >= 26 && icon is AdaptiveIconDrawable) {
-            round = true
-            val beyond = (size * AdaptiveIconDrawable.getExtraInsetFraction()).toInt() // its layers are larger than what shows
-            for (layer in listOfNotNull(icon.background, icon.foreground)) {
-                layer.setBounds(-beyond, -beyond, size + beyond, size + beyond)
-                layer.draw(canvas)
-            }
-        } else {
-            val inset = (size * 0.19f).toInt()
-            icon.setBounds(inset, inset, size - inset, size - inset)
-            icon.draw(canvas)
-        }
-        if (!round) return out
-        // Cut out with a shader, which keeps the edge smooth.
-        val cut = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = BitmapShader(out, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) }
-        Canvas(cut).drawCircle(size / 2f, size / 2f, size / 2f, paint)
-        return cut
-    }
-
-    private fun icon(app: App): Drawable = screen.packageManager.let { if (app.stockHome) it.getApplicationIcon(app.id) else it.getActivityIcon(app.screen) }
-
     // ---------- behind the row ----------
 
     /** Gets the picture that goes with the circle the remote rests on. */
@@ -261,9 +187,9 @@ internal class AppsRow(private val screen: Screen) : LinearLayout(screen) {
     }
 
     /** Only the colour of the app's icon, where a film has its picture: the icon itself would be there twice. */
-    private fun backdrop(app: App): Bitmap {
+    private fun backdrop(app: TvApps.App): Bitmap {
         val small = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
-        icon(app).apply { setBounds(0, 0, 64, 64) }.draw(Canvas(small))
+        tv.icon(app).apply { setBounds(0, 0, 64, 64) }.draw(Canvas(small))
         return backdrop(checkNotNull(samplePixels(small, 32, 32)))
     }
 
@@ -274,37 +200,20 @@ internal class AppsRow(private val screen: Screen) : LinearLayout(screen) {
         return SceneArt.corner(metrics.widthPixels, metrics.heightPixels).paint(glow)
     }
 
-    private fun start(app: App) {
-        if (app.stockHome) HomeService.stockAllowed = true
-        open(Intent(Intent.ACTION_MAIN).setComponent(app.screen))
-    }
-
-    private fun store() = screen.packageManager.let { it.getLeanbackLaunchIntentForPackage(STORE) ?: it.getLaunchIntentForPackage(STORE) }
-        ?: Intent(Intent.ACTION_VIEW, Uri.parse("market://apps"))
-
-    private fun open(intent: Intent) {
-        if (runCatching { screen.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isFailure) screen.toast(R.string.apps_failed)
-    }
-
     /** Comes back after a move, on the same choice, until the app is where the viewer wants it. */
-    private fun menu(app: App, tile: View, focus: Int = R.string.apps_move_left) {
-        val at = shown.indexOf(app)
-        val choices = listOfNotNull(R.string.apps_move_left.takeIf { at > 0 }, R.string.apps_move_right.takeIf { at in 0 until shown.lastIndex },
-            R.string.apps_info)
-        screen.choose(app.name, choices.map(screen::getString), focus = choices.indexOf(focus).coerceAtLeast(0)) { i ->
-            if (choices[i] == R.string.apps_info) return@choose open(Intent(ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${app.id}")))
-            move(app, tile, if (choices[i] == R.string.apps_move_left) -1 else 1)
-            postDelayed({ if (tile.isFocused && !screen.isFinishing) menu(app, tile, choices[i]) }, MOVE_MS + 120)
+    private fun menu(app: TvApps.App, tile: View, focus: Int = R.string.apps_move_left): Unit =
+        tv.menu(app, shown.indexOf(app), shown.size, focus) { by, choice ->
+            move(app, tile, by)
+            postDelayed({ if (tile.isFocused && !screen.isFinishing) menu(app, tile, choice) }, MOVE_MS + 120)
         }
-    }
 
     /** Swaps the app with its neighbour. Only the neighbour leaves the row for a moment, so the remote stays on the app. */
-    private fun move(app: App, tile: View, by: Int) {
+    private fun move(app: TvApps.App, tile: View, by: Int) {
         val at = shown.indexOf(app)
         val other = strip.getChildAt(at + by) ?: return
         if (at < 0 || at + by !in shown.indices || strip.getChildAt(at) !== tile) return
         shown = shown.toMutableList().apply { add(at + by, removeAt(at)) }
-        prefs.edit().putString("front", shown.joinToString("\n") { it.id }).apply()
+        tv.keepOrder(shown)
         strip.removeView(other)
         strip.addView(other, at)
         val way = by * step.toFloat()
@@ -316,10 +225,7 @@ internal class AppsRow(private val screen: Screen) : LinearLayout(screen) {
         show(tile)
     }
 
-    private fun order() = prefs.getString("front", null)?.split("\n").orEmpty()
-
     private companion object {
-        const val STORE = "com.android.vending"
         const val CIRCLE = 72 // dp
         const val RING_D = CIRCLE + 8 // the ring's, around a little air
         const val TILE_W = 98 // eight across, as wide as the names need

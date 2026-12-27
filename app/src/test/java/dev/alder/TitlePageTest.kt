@@ -23,15 +23,15 @@ class TitlePageTest {
     /** Beside Play is the trailer, and "Start over" once it's half watched. The other buttons stay where they are. */
     @Test
     fun resumingHasStartOverInsteadOfTheTrailer() {
-        assertEquals(listOf(SOURCES, WATCHED, TRAILER, PLAY, LIST, LIKE, NOT_FOR_ME), order())
-        assertEquals(listOf(SOURCES, WATCHED, START_OVER, PLAY, LIST, LIKE, NOT_FOR_ME), order(resuming = true))
+        assertEquals(listOf(NOT_FOR_ME, LIKE, LIST, PLAY, TRAILER, WATCHED, SOURCES), order())
+        assertEquals(listOf(NOT_FOR_ME, LIKE, LIST, PLAY, START_OVER, WATCHED, SOURCES), order(resuming = true))
     }
 
     @Test
     fun buttonsThatDoNothingAreNotThere() {
-        assertEquals(listOf(WATCHED, TRAILER, PLAY, LIST, LIKE, NOT_FOR_ME), order(sources = false)) // Play opens the list itself
-        assertEquals(listOf(SOURCES, WATCHED, PLAY, LIST), order(trailer = false, marks = false))
-        assertEquals(listOf(TRAILER, PLAY, LIST, LIKE, NOT_FOR_ME), order(waiting = true, watched = false)) // before the premiere
+        assertEquals(listOf(NOT_FOR_ME, LIKE, LIST, PLAY, TRAILER, WATCHED), order(sources = false)) // Play opens the list itself
+        assertEquals(listOf(LIST, PLAY, WATCHED, SOURCES), order(trailer = false, marks = false))
+        assertEquals(listOf(NOT_FOR_ME, LIKE, LIST, PLAY, TRAILER), order(waiting = true, watched = false)) // before the premiere
     }
 
     @Test

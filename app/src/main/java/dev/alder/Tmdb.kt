@@ -265,8 +265,8 @@ object Tmdb {
         }.getOrDefault(emptyList())
     }
 
-    /** The stills of a title without any words in them, the best rated first, and who created it (a show). */
-    internal class Extras(val stills: List<String>, val creators: List<String>)
+    /** The stills and [posters] of a title without any words in them, the best rated first, and who created it (a show). */
+    internal class Extras(val stills: List<String>, val creators: List<String>, val posters: List<String> = emptyList())
 
     internal fun extras(imdbId: String, type: String): Extras? {
         if (!imdbId.startsWith("tt")) return null
@@ -274,7 +274,7 @@ object Tmdb {
         val id = answer("$BASE/find/$imdbId?api_key=$KEY&external_source=imdb_id", offline = false)
             ?.optJSONArray(if (series) "tv_results" else "movie_results")?.optJSONObject(0)?.optInt("id")?.takeIf { it > 0 } ?: return null
         val url = "$BASE/${if (series) "tv" else "movie"}/$id?api_key=$KEY&append_to_response=images&include_image_language=null"
-        return answer(url, offline = false)?.let { Extras(stillsIn(it), it.optJSONArray("created_by").objects().mapNotNull { c -> c.text("name") }) }
+        return answer(url, offline = false)?.let { Extras(stillsIn(it), it.optJSONArray("created_by").objects().mapNotNull { c -> c.text("name") }, postersIn(it)) }
     }
 
     // ---------- Titles in the viewer's language: Cinemeta speaks only English ----------
@@ -399,6 +399,12 @@ internal fun stillsIn(details: JSONObject): List<String> =
     details.optJSONObject("images")?.optJSONArray("backdrops").objects()
         .filter { it.optInt("width") in 1280..3840 && it.text("iso_639_1") == null }
         .mapNotNull { it.text("file_path") }.take(8).map { "https://image.tmdb.org/t/p/original$it" }
+
+/** The posters without words. */
+internal fun postersIn(details: JSONObject): List<String> =
+    details.optJSONObject("images")?.optJSONArray("posters").objects()
+        .filter { it.text("iso_639_1") == null }
+        .mapNotNull { it.text("file_path") }.map { "https://image.tmdb.org/t/p/original$it" }
 
 /** When a person was in a title: for a show the first episode with them, which can be years after it began. */
 internal fun creditDate(credit: JSONObject): String? =

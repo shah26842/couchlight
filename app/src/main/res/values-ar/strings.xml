@@ -151,6 +151,7 @@
         <item quantity="other">%1$d ترشيح</item>
     </plurals>
     <string name="details_more_like_this">عناوين مشابهة</string>
+    <string name="details_more_like">عناوين مشابهة لـ %s</string>
     <string name="cast_director">المخرج</string>
     <string name="person_role">بدور %1$s</string>
     <plurals name="person_titles">
@@ -193,7 +194,7 @@
     <string name="skip_intro">تخطّي المقدّمة</string>
     <string name="skip_recap">تخطّي الملخّص</string>
     <string name="skip_intros">تخطي المقدمات</string>
-    <string name="skip_intros_hint">مقدمة المسلسل وملخصه، عندما تكون أوقاتهما معروفة</string>
+    <string name="skip_intros_hint">مقدمة المسلسل وملخصه، عندما تكون أوقاتهما معروفة. وفي الوضع التلقائي تعرض أول حلقة من كل موسم زرًا</string>
     <string name="skip_intros_auto">تلقائيًا</string>
     <string name="skip_intros_button">بزر</string>
     <string name="intro_skipped">تم تخطي المقدمة  ·  تراجع</string>
@@ -362,6 +363,10 @@
     <string name="tab_move_down">نقل لأسفل</string>
     <string name="featured_home">المحتوى المميّز في الرئيسية</string>
     <string name="featured_home_hint">اعرض أفضل التوصيات والمحتوى الرائج أسفل متابعة المشاهدة.</string>
+    <string name="home_view">شكل الرئيسية</string>
+    <string name="home_view_hint">شاشة كاملة لما تشاهده ولكل صف. الشكل الكلاسيكي فيه صفوف من الملصقات.</string>
+    <string name="home_view_new">شاشة كاملة</string>
+    <string name="home_view_classic">كلاسيكي</string>
     <string name="continue_cards">بطاقات متابعة المشاهدة</string>
     <string name="continue_cards_hint">صور عريضة، أو ملصقات كبقية الصفوف.</string>
     <string name="continue_cards_wide">صور عريضة</string>
@@ -437,6 +442,34 @@
     <string name="search_show_all">عرض كل النتائج</string>
     <string name="search_delete">حذف. اضغط مطولًا على OK لمسح الكل</string>
     <string name="speak_prompt_describe">نسيت الاسم؟ صِفه.</string>
+    <string-array name="home_titles">
+        <item>أين توقفنا؟</item>
+        <item>نكمل؟</item>
+        <item>حين تكون مستعدًا.</item>
+        <item>مكانك ما زال دافئًا.</item>
+        <item>سابقًا، على أريكتك…</item>
+        <item>لنكمل من حيث توقفت.</item>
+    </string-array>
+    <string-array name="home_titles_morning">
+        <item>صباح الخير. نكمل؟</item>
+        <item>قهوة وحلقة؟</item>
+    </string-array>
+    <string-array name="home_titles_afternoon">
+        <item>ظهيرة على الأريكة؟</item>
+        <item>وقت عرض بعد الظهر؟</item>
+    </string-array>
+    <string-array name="home_titles_evening">
+        <item>مساء الخير. نطفئ الأنوار؟</item>
+        <item>يوم طويل؟ اجلس.</item>
+    </string-array>
+    <string-array name="home_titles_night">
+        <item>حلقة أخيرة قبل النوم؟</item>
+        <item>ما زلت مستيقظًا؟ ونحن أيضًا.</item>
+    </string-array>
+    <string-array name="home_titles_weekend">
+        <item>عطلة نهاية الأسبوع. أخيرًا.</item>
+        <item>لا عجلة اليوم.</item>
+    </string-array>
     <string-array name="speak_prompts">
         <item>ماذا تودّ أن تشاهد؟</item>
         <item>إذن، ماذا سنشاهد؟</item>

@@ -130,6 +130,7 @@
         <item quantity="other">%1$d Nominierungen</item>
     </plurals>
     <string name="details_more_like_this">Ähnliche Titel</string>
+    <string name="details_more_like">Ähnlich wie %s</string>
     <string name="cast_director">Regie</string>
     <string name="person_role">als %1$s</string>
     <plurals name="person_titles">
@@ -168,7 +169,7 @@
     <string name="skip_intro">Intro überspringen</string>
     <string name="skip_recap">Rückblick überspringen</string>
     <string name="skip_intros">Intros überspringen</string>
-    <string name="skip_intros_hint">Intro und Rückblick einer Serie, wenn ihre Zeiten bekannt sind</string>
+    <string name="skip_intros_hint">Intro und Rückblick einer Serie, wenn ihre Zeiten bekannt sind. Auch bei „Von selbst“ zeigt die erste Folge einer Staffel eine Taste</string>
     <string name="skip_intros_auto">Von selbst</string>
     <string name="skip_intros_button">Mit einer Taste</string>
     <string name="intro_skipped">Intro übersprungen  ·  Rückgängig</string>
@@ -337,6 +338,10 @@
     <string name="tab_move_down">Nach unten</string>
     <string name="featured_home">Empfehlungen auf Start</string>
     <string name="featured_home_hint">Zeigt Top-Empfehlungen und Trends unter Weiterschauen.</string>
+    <string name="home_view">Startseite</string>
+    <string name="home_view_hint">Ein ganzer Bildschirm für das, was du gerade schaust, und für jede Reihe. Klassisch zeigt Reihen mit Postern.</string>
+    <string name="home_view_new">Ganzer Bildschirm</string>
+    <string name="home_view_classic">Klassisch</string>
     <string name="continue_cards">Karten bei Weiterschauen</string>
     <string name="continue_cards_hint">Breite Bilder oder Poster wie in den anderen Reihen.</string>
     <string name="continue_cards_wide">Breite Bilder</string>
@@ -412,6 +417,34 @@
     <string name="search_show_all">Alle Ergebnisse zeigen</string>
     <string name="search_delete">Löschen. OK halten, um alles zu löschen</string>
     <string name="speak_prompt_describe">Name vergessen? Beschreib es.</string>
+    <string-array name="home_titles">
+        <item>Wo waren wir?</item>
+        <item>Weiter geht’s?</item>
+        <item>Bereit, wenn du es bist.</item>
+        <item>Dein Platz ist noch warm.</item>
+        <item>Was bisher auf deinem Sofa geschah …</item>
+        <item>Machen wir da weiter, wo du warst.</item>
+    </string-array>
+    <string-array name="home_titles_morning">
+        <item>Guten Morgen. Geht’s weiter?</item>
+        <item>Kaffee und eine Folge?</item>
+    </string-array>
+    <string-array name="home_titles_afternoon">
+        <item>Ein Nachmittag auf dem Sofa?</item>
+        <item>Zeit für eine Matinee?</item>
+    </string-array>
+    <string-array name="home_titles_evening">
+        <item>Guten Abend. Licht aus?</item>
+        <item>Langer Tag? Setz dich.</item>
+    </string-array>
+    <string-array name="home_titles_night">
+        <item>Noch eine vor dem Schlafen?</item>
+        <item>Noch wach? Wir auch.</item>
+    </string-array>
+    <string-array name="home_titles_weekend">
+        <item>Wochenende. Endlich.</item>
+        <item>Heute hat es keine Eile.</item>
+    </string-array>
     <string-array name="speak_prompts">
         <item>Worauf hast du Lust?</item>
         <item>Also, was schauen wir?</item>
