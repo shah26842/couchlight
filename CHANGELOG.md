@@ -21,6 +21,7 @@ each entry that does not follow these rules. Then rename that heading to the ver
 ### Easier to use
 
 - **More titles for what you describe.** Gemini brings up to 20 movies and 20 shows, instead of 12 titles in all.
+- **The menu waits for OK.** Moving over a name no longer opens that page. OK opens it and closes the menu.
 - **The keyboard goes round.** In **Search**, Right at the end of a row takes you to its start, and Left to its end.
 - **The same search costs nothing.** Your TV remembers what Gemini found for a week, also when you're at the limit.
 
@@ -28,6 +29,8 @@ each entry that does not follow these rules. Then rename that heading to the ver
 
 - **Search listens as soon as you open it, every time.** After one failed try it only said to press OK, which opened
   Google's voice window.
+- **A page you choose from Search closes the menu.** It stayed open, on **Search**. The same goes for coming back from
+  **Search** or **Settings**.
 - **Gemini answers more often.** When it's slow or busy, **Search** asks again, and shows you the closest titles in the meantime.
 
 ## 2.37

@@ -25,6 +25,13 @@ internal class SideMenu(private val screen: Screen, letter: String, private val 
     private val bold = screen.text("", Screen.BODY, bold = true).typeface
     private var open = false
 
+    /** Closed, though the remote is still on a name: it waits there, unseen, for the first title of the page OK opened. */
+    var shut = false
+        private set
+
+    fun shut() { shut = true; style() }
+    fun reopen() { shut = false; style() }
+
     /** The open page's item: Left lands on it. */
     var here: View? = null
         set(value) { field = value; style() }
@@ -95,21 +102,24 @@ internal class SideMenu(private val screen: Screen, letter: String, private val 
 
     /** A light pill follows the remote; the open page has a tungsten icon and a small bar at its left. */
     fun style() {
-        val nowOpen = hasFocus()
+        if (shut && !hasFocus() && screen.currentFocus != null) shut = false // the page has the remote now
+        val nowOpen = hasFocus() && !shut
         if (nowOpen != open) {
             open = nowOpen
             shade.animate().alpha(if (open) 1f else 0f).setDuration(Screen.FOCUS_MS).start()
         }
         items().forEach { item ->
-            val color = if (item.isFocused) Screen.BASE else if (item === here) Screen.TUNGSTEN else Screen.TEXT_2
+            val lit = open && item.isFocused
+            val color = if (lit) Screen.BASE else if (item === here) Screen.TUNGSTEN else Screen.TEXT_2
             item.compoundDrawableTintList = ColorStateList.valueOf(color)
             item.setTextColor(if (open) color else Color.TRANSPARENT)
-            item.typeface = if (item === here || item.isFocused) bold else plain
-            item.background = if (item.isFocused) pill() else if (item === here) bar() else null
+            item.typeface = if (item === here || lit) bold else plain
+            item.background = if (lit) pill() else if (item === here) bar() else null
         }
-        profile.background = if (profile.isFocused) pill() else null
-        profileName.setTextColor(if (!open) Color.TRANSPARENT else if (profile.isFocused) Screen.BASE else Screen.TEXT_2)
-        profileName.typeface = if (profile.isFocused) bold else plain
+        val onProfile = open && profile.isFocused
+        profile.background = if (onProfile) pill() else null
+        profileName.setTextColor(if (!open) Color.TRANSPARENT else if (onProfile) Screen.BASE else Screen.TEXT_2)
+        profileName.typeface = if (onProfile) bold else plain
     }
 
     private fun pill() = screen.rounded(Screen.TEXT, ITEM_H / 2)
@@ -126,10 +136,17 @@ internal class SideMenu(private val screen: Screen, letter: String, private val 
         else if (direction == View.FOCUS_LEFT || screen.currentFocus == null) views.add(here)
     }
 
-    /** The remote inside the menu: Up and Down go through it and stop at its ends, Right leaves it by [leave]. */
+    /**
+     * The remote inside the menu: Up and Down go through it and stop at its ends, Right leaves it by [leave]. While it's
+     * [shut], Left opens it again and the other directions go into the page.
+     */
     fun onKey(event: KeyEvent, leave: () -> Unit): Boolean {
         if (event.action != KeyEvent.ACTION_DOWN || !hasFocus()) return false
-        when (event.keyCode) {
+        if (shut) when (event.keyCode) {
+            KeyEvent.KEYCODE_DPAD_LEFT -> reopen()
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT -> leave()
+            else -> return false
+        } else when (event.keyCode) {
             KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> {
                 val stops = items().filter { it.visibility == View.VISIBLE } + profile
                 val step = if (event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN) 1 else -1

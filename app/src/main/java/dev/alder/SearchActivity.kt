@@ -125,6 +125,11 @@ class SearchActivity : Screen() {
         } else speak(listen = savedInstanceState == null, pressed = false) // talking is quicker than typing with a remote
     }
 
+    override fun onRestart() {
+        super.onRestart()
+        if (::menu.isInitialized && menu.hasFocus()) focusPage() // Settings was opened from the menu
+    }
+
     override fun onResume() {
         super.onResume()
         if (!::menu.isInitialized) return

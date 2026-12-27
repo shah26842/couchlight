@@ -615,12 +615,13 @@ class MainActivity : Screen() {
         val wanted = Page.find(intent.getStringExtra("page"))
         if (intent.getBooleanExtra(Launcher.HOME_PRESSED, false)) {
             if (mode != Mode.BROWSE) enterBrowse()
-            if (page != Page.HOME) { jump = true; showPage(Page.HOME) }
+            if (page != Page.HOME) openPage(Page.HOME)
             restoreCatalogFocus = null
             toContinue = true
             dimHome(false)
             focusStart()
-        } else wanted?.takeIf { it != page }?.let(::showPage)
+        } else if (wanted != null && wanted != page) openPage(wanted)
+        else if (wanted != null) closeMenu()
     }
 
     // The Home button was pressed: the remote belongs on the first Continue Watching title, also when that row only comes
@@ -731,6 +732,7 @@ class MainActivity : Screen() {
     // the library's rows are redrawn, so the remote stays where it was on the rest of the page.
     override fun onRestart() {
         super.onRestart()
+        if (mode == Mode.BROWSE && header.hasFocus()) closeMenu() // Search or Settings was opened from it
         val featured = Settings.featuredHome(this)
         val hiddenRows = Settings.hiddenRows(this)
         val hiddenRowsChanged = hiddenRows != lastHiddenRows
@@ -898,7 +900,11 @@ class MainActivity : Screen() {
             }
         }
         if (event.action == KeyEvent.ACTION_DOWN && mode == Mode.BROWSE) {
-            if (header.onKey(event, leave = ::menuToPage)) return true
+            val shut = header.shut
+            if (header.onKey(event, leave = ::menuToPage)) {
+                if (shut && !header.shut && header.hasFocus()) jump = false // opened again while the page loads: it stays open
+                return true
+            }
             // A held Left stops at a row's first card; the menu takes a press of its own.
             if (event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT && event.repeatCount == 0 && !header.hasFocus() && leftToMenu()) return true
         }
@@ -960,6 +966,7 @@ class MainActivity : Screen() {
      */
     @Deprecated("Android back callback")
     override fun onBackPressed() {
+        if (mode == Mode.BROWSE && header.shut) { jump = false; return header.reopen() }
         if (mode == Mode.BROWSE && !header.hasFocus()) {
             menuFrom = currentFocus
             if (navItems[page]?.requestFocus() == true) return
@@ -999,7 +1006,7 @@ class MainActivity : Screen() {
             setOnClickListener { startActivity(Intent(this@MainActivity, SearchActivity::class.java)) }
         }
         header.add(searchItem)
-        // A page opens as soon as the remote rests on its name. Live shows only once the profile's add-ons have a live
+        // Moving over the names opens nothing: a page opens with OK. Live shows only once the profile's add-ons have a live
         // catalog; order and hidden tabs come from Settings › Tabs ([arrangeTabs]).
         Page.fixed.forEach { p -> header.add(navItem(p)) }
         arrangeTabs()
@@ -1026,9 +1033,27 @@ class MainActivity : Screen() {
 
     /** Right, from the menu: back to where the remote was, or on a page just opened to its chips or its first title. */
     private fun menuToPage() {
-        val back = menuFrom?.takeIf { it.isAttachedToWindow && it.isShown }
-        val to = back ?: warning() ?: pageChip() ?: last?.takeIf { it.isAttachedToWindow && it.isShown }
+        val back = menuFrom?.takeIf(::onPage)
+        val to = back ?: warning() ?: pageChip() ?: last?.takeIf(::onPage)
         if (to?.requestFocus() != true) firstRow()?.focusFirst()
+    }
+
+    /** Whether [view] shows on the page, also while Android still hides the whole window, on the way back from another screen. */
+    private fun onPage(view: View) = view.isAttachedToWindow &&
+        generateSequence(view) { it.parent as? View }.takeWhile { it !== window.decorView }.all { it.visibility == View.VISIBLE }
+
+    /** Closes the menu: the remote goes into the page, or waits unseen until the page has something for it. */
+    private fun closeMenu() {
+        menuToPage()
+        if (header.hasFocus()) header.shut()
+    }
+
+    /** Opens [p] as OK on its name does: the menu closes at once, and the remote goes to the first title once it's in. */
+    private fun openPage(p: Page) {
+        menuFrom = null
+        jump = true
+        showPage(p)
+        header.shut()
     }
 
     private var lastAddons: List<Addon> = emptyList()
@@ -1036,19 +1061,14 @@ class MainActivity : Screen() {
     /** A page's name in the menu; OK on it opens it, or goes into it when it's already open. */
     private fun navItem(p: Page) = header.item(pageName(p), SideMenu.icon(p.tabId)).apply {
         navItems[p] = this
-        setOnFocusChangeListener { _, has ->
-            styleNav()
-            main.removeCallbacks(switchPage)
-            if (has && p != page) { pending = p; main.postDelayed(switchPage, SWITCH_WAIT) }
-        }
         setOnClickListener {
-            main.removeCallbacks(switchPage)
             when {
-                p != page -> { jump = true; showPage(p) }
+                p != page -> return@setOnClickListener openPage(p)
                 p.isCatalog -> (warning() ?: firstRow()?.cards?.firstOrNull())?.requestFocus()
                 p.isGrid -> pageChip()?.requestFocus()
                 else -> focusStart()
             }
+            if (header.hasFocus()) header.shut()
         }
     }
 
@@ -1097,9 +1117,7 @@ class MainActivity : Screen() {
         arrangeTabs()
     }
 
-    private var pending = Page.HOME
     private var jump = false // OK on a page's name: go down into its rows once they're in
-    private val switchPage = Runnable { if (pending != page && navItems[pending]?.isFocused == true) { jump = false; showPage(pending) } }
 
     private fun styleNav() { header.here = navItems[page] }
 
@@ -1698,7 +1716,7 @@ class MainActivity : Screen() {
                 failureOf(error))) { showPage(page) }
             failure = view
             content.addView(view, 0, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(EDGE) })
-            view.post { if (view.isAttachedToWindow && !focusedSomething && !header.hasFocus()) view.getChildAt(1).requestFocus() }
+            view.post { if (view.isAttachedToWindow && !focusedSomething && (jump || !header.hasFocus())) { jump = false; view.getChildAt(1).requestFocus() } }
         }
         fun clearFailure() {
             failure?.let(content::removeView)
@@ -2813,7 +2831,7 @@ class MainActivity : Screen() {
             main.removeCallbacks(focusTop)
             main.postDelayed(focusTop, 400)
         }
-        // A page opened by resting on its name: the remote stays in the menu and the top row's first title shows
+        // Home opened with Back: the remote stays in the menu and the top row's first title shows
         // above as soon as the top rows are in (they answer within a few tens of ms of each other).
         if (header.hasFocus()) { main.removeCallbacks(heroTop); main.postDelayed(heroTop, 150) }
         main.post(::updateNextRow)
@@ -3367,7 +3385,6 @@ class MainActivity : Screen() {
         const val INFO_W = 360 // the cinema's line
         const val WARM_AFTER = 3000L // ms after launch before other pages' posters are fetched ahead
         const val APPS_WAIT = 1_500L // ms after Home shows before the TV's apps are listed
-        const val SWITCH_WAIT = 300L // ms the remote rests on a page's name before it opens: passing over names opens nothing
         const val LOGO_W = 360 // the cinema's title logo
         const val LOGO_H = 100
         const val ROW_TOP_ROOM = HEADING_GAP + 8 // dp between the row title and its cards, plus the focused card's growth
