@@ -16,6 +16,18 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
+## 2.42
+
+### Easier to use
+
+- **A calm walk through the years.** On a person's page, the big picture stays in its place and melts into the next one. Only the years beside it take a step, and each of them shows its number.
+- **The picture comes first.** On a title's page, the names above and below the picture are softer, so they no longer draw your eyes away from it.
+- **A name in its own color.** **Story and cast** starts with the title in words, in the color of its logo.
+
+### Fixes
+
+- Small fixes: **More like this** has no black bar at the top, the picture on **Home** has no thin line across it, and Up and Down on a person's page no longer slide the whole page sideways.
+
 ## 2.41
 
 ### New

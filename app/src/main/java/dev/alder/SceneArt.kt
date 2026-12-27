@@ -102,14 +102,12 @@ internal object SceneArt {
         canvas.drawBitmap(src, null, RectF(box.centerX() - dw, box.centerY() - dh, box.centerX() + dw, box.centerY() + dh), Paint(Paint.FILTER_BITMAP_FLAG))
         val paint = Paint(Paint.DITHER_FLAG)
         paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
-        val fades = listOf(
-            slanted(w, h),
-            LinearGradient(0f, box.bottom, 0f, box.bottom - box.height() * CORNER_BOTTOM_FADE, EASED, STOPS, Shader.TileMode.CLAMP),
-        )
-        for (fade in fades) {
-            paint.shader = fade
-            canvas.drawRect(box, paint)
-        }
+        paint.shader = slanted(w, h)
+        canvas.drawRect(box, paint)
+        // Only where it fades, from a whole pixel on: over all of the picture its first row came out as a thin bright line.
+        val from = (box.bottom - box.height() * CORNER_BOTTOM_FADE).roundToInt().toFloat()
+        paint.shader = LinearGradient(0f, box.bottom, 0f, from, EASED, STOPS, Shader.TileMode.CLAMP)
+        canvas.drawRect(box.left, from, box.right, box.bottom, paint)
         canvas.restoreToCount(layer)
 
         paint.xfermode = null
@@ -145,6 +143,29 @@ internal fun sceneColor(pixels: IntArray, most: Float = 0.45f, lightness: Float 
     val hue = hueOf(FloatArray(3) { i -> around(best).map { sums[it][i] }.sum() })
     val saturation = most * minOf(1f, colourfulness / maxOf(1, pixels.size) / 0.08f)
     return hsl(hue, saturation, lightness)
+}
+
+/**
+ * The colour of a title's name that stands in for its logo: that of the logo's most colourful part, made light enough to
+ * read on a dark page. Null for a logo that is white or grey.
+ */
+internal fun logoColor(pixels: IntArray): Int? {
+    fun part(c: Int, shift: Int) = (c ushr shift and 255) / 255f
+    fun most(c: Int) = maxOf(part(c, 16), part(c, 8), part(c, 0))
+    fun least(c: Int) = minOf(part(c, 16), part(c, 8), part(c, 0))
+    val seen = pixels.filter { it ushr 24 > 127 }
+    val vivid = seen.filter { most(it) - least(it) > .25f }
+    if (vivid.isEmpty() || vivid.size < seen.size * .08f) return null
+    val hue = sceneColor(vivid.toIntArray(), most = 1f, lightness = .5f).let { hueOf(floatArrayOf(part(it, 16), part(it, 8), part(it, 0))) }
+    val saturation = vivid.map { (most(it) - least(it)) / (1 - kotlin.math.abs(most(it) + least(it) - 1)).coerceAtLeast(.01f) }.average().toFloat().coerceIn(.45f, .85f)
+    // Yellow is light long before blue is.
+    return generateSequence(.5f) { it + .02f }.map { hsl(hue, saturation, it) }.first { luminance(it) >= .22f }
+}
+
+/** How light a colour looks, 0 to 1. */
+internal fun luminance(color: Int): Float {
+    fun part(shift: Int) = ((color ushr shift and 255) / 255.0).let { if (it <= .04045) it / 12.92 else Math.pow((it + .055) / 1.055, 2.4) }
+    return (.2126 * part(16) + .7152 * part(8) + .0722 * part(0)).toFloat()
 }
 
 private const val HUES = 12

@@ -60,7 +60,7 @@ After that, Couchlight updates itself: **Settings › About › Updates**.
 - The story page has the whole story, the rating, what the title has won and the faces of the cast.
 - Watched episodes have a check mark, and each season shows how many are watched. Hold OK on an episode for the source and for marking it, the ones before it or its season as watched.
 - More like this is one row of large posters. The one in use opens wide, with its logo, facts and story.
-- OK on a face shows what they played in or directed, year by year. Each year is a picture from top to bottom. Talk shows and appearances as themselves are left out, and a guest role counts from the year of the episode they are in.
+- OK on a face shows what they played in or directed, year by year. Each year is a picture from top to bottom. The open one stays in place and melts into the next, and only the years beside it move. Talk shows and appearances as themselves are left out, and a guest role counts from the year of the episode they are in.
 - A button to choose a source.
 - The selected button widens and shows its name.
 - The picture melts into a dark colour taken from it where the text is, so the text stays readable.

@@ -236,6 +236,7 @@ class DetailsActivity : Screen() {
         Images.load(url, heroArt, metrics.widthPixels, urgent = true, look = SceneArt.front(metrics.widthPixels, metrics.heightPixels)) {
             val color = SceneArt.colorOf(heroArt) ?: BASE
             front.dial.tint = lighter(color, .25f)
+            front.tint(color)
             glow()
             refrost()
             heroArt.alpha = 1f

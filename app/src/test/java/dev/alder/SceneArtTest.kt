@@ -1,6 +1,7 @@
 package dev.alder
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.pow
@@ -94,5 +95,17 @@ class SceneArtTest {
         val (r, g, b) = rgb(sceneColor(intArrayOf(0xFFFFFFFF.toInt(), 0xFF000000.toInt(), 0xFF808080.toInt())))
         assertEquals(r, g); assertEquals(g, b)
         assertTrue(r in 20..40)
+    }
+
+    @Test fun aNameHasTheColourOfItsLogo() {
+        fun logo(vararg parts: Pair<Int, Long>) = parts.flatMap { (count, color) -> List(count) { color.toInt() } }.toIntArray()
+        fun redGreenBlue(color: Int) = Triple(color ushr 16 and 255, color ushr 8 and 255, color and 255)
+        val (r, g, b) = redGreenBlue(logoColor(logo(300 to 0L, 60 to 0xFFE4002B, 100 to 0xFFFFFFFF))!!)
+        assertTrue(r > 200 && r > 2 * g && r > b + 80) // red, though more of the logo is white
+        val blue = logoColor(logo(50 to 0xFF1020A0))!!
+        assertTrue(redGreenBlue(blue).let { (r, g, b) -> b > r && b > g } && luminance(blue) >= .22f) // light enough to read
+        assertNull(logoColor(logo(300 to 0L, 100 to 0xFFFBF7F0)))
+        assertNull(logoColor(logo(100 to 0xFFFFFFFF, 4 to 0xFFE4002B))) // one red dot doesn't make it red
+        assertNull(logoColor(logo(300 to 0x00FF0000L)))
     }
 }

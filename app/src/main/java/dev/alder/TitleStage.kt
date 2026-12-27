@@ -4,8 +4,44 @@ import android.annotation.SuppressLint
 import android.graphics.LightingColorFilter
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.View
+import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageView
+
+/** For a page that takes the remote as a whole: no highlight of the system's own over it. */
+internal fun View.noHighlight() { if (android.os.Build.VERSION.SDK_INT >= 26) defaultFocusHighlightEnabled = false }
+
+/** Lets go of every picture in [view], and of those still on their way. */
+internal fun letGo(view: View) {
+    if (view is ImageView) { view.tag = null; view.setImageDrawable(null) }
+    if (view is ViewGroup) for (i in 0 until view.childCount) letGo(view.getChildAt(i))
+}
+
+/** Shows one thing at a time, over its whole size: the next one melts in over the last, and nothing moves. */
+@SuppressLint("ViewConstructor")
+internal class Melt(look: SearchLook) : FrameLayout(look.screen) {
+    fun show(next: View, atOnce: Boolean = false) {
+        // Racing through many leaves two of them behind the newest at most.
+        while (childCount > 2) drop()
+        getChildAt(0)?.run { animate().cancel(); alpha = 1f }
+        addView(next, LayoutParams(-1, -1))
+        if (atOnce || childCount == 1) { while (childCount > 1) drop(); return }
+        next.alpha = 0f
+        next.animate().alpha(1f).setDuration(SearchLook.GLIDE_MS).setInterpolator(Screen.EASE_OUT)
+            .apply { if (next.hasOverlappingRendering()) withLayer() }
+            .withEndAction { while (childCount > 1 && getChildAt(0) !== next && indexOfChild(next) >= 0) drop() }.start()
+    }
+
+    fun each(run: (View) -> Unit) { for (i in 0 until childCount) run(getChildAt(i)) }
+
+    private fun drop() {
+        val last = getChildAt(0)
+        last.animate().cancel()
+        removeViewAt(0)
+        letGo(last)
+    }
+}
 
 /** What comes up over a title's page and takes the arrows: its episodes, titles like it, or a person's titles. */
 internal abstract class Stage(protected val look: SearchLook) : FrameLayout(look.screen) {
@@ -26,12 +62,12 @@ internal abstract class Stage(protected val look: SearchLook) : FrameLayout(look
 }
 
 /**
- * What lies below a title's page: its episodes or titles like it. A black bar on top has the title's
- * logo at the left; the page's clock moves to its middle, at the right. Behind the rest is the soft picture of whatever
- * the remote is on.
+ * What lies below a title's page: its episodes or titles like it. A bar on top has the title's logo at the left; the
+ * page's clock moves to its middle, at the right. It's [black] where something passes below it, and nothing but the logo
+ * elsewhere. Behind the rest is the soft picture of whatever the remote is on.
  */
 @SuppressLint("ViewConstructor")
-internal abstract class TitleStage(look: SearchLook, name: String, logo: String?, protected val art: String?) : Stage(look) {
+internal abstract class TitleStage(look: SearchLook, name: String, logo: String?, protected val art: String?, black: Boolean = true) : Stage(look) {
     protected val inset = look.of(48)
     protected val head = look.of(HEAD)
     private val before = scene()
@@ -46,7 +82,7 @@ internal abstract class TitleStage(look: SearchLook, name: String, logo: String?
         addView(before, LayoutParams(-1, -1))
         addView(now, LayoutParams(-1, -1))
         addView(body, LayoutParams(-1, -1))
-        val bar = FrameLayout(look.screen).apply { setBackgroundColor(SearchLook.INK) }
+        val bar = FrameLayout(look.screen).apply { if (black) setBackgroundColor(SearchLook.INK) }
         val words = look.oneLine(name, 22).apply { gravity = Gravity.CENTER_VERTICAL; visibility = GONE }
         bar.addView(words, LayoutParams(look.of(600), -1).apply { leftMargin = inset })
         val picture = LogoView(look.screen, middle = true)
@@ -93,7 +129,7 @@ internal abstract class TitleStage(look: SearchLook, name: String, logo: String?
 @SuppressLint("ViewConstructor")
 internal class TitlesStage(
     look: SearchLook, name: String, logo: String?, art: String?, icon: String?, heading: String, titles: List<Meta>, onOpen: (Meta) -> Unit,
-) : TitleStage(look, name, logo, art) {
+) : TitleStage(look, name, logo, art, black = false) {
     private val rows = TitleRows(look, label = { heading }, onFocus = { light(it.widePicture()) }, onOpen = onOpen, onMore = {},
         start = inset, room = inset, tall = look.of(TALL), first = CARDS - DROP, drop = DROP, indent = look.of(ICON + 11))
 

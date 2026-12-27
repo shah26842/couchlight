@@ -3,11 +3,13 @@ package dev.alder
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
+import android.view.accessibility.AccessibilityEvent
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -24,80 +26,77 @@ internal fun creditYears(credits: List<Credit>): List<Pair<Int, List<Credit>>> =
 internal fun firstShown(at: Int, count: Int, room: Int): Int = (at - 1).coerceIn(0, (count - room).coerceAtLeast(0))
 
 /**
+ * Where the open column begins and ends when the one at [at] of [count] is open: a closed one stays at its left and three
+ * at its right, as far as there are any, so the open one takes what they leave and every year that shows is whole.
+ */
+internal fun openSpan(at: Int, count: Int, width: Int, slim: Int): Pair<Int, Int> =
+    minOf(at, 1) * slim to width - (count - 1 - at).coerceIn(0, 3) * slim
+
+/**
  * A person's titles, year by year, as pictures from the top of the screen to the bottom. The first is the person. Left
- * and Right go through the years, and the one with the remote opens wide; Up and Down go through the titles of a year.
+ * and Right go through the years, Up and Down through the titles of a year. The open picture stays where it is and melts
+ * into the next one; only the closed years beside it move, one place along and under its edge.
  */
 @SuppressLint("ViewConstructor")
-internal class PersonYears(look: SearchLook, person: CastMember, years: List<Pair<Int, List<Credit>>>, count: String, private val onOpen: (Meta) -> Unit) :
+internal class PersonYears(look: SearchLook, private val person: CastMember, years: List<Pair<Int, List<Credit>>>, private val count: String, private val onOpen: (Meta) -> Unit) :
     Stage(look) {
     override val barred = false // the pictures go up to the edge; the clock stays where it is
+    override val glow = SearchLook.INK
 
     private val tall = look.height
-    private val slim = look.of(108)
-    private val wide = maxOf(look.of(600), look.width - years.size * slim)
+    private val slim = look.of(96)
     private val line = look.of(2) // between two years
-    private val across = tall * 16 / 9 // a picture's width
-    private val panels: List<Panel> = listOf(Portrait(person, count)) + years.map { (year, credits) -> Year(year, credits) }
+    private val across = maxOf(look.width, tall * 16 / 9) // a picture's width
+    private val years = years.map { (year, credits) -> Year(year, credits) }
+    private val strips: List<Strip> = listOf(Portrait()) + this.years.map(::Closed)
     private var active = 0
+    private val left = Slide(); private val right = Slide() // the open column's edges
+    private var edge = 0 // its width
+    private val open = FrameLayout(look.screen)
+    private val pictures = Melt(look)
+    private val shades = listOf(shade(GradientDrawable.Orientation.BOTTOM_TOP, ink(.94f), ink(.8f), ink(.42f), ink(0f)), shade(GradientDrawable.Orientation.TOP_BOTTOM, ink(.82f), ink(0f)))
+    private var label: Label? = null
     private var glide: ValueAnimator? = null
+    private var tone: Int? = null // the portrait's colour
 
     init {
         setBackgroundColor(SearchLook.INK)
-        panels.forEach { addView(it, LayoutParams(wide, tall)) }
-        addView(View(look.screen).apply { // behind the clock
-            background = GradientDrawable().apply {
-                gradientType = GradientDrawable.RADIAL_GRADIENT
-                setGradientCenter(1f, 0f)
-                gradientRadius = look.of(200).toFloat()
-                colors = intArrayOf(ink(.88f), ink(.6f), ink(0f))
-            }
-        }, LayoutParams(look.of(200), look.of(200), Gravity.TOP or Gravity.END))
-        aim(atOnce = true)
+        strips.forEach { addView(it, LayoutParams(slim - line, tall)) }
+        open.isFocusable = true
+        open.noHighlight()
+        look.round(open, 0) { edge }
+        // Only the pictures melt. What lies over them is drawn once and stays, or fades by itself: a slow TV can do that.
+        open.addView(pictures, LayoutParams(-1, -1))
+        open.addView(shades[0], LayoutParams(-1, look.of(330), Gravity.BOTTOM))
+        open.addView(shades[1], LayoutParams(-1, look.of(172)))
+        open.setOnClickListener { if (active == 0) go(1) else years()?.let { onOpen(it.films[it.at].credit.meta) } }
+        addView(open, LayoutParams(-1, -1))
+        aim(0, atOnce = true)
         step(1f)
+        turn(atOnce = true)
     }
 
+    private fun years() = years.getOrNull(active - 1)
     private fun ink(alpha: Float) = ((alpha * 255).roundToInt() shl 24) or (SearchLook.INK and 0xFFFFFF)
     private fun shade(from: GradientDrawable.Orientation, vararg colours: Int) = View(look.screen).apply { background = GradientDrawable(from, colours) }
+    private fun picture() = ImageView(look.screen).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
 
-    override fun focus() = panels[active].requestFocus()
+    override fun focus() = open.requestFocus()
 
     /** Every arrow stays on this page, also where there's nothing further: Back leaves it. */
     override fun step(code: Int): Boolean {
         when (code) {
             KeyEvent.KEYCODE_DPAD_LEFT -> go(active - 1)
             KeyEvent.KEYCODE_DPAD_RIGHT -> go(active + 1)
-            KeyEvent.KEYCODE_DPAD_UP -> (panels[active] as? Year)?.move(-1)
-            else -> (panels[active] as? Year)?.move(1)
+            KeyEvent.KEYCODE_DPAD_UP -> label?.move(-1)
+            else -> label?.move(1)
         }
         return true
     }
 
     private fun go(to: Int) {
-        if (to !in panels.indices) return
-        active = to
-        panels[to].visibility = VISIBLE
-        panels[to].requestFocus()
-        aim()
-        run()
-    }
-
-    private fun aim(atOnce: Boolean = false) {
-        val all = panels.size.dec() * slim + wide
-        val shift = (active * slim - look.of(48)).coerceIn(0, (all - look.width).coerceAtLeast(0))
-        panels.forEachIndexed { n, panel ->
-            val x = n * slim + (if (n > active) wide - slim else 0) - shift
-            panel.left.aim(x.toFloat(), atOnce)
-            panel.opened.aim(if (n == active) 1f else 0f, atOnce)
-            // A year that the screen's edge cuts has no number.
-            panel.named.aim(if (n == active || x >= 0 && x + slim <= look.width + 2 * line) 1f else 0f, atOnce)
-            panel.visibility = if (n == active || panel.left.within(-wide.toFloat(), look.width.toFloat())) VISIBLE else INVISIBLE
-            val away = x.toFloat()
-            if (away > -3 * slim && away < look.width + 2 * slim) panel.load() else if (away < -7 * slim || away > look.width + 6 * slim) panel.unload()
-            panel.aim(n == active, atOnce)
-        }
-    }
-
-    private fun run() {
+        if (to !in strips.indices) return
+        aim(to)
         glide?.cancel()
         glide = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = SearchLook.GLIDE_MS
@@ -105,51 +104,136 @@ internal class PersonYears(look: SearchLook, person: CastMember, years: List<Pai
             addUpdateListener { step(it.animatedValue as Float) }
             start()
         }
+        turn()
     }
 
-    private fun step(t: Float) = panels.forEach { it.step(t) }
-
-    /** One picture from top to bottom. It's always as wide as when open, and shows the part of that which it has. */
-    private abstract inner class Panel : FrameLayout(look.screen) {
-        val left = Slide(); val opened = Slide(); val named = Slide()
-        protected var edge = slim - line // the width that shows
-
-        init {
-            isFocusable = true
-            setBackgroundColor(SearchLook.EMPTY_CARD)
-            look.round(this, 0) { edge }
+    private fun aim(to: Int, atOnce: Boolean = false) {
+        val before = active
+        active = to
+        val (from, until) = openSpan(to, strips.size, look.width + line, slim) // the last one has no line after it
+        // The year that closes comes out from under the edge of the open one, on the side that it goes to.
+        if (before != to) strips[before].x.now = if (before < to) left.now else right.now - slim
+        strips.forEachIndexed { n, strip ->
+            strip.x.aim((if (n < to) from - (to - n) * slim else if (n > to) until + (n - to - 1) * slim else if (before < to) until - slim else from).toFloat(), atOnce)
+            strip.visibility = if (strip.x.within(-slim.toFloat(), look.width.toFloat())) VISIBLE else INVISIBLE
+            if (n in to - 3..to + 5) strip.load() else if (n !in to - 7..to + 9) strip.unload()
         }
+        left.aim(from.toFloat(), atOnce); right.aim(until.toFloat(), atOnce)
+    }
 
-        abstract fun load()
-        open fun unload() {}
-        open fun aim(on: Boolean, atOnce: Boolean) {}
+    private fun step(t: Float) {
+        strips.forEach { it.x.step(t); it.translationX = it.x.now }
+        left.step(t); right.step(t)
+        open.translationX = left.now
+        val width = (right.now - left.now).roundToInt() - line
+        if (width == edge) return
+        edge = width
+        open.invalidateOutline()
+        pictures.each { (it as Fits).fit(width) }
+        label?.fit(width)
+    }
 
-        open fun step(t: Float) {
-            left.step(t); opened.step(t); named.step(t)
-            translationX = left.now
-            val width = (slim + (wide - slim) * opened.now).roundToInt() - line
-            if (width != edge) { edge = width; invalidateOutline() }
+    /** Shows what's in the open column now. */
+    private fun turn(atOnce: Boolean = false) {
+        val year = years()
+        pictures.each { (it as? Face)?.leave() }
+        label?.leave()
+        label = year?.let(::Label)?.also { open.addView(it, LayoutParams(-1, -1)); it.fit(edge); it.arrive() }
+        if (year == null) show(Face(), atOnce) else show(year)
+        for (shade in shades) if (atOnce) shade.alpha = 0f else shade.animate().alpha(if (year == null) 0f else 1f).setDuration(SearchLook.GLIDE_MS).start()
+        say(label?.said ?: "${person.name}, $count")
+    }
+
+    private fun show(year: Year) {
+        show(Still(year, year.films[year.at]))
+        for (near in listOf(year.at - 1, year.at + 1)) year.films.getOrNull(near)?.let { Images.prefetch(it.credit.meta.widePicture(), across) }
+    }
+
+    private fun <T> show(next: T, atOnce: Boolean = false) where T : View, T : Fits {
+        next.fit(edge)
+        pictures.show(next, atOnce)
+    }
+
+    /** The remote stays on the same view, so what's new there is read out by itself. */
+    private fun say(words: String) {
+        open.contentDescription = words
+        if (open.isFocused) open.sendAccessibilityEvent(AccessibilityEvent.TYPE_VIEW_FOCUSED)
+    }
+
+    private class Film(val credit: Credit, val role: String?, val hue: Int)
+
+    private inner class Year(val number: Int, credits: List<Credit>) {
+        val films = credits.mapIndexed { i, credit -> Film(credit, credit.role?.let { look.screen.getString(R.string.person_role, it) }, hsl(ownHue(number, i), .42f, .2f)) }
+        var at = 0 // stays where it was when the remote comes back
+
+        /** The picture as a closed year has it. Beside others in its year it's a small one until that year opens. */
+        fun small(film: Film, into: ImageView, done: () -> Unit = {}) {
+            val url = film.credit.meta.widePicture()
+            if (films.size > 1) Images.load(url?.replace("/t/p/w1280/", "/t/p/w780/"), into, across * 2 / 5, orElse = film.credit.meta.poster, done = done)
+            else Images.load(url, into, across, orElse = film.credit.meta.poster, done = done)
         }
     }
 
-    private inner class Portrait(private val person: CastMember, count: String) : Panel() {
-        private val photoWide = tall * 2 / 3
-        private val photo = FrameLayout(look.screen)
-        private val soft = ImageView(look.screen).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
-        private val sharp = ImageView(look.screen).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
-        private val melt = View(look.screen) // the photo's left side goes over into the panel's colour
-        private val words = LinearLayout(look.screen).apply { orientation = LinearLayout.VERTICAL }
-        private val dark = shade(GradientDrawable.Orientation.BOTTOM_TOP, ink(.82f), ink(.4f), ink(0f))
+    /** A closed column. */
+    private abstract inner class Strip : FrameLayout(look.screen) {
+        val x = Slide()
         private var loaded = false
 
+        init { setBackgroundColor(SearchLook.EMPTY_CARD) }
+
+        abstract fun fill()
+        fun load() { if (!loaded) { loaded = true; fill() } }
+        fun unload() {
+            if (!loaded) return
+            loaded = false
+            letGo(this)
+        }
+    }
+
+    private inner class Portrait : Strip() {
+        private val photo = picture()
+
         init {
-            contentDescription = "${person.name}, $count"
+            addView(look.words(person.initials, 40, 0x40FBF7F0).apply { gravity = Gravity.CENTER }, LayoutParams(-1, -1))
+            addView(photo, LayoutParams(-1, -1))
+        }
+
+        override fun fill() { person.photo?.takeIf { it.isNotBlank() }?.let { Images.load(largerPortrait(it), photo, tall * 2 / 3, orElse = it) } }
+    }
+
+    private inner class Closed(private val year: Year) : Strip() {
+        private val cells = year.films.take(4).map { film -> picture().apply { setBackgroundColor(film.hue) } } // under each other; the colour shows where there's no picture
+
+        init {
+            val high = tall / cells.size
+            cells.forEachIndexed { i, cell -> addView(cell, LayoutParams(-1, high - if (i < cells.size - 1) line else 0).apply { topMargin = i * high }) }
+            addView(shade(GradientDrawable.Orientation.BOTTOM_TOP, ink(.94f), ink(.78f), ink(0f)), LayoutParams(-1, look.of(165), Gravity.BOTTOM))
+            addView(look.oneLine("${year.number}", 31).apply { letterSpacing = -.05f; gravity = Gravity.CENTER }, LayoutParams(-1, -2, Gravity.BOTTOM).apply { bottomMargin = look.of(28) })
+        }
+
+        override fun fill() = cells.forEachIndexed { i, cell -> year.small(year.films[i], cell) }
+    }
+
+    /** What's in the open column is as wide as the screen; [fit] says how much of that can be seen. */
+    private interface Fits { fun fit(width: Int) }
+
+    private fun View.quit(then: () -> Unit = {}) { animate().alpha(0f).setStartDelay(0).setDuration(110).withEndAction(then).start() }
+    private fun View.arrive() { alpha = 0f; animate().alpha(1f).setStartDelay(70).setDuration(SearchLook.GLIDE_MS - 70).start() }
+
+    private inner class Face : FrameLayout(look.screen), Fits {
+        private val photoWide = tall * 2 / 3
+        private val photo = FrameLayout(look.screen)
+        private val melt = View(look.screen) // the photo's left side goes over into the column's colour
+        private val words = LinearLayout(look.screen).apply { orientation = LinearLayout.VERTICAL }
+
+        init {
+            val soft = picture(); val sharp = picture()
             photo.addView(look.words(person.initials, 150, 0x40FBF7F0).apply { gravity = Gravity.CENTER }, LayoutParams(-1, -1))
             photo.addView(soft, LayoutParams(-1, -1))
             photo.addView(sharp, LayoutParams(-1, -1))
             photo.addView(melt, LayoutParams(photoWide * 3 / 10, -1))
             addView(photo, LayoutParams(photoWide, -1))
-            addView(dark, LayoutParams(-1, tall / 2, Gravity.BOTTOM))
+            addView(shade(GradientDrawable.Orientation.BOTTOM_TOP, ink(.82f), ink(.4f), ink(0f)), LayoutParams(-1, tall / 2, Gravity.BOTTOM))
             val room = look.of(430).toFloat()
             words.addView(look.words(person.name, 66).apply {
                 letterSpacing = -.055f
@@ -164,8 +248,17 @@ internal class PersonYears(look: SearchLook, person: CastMember, years: List<Pai
                 LinearLayout.LayoutParams(-2, -2).apply { topMargin = look.of(12) })
             words.addView(look.oneLine(count, 17), LinearLayout.LayoutParams(-2, -2).apply { topMargin = look.of(if (person.isDirector) 4 else 14) })
             addView(words, LayoutParams(-2, -2, Gravity.BOTTOM).apply { leftMargin = look.of(48); bottomMargin = look.of(32) })
-            colour(SearchLook.EMPTY_CARD)
-            setOnClickListener { go(1) }
+            colour(tone ?: SearchLook.EMPTY_CARD)
+            person.photo?.takeIf { it.isNotBlank() }?.let { url ->
+                // The small one is here already, from the cast; the large one takes its place.
+                Images.load(url, soft, look.of(93), urgent = true) {
+                    val bitmap = (soft.drawable as? BitmapDrawable)?.bitmap ?: return@load
+                    if (tone == null) look.screen.background({ samplePixels(bitmap, 24, 36)?.let { sceneColor(it, most = .6f, lightness = .24f, browns = .3f) } }) { r ->
+                        r.getOrNull()?.let { tone = it; colour(it) }
+                    }
+                }
+                Images.load(largerPortrait(url), sharp, photoWide, urgent = true)
+            }
         }
 
         private fun colour(value: Int) {
@@ -173,158 +266,116 @@ internal class PersonYears(look: SearchLook, person: CastMember, years: List<Pai
             melt.background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(value, value and 0xFFFFFF))
         }
 
-        override fun load() {
-            if (loaded) return
-            loaded = true
-            val url = person.photo?.takeIf { it.isNotBlank() } ?: return
-            // The small one is here already, from the cast; the large one takes its place.
-            Images.load(url, soft, look.of(93), urgent = true) {
-                val bitmap = (soft.drawable as? BitmapDrawable)?.bitmap ?: return@load
-                look.screen.background({ samplePixels(bitmap, 24, 36)?.let { sceneColor(it, most = .6f, lightness = .24f, browns = .3f) } }) { r -> r.getOrNull()?.let(::colour) }
-            }
-            Images.load(largerPortrait(url), sharp, photoWide, urgent = true)
+        override fun fit(width: Int) { photo.translationX = (width - photoWide).toFloat() }
+
+        /** The words go before the next ones are there, or the two would lie over each other. */
+        fun leave() = words.quit()
+    }
+
+    /** A title's picture over the whole open column: the small one is here already, from the closed year. */
+    @SuppressLint("AppCompatCustomView")
+    private inner class Still(year: Year, film: Film) : ImageView(look.screen), Fits {
+        private val coming = List(if (year.films.size > 1) 2 else 1) { ImageView(look.screen) }
+
+        init {
+            scaleType = ScaleType.CENTER_CROP
+            setImageDrawable(ColorDrawable(film.hue))
+            year.small(film, coming[0]) { if (coming.last() === coming[0] || coming[1].drawable == null) setImageDrawable(coming[0].drawable) }
+            coming.getOrNull(1)?.let { Images.load(film.credit.meta.widePicture(), it, across, urgent = true) { setImageDrawable(it.drawable) } }
         }
 
-        override fun step(t: Float) {
-            super.step(t)
-            val open = opened.now
-            photo.translationX = (slim - photoWide) / 2f + (wide - line - photoWide - (slim - photoWide) / 2f) * open
-            melt.alpha = open; dark.alpha = open; words.alpha = open
+        override fun fit(width: Int) { translationX = (width - look.width) / 2f }
+
+        override fun onDetachedFromWindow() {
+            super.onDetachedFromWindow()
+            coming.forEach { it.tag = null; it.setImageDrawable(null) } // one still on its way is for nobody
         }
     }
 
-    private inner class Year(private val year: Int, credits: List<Credit>) : Panel() {
-        private val films = credits.map(::Film)
-        private val stacked = minOf(films.size, 4) // how many a closed year shows, under each other
-        private var at = 0
-        private val foot = shade(GradientDrawable.Orientation.BOTTOM_TOP, ink(.94f), ink(.78f), ink(0f))
-        private val dark = shade(GradientDrawable.Orientation.BOTTOM_TOP, ink(.94f), ink(.8f), ink(.42f), ink(0f))
-        private val top = shade(GradientDrawable.Orientation.TOP_BOTTOM, ink(.82f), ink(0f))
-        private val number = look.oneLine("$year", BIG).apply { letterSpacing = -.05f; pivotX = 0f; pivotY = 0f }
+    /** The number of the open year, what its title is, and at the right the posters of all its titles. */
+    private inner class Label(private val year: Year) : FrameLayout(look.screen) {
+        private val films = year.films
+        private var words = Words(films[year.at].credit, films[year.at].role)
+        private val rail = object : FrameLayout(look.screen) { override fun hasOverlappingRendering() = false }
+        private val posters = films.map { film ->
+            picture().apply {
+                setBackgroundColor(SearchLook.EMPTY_CARD)
+                look.round(this, 8)
+                if (films.size > 1) Images.load(film.credit.meta.poster, this, look.of(POSTER), orElse = film.credit.meta.background)
+            }
+        }
+        private val places = films.map { Slide() }; private val seen = films.map { Slide() }
         private val ring = View(look.screen).apply {
             background = GradientDrawable().apply { setStroke(look.of(2), SearchLook.LIGHT); cornerRadius = look.of(10).toFloat() }
         }
         private val ringAt = Slide()
+        private var glide: ValueAnimator? = null
+
+        val said get() = films[year.at].let { listOfNotNull("${year.number}", it.credit.meta.name, it.role).joinToString(", ") }
 
         init {
-            films.forEach { addView(it.small, LayoutParams(across, tall)); addView(it.sharp, LayoutParams(across, tall)) }
-            addView(foot, LayoutParams(-1, look.of(165), Gravity.BOTTOM))
-            addView(dark, LayoutParams(-1, look.of(330), Gravity.BOTTOM))
-            addView(top, LayoutParams(-1, look.of(172)))
-            addView(number, LayoutParams(-2, -2))
+            addView(look.oneLine("${year.number}", 88).apply { letterSpacing = -.05f }, LayoutParams(-2, -2).apply { leftMargin = look.of(20); topMargin = look.of(17) })
             if (films.size > 1) {
-                films.forEach { addView(it.poster, LayoutParams(look.of(POSTER), look.of(POSTER * 1.5f)).apply { leftMargin = wide - line - look.of(22 + POSTER) }) }
-                addView(ring, LayoutParams(look.of(POSTER + 6), look.of(POSTER * 1.5f + 6)).apply { leftMargin = wide - line - look.of(25 + POSTER) })
+                posters.forEach { rail.addView(it, LayoutParams(look.of(POSTER), look.of(POSTER * 1.5f)).apply { leftMargin = look.of(3) }) }
+                rail.addView(ring, LayoutParams(look.of(POSTER + 6), look.of(POSTER * 1.5f + 6)))
+                addView(rail, LayoutParams(look.of(POSTER + 6), -1))
             }
-            setOnClickListener { onOpen(films[at].credit.meta) }
+            aim(atOnce = true)
+            slide(1f)
+            put(words)
         }
+
+        override fun hasOverlappingRendering() = false // it fades without a layer of its own
+
+        private fun put(words: Words) {
+            addView(words, LayoutParams(look.of(460), -2, Gravity.BOTTOM).apply { leftMargin = look.of(24); bottomMargin = look.of(30) })
+            words.fill()
+        }
+
+        fun fit(width: Int) { rail.translationX = (width - look.of(25 + POSTER)).toFloat() }
+
+        fun leave() = quit { open.removeView(this); letGo(this) }
 
         fun move(by: Int) {
-            if (at + by !in films.indices) return
-            at += by
-            aim(true, atOnce = false)
-            run()
+            if (year.at + by !in films.indices) return
+            year.at += by
+            aim()
+            glide?.cancel()
+            glide = ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = SearchLook.GLIDE_MS
+                interpolator = SearchLook.GLIDE
+                addUpdateListener { slide(it.animatedValue as Float) }
+                start()
+            }
+            words.let { last -> last.quit { removeView(last); letGo(last) } }
+            words = Words(films[year.at].credit, films[year.at].role).also { put(it); it.arrive() }
+            show(year)
+            say(said)
         }
 
-        override fun load() = films.take(stacked).forEach { it.load() }
-        override fun unload() = films.forEach { it.unload() }
-
-        override fun aim(on: Boolean, atOnce: Boolean) {
+        private fun aim(atOnce: Boolean = false) {
             val pitch = look.of(POSTER * 1.5f + 10)
             val shown = minOf(films.size, 4)
-            val first = firstShown(at, films.size, shown)
+            val first = firstShown(year.at, films.size, shown)
             val from = (tall - shown * pitch + look.of(10)) / 2
-            films.forEachIndexed { m, film ->
-                film.y.aim((if (on) (m - at) * tall else if (m < stacked) m * tall / stacked else tall).toFloat(), atOnce)
-                film.high.aim((if (on) tall else tall / stacked - if (m < stacked - 1) line else 0).toFloat(), atOnce)
-                film.posterAt.aim((from + (m - first) * pitch).toFloat(), atOnce)
-                film.see.aim(if (m !in first until first + shown) 0f else if (m == at) 1f else .6f, atOnce)
+            films.indices.forEach { m ->
+                places[m].aim((from + (m - first) * pitch).toFloat(), atOnce)
+                seen[m].aim(if (m !in first until first + shown) 0f else if (m == year.at) 1f else .6f, atOnce)
             }
-            ringAt.aim((from + (at - first) * pitch - look.of(3)).toFloat(), atOnce)
-            if (!on) return
-            val film = films[at]
-            contentDescription = listOfNotNull("$year", film.credit.meta.name, film.role).joinToString(", ")
-            film.open()
-            films.forEach { it.loadPoster() }
-            for (near in listOf(at - 1, at + 1)) films.getOrNull(near)?.load()
+            ringAt.aim((from + (year.at - first) * pitch - look.of(3)).toFloat(), atOnce)
         }
 
-        override fun step(t: Float) {
-            super.step(t)
-            val open = opened.now
-            films.forEach { it.step(t) }
-            foot.alpha = 1 - open; dark.alpha = open; top.alpha = open
+        private fun slide(t: Float) {
+            posters.forEachIndexed { m, poster -> places[m].step(t); seen[m].step(t); poster.translationY = places[m].now; poster.alpha = seen[m].now }
             ringAt.step(t)
-            ring.translationY = ringAt.now; ring.alpha = open
-            val size = SMALL / BIG + (1 - SMALL / BIG) * open
-            number.scaleX = size; number.scaleY = size
-            number.translationX = look.of(11 + 9 * open).toFloat()
-            number.translationY = look.of(476 - 450 * open - .105f * BIG * size).toFloat()
-            number.alpha = named.now
-        }
-
-        private inner class Film(val credit: Credit) {
-            val y = Slide(); val high = Slide(); val posterAt = Slide(); val see = Slide()
-            val role = credit.role?.let { look.screen.getString(R.string.person_role, it) }
-            val small = picture()
-            val sharp = picture()
-            val poster = ImageView(look.screen).apply {
-                scaleType = ImageView.ScaleType.CENTER_CROP
-                setBackgroundColor(SearchLook.EMPTY_CARD)
-                look.round(this, 8)
-            }
-            private var words: Words? = null
-            private var loaded = false
-
-            private fun picture() = ImageView(look.screen).apply { scaleType = ImageView.ScaleType.CENTER_CROP; pivotX = 0f; pivotY = 0f }
-
-            fun load() {
-                if (loaded) return
-                loaded = true
-                small.setBackgroundColor(hsl(ownHue(year, credits().indexOf(credit)), .42f, .2f)) // shows where there's no picture
-                val url = credit.meta.widePicture()
-                // Beside others in its year it's shown small until that year opens.
-                if (films.size > 1) Images.load(url?.replace("/t/p/w1280/", "/t/p/w780/"), small, across * 2 / 5, orElse = credit.meta.poster)
-                else Images.load(url, small, across, orElse = credit.meta.poster)
-            }
-
-            private fun credits() = films.map { it.credit }
-
-            fun loadPoster() { if (poster.tag == null) Images.load(credit.meta.poster, poster, look.of(POSTER), orElse = credit.meta.background) }
-
-            fun open() {
-                load()
-                if (films.size > 1 && sharp.tag == null) Images.load(credit.meta.widePicture(), sharp, across)
-                (words ?: Words(credit, role).also { words = it; it.alpha = 0f; addView(it, LayoutParams(look.of(460), -2, Gravity.BOTTOM).apply { leftMargin = look.of(24); bottomMargin = look.of(30) }) }).fill()
-            }
-
-            fun unload() {
-                if (!loaded) return
-                loaded = false
-                for (view in listOf(small, sharp, poster)) { view.tag = null; view.setImageDrawable(null) } // one still on its way is for nobody
-                words?.let(::removeView)
-                words = null
-            }
-
-            fun step(t: Float) {
-                y.step(t); high.step(t); posterAt.step(t); see.step(t)
-                val size = high.now / tall
-                val gone = y.now >= tall || y.now + high.now <= 0f
-                for (view in listOf(small, sharp)) {
-                    view.scaleX = size; view.scaleY = size
-                    view.translationX = (edge - across * size) / 2
-                    view.translationY = y.now
-                    view.visibility = if (gone) INVISIBLE else VISIBLE
-                }
-                poster.translationY = posterAt.now
-                poster.alpha = see.now * opened.now
-                words?.let { it.translationY = y.now; it.alpha = opened.now; it.visibility = if (gone || opened.now == 0f) INVISIBLE else VISIBLE }
-            }
+            ring.translationY = ringAt.now
         }
     }
 
     /** The logo, role, story and facts of a title in the open year. */
     private inner class Words(private val credit: Credit, role: String?) : LinearLayout(look.screen) {
+        override fun hasOverlappingRendering() = false
+
         private val meta = credit.meta
         private val logo = LogoView(look.screen)
         private val name = look.words(meta.name, 38).apply { letterSpacing = -.03f; maxLines = 2; ellipsize = TextUtils.TruncateAt.END; gravity = Gravity.BOTTOM }
@@ -336,6 +387,7 @@ internal class PersonYears(look: SearchLook, person: CastMember, years: List<Pai
         private val facts = look.oneLine(look.screen.factsOf(meta), 14)
         private var filled = false
         private val ask = Runnable {
+            if (!isAttachedToWindow) return@Runnable // the remote went on
             look.screen.fullMeta(meta) { full ->
                 filled = true
                 facts.text = look.screen.factsOf(full)
@@ -363,8 +415,6 @@ internal class PersonYears(look: SearchLook, person: CastMember, years: List<Pai
     }
 
     private companion object {
-        const val BIG = 88f // units: the open year's number, and that of a closed one
-        const val SMALL = 34f
-        const val POSTER = 66
+        const val POSTER = 66 // units
     }
 }

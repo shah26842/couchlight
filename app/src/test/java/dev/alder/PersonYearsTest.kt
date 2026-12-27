@@ -61,6 +61,15 @@ class PersonYearsTest {
         assertEquals(2, firstShown(5, 6, 4))
     }
 
+    @Test fun theOpenYearTakesWhatTheClosedOnesLeave() {
+        assertEquals(0 to 672, openSpan(0, 12, 960, 96)) // the person, with three years beside them
+        assertEquals(96 to 672, openSpan(1, 12, 960, 96))
+        assertEquals(96 to 672, openSpan(8, 12, 960, 96)) // in between it stays where it is
+        assertEquals(96 to 768, openSpan(9, 12, 960, 96))
+        assertEquals(96 to 960, openSpan(11, 12, 960, 96)) // the last goes on to the edge
+        assertEquals(0 to 864, openSpan(0, 2, 960, 96))
+    }
+
     @Test fun aPortraitIsTheLargePhoto() {
         assertEquals("https://image.tmdb.org/t/p/original/a.jpg", largerPortrait("https://image.tmdb.org/t/p/w185/a.jpg"))
         assertEquals("https://example.com/a.jpg", largerPortrait("https://example.com/a.jpg"))

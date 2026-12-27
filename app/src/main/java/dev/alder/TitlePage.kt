@@ -449,8 +449,8 @@ internal class TitleFront(private val look: SearchLook, onUp: () -> Unit, onDown
         addView(logo, middle(look.of(380), look.of(130), LOGO_FOOT - 130))
         addView(facts, middle(-2, look.of(20), 368))
         addView(dial, middle(-1, look.of(Dial.HIGH), 412))
-        addView(above, middle(-2, look.of(HINT), 16))
-        addView(below, middle(-2, look.of(HINT), 540 - 21 - HINT))
+        addView(above, middle(-2, look.of(HINT), 9))
+        addView(below, middle(-2, look.of(HINT), 540 - 14 - HINT))
     }
 
     fun title(title: String, picture: String?) {
@@ -462,22 +462,38 @@ internal class TitleFront(private val look: SearchLook, onUp: () -> Unit, onDown
     fun facts(certificate: String?, facts: List<String>, genres: List<String>, ratings: List<Pair<String, String>>) =
         this.facts.show(certificate, facts, genres, ratings, null, look.width - look.of(96))
 
+    /** The page's own colour, for what stands on its picture without being what it's about. */
+    fun tint(page: Int?) { above.tint(page); below.tint(page) }
+
     /** The names of the pages above and below; null when there's none. */
     fun around(up: String?, down: String?) { above.say(up); below.say(down) }
 
     private inner class Hint(icon: Int, turned: Boolean, open: () -> Unit) : LinearLayout(look.screen) {
-        private val words = look.oneLine("", 14).apply { setShadowLayer(look.of(6).toFloat(), 0f, 0f, 0xB0000000.toInt()) } // a bright picture can be right behind it
+        private val words = SoftWords(look, 14)
+        private val arrow = ImageView(look.screen)
 
         init {
             gravity = Gravity.CENTER_VERTICAL
-            addView(ImageView(look.screen).apply {
-                setImageResource(icon); setColorFilter(SearchLook.LIGHT)
-                if (turned) rotation = 180f
-            }, LayoutParams(look.of(18), look.of(18)))
-            addView(words, LayoutParams(-2, -2).apply { marginStart = look.of(6) })
+            arrow.setImageResource(icon)
+            if (turned) arrow.rotation = 180f
+            arrow.scaleType = ImageView.ScaleType.CENTER_INSIDE
+            arrow.setPadding(look.of(7), look.of(7), look.of(7), look.of(7))
+            addView(arrow, LayoutParams(look.of(32), look.of(32)))
+            addView(words, LayoutParams(-2, -2).apply { marginStart = look.of(-1) - words.room; marginEnd = look.of(7) - words.room })
+            tint(null)
             visibility = GONE
             setOnClickListener { open() }
             isFocusable = false // the arrow that points there opens it
+        }
+
+        fun tint(page: Int?) {
+            words.glow = page
+            arrow.setColorFilter(SoftWords.quiet(page))
+            arrow.background = page?.let { GradientDrawable().apply { // soft all around, as the words' own
+                gradientType = GradientDrawable.RADIAL_GRADIENT
+                gradientRadius = look.of(16).toFloat()
+                colors = intArrayOf(it, (0xA0 shl 24) or (it and 0xFFFFFF), it and 0xFFFFFF)
+            } }
         }
 
         fun say(name: String?) { words.text = name.orEmpty(); visibility = if (name == null) GONE else VISIBLE }
@@ -485,7 +501,7 @@ internal class TitleFront(private val look: SearchLook, onUp: () -> Unit, onDown
 
     private companion object {
         const val LOGO_FOOT = 348 // units
-        const val HINT = 28
+        const val HINT = 42 // with the room around it
     }
 }
 

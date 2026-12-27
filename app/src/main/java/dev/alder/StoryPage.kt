@@ -60,14 +60,17 @@ internal class StoryPage(look: SearchLook, name: String, logo: String?, private 
         clipChildren = false
         setBackgroundColor(SearchLook.INK)
         isFocusable = true // for a title without a cast
-        defaultFocusHighlightEnabledCompat(false)
+        noHighlight()
         descendantFocusability = FOCUS_AFTER_DESCENDANTS
         addView(art, LayoutParams(-1, -1))
-        val plain = look.oneLine(name, 22).apply { gravity = Gravity.CENTER_VERTICAL; visibility = GONE }
-        addView(plain, LayoutParams(look.of(600), look.of(TitleStage.HEAD)).apply { leftMargin = inset })
-        val small = LogoView(look.screen, middle = true)
-        addView(small, LayoutParams(look.of(230), look.of(36)).apply { leftMargin = inset; topMargin = look.of((TitleStage.HEAD - 36) / 2) })
-        Images.load(logo, small, look.of(230), look = SearchLook.lightLogo, failed = { plain.visibility = VISIBLE })
+        val title = look.oneLine(name, 25).apply { gravity = Gravity.CENTER_VERTICAL; letterSpacing = -.02f }
+        addView(title, LayoutParams(look.of(700), look.of(TitleStage.HEAD)).apply { leftMargin = inset })
+        // The name in plain words, in the colour of the logo, which is here already: the title's page shows it at this size.
+        val its = ImageView(look.screen)
+        Images.load(logo, its, look.of(380), look = SearchLook.lightLogo) {
+            val bitmap = (its.drawable as? BitmapDrawable)?.bitmap ?: return@load
+            look.screen.background({ samplePixels(bitmap, 64, 32)?.let(::logoColor) }) { found -> found.getOrNull()?.let(title::setTextColor) }
+        }
         addView(LinearLayout(look.screen).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
@@ -76,8 +79,6 @@ internal class StoryPage(look: SearchLook, name: String, logo: String?, private 
         }, LayoutParams(look.of(STORY), look.of(ROW - TOP)).apply { leftMargin = inset; topMargin = look.of(TOP) })
         addView(score, LayoutParams(look.of(190), look.of(ROW - TOP), Gravity.TOP or Gravity.RIGHT).apply { rightMargin = inset; topMargin = look.of(TOP) })
     }
-
-    private fun View.defaultFocusHighlightEnabledCompat(on: Boolean) { if (android.os.Build.VERSION.SDK_INT >= 26) defaultFocusHighlightEnabled = on }
 
     fun show(story: Story) {
         fit(story.text.orEmpty())
