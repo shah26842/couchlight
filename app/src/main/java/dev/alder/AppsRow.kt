@@ -85,7 +85,13 @@ internal class AppsRow(private val screen: Screen) : LinearLayout(screen) {
     }
 
     /** Puts the remote where it last was in the row, first on the first circle. */
-    fun enter() = (last?.takeIf { it.parent === strip } ?: strip.getChildAt(0))?.requestFocus() == true
+    fun enter(): Boolean {
+        val tile = last?.takeIf { it.parent === strip } ?: strip.getChildAt(0)?.also { glide?.cancel(); rail.scrollTo(0, 0) }
+        return tile?.requestFocus() == true
+    }
+
+    /** The next [enter] starts at the first circle again. The row itself moves only then: it may still be fading out. */
+    fun rewind() { last = null }
 
     /** Left and Right along the row; false at its left end, where the menu is next. */
     fun onKey(event: KeyEvent): Boolean {

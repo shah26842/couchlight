@@ -628,10 +628,10 @@ class MainActivity : Screen() {
     // in, or gets a new first title, a moment later. Any other key ends it.
     private var toContinue = false
 
-    /** To Home's first title: Continue Watching's, or the top row's when nothing is being watched. */
+    /** To Home's first title: Continue Watching's, or the top row's when nothing is being watched. The apps start over too. */
     private fun focusStart() {
         val row = rows.firstOrNull { it.continueRow && it.view.isAttachedToWindow } ?: firstRow()
-        row?.cards?.firstOrNull()?.requestFocus()
+        if (row?.cards?.firstOrNull()?.requestFocus() == true) appsRow.rewind()
     }
 
     /**
