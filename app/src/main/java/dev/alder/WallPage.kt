@@ -236,7 +236,7 @@ internal class WallPage(look: SearchLook, override val host: WallHost, clock: So
 
         /** The open picture lies over the others and darkens them around it. */
         override fun drawChild(canvas: Canvas, child: View, time: Long): Boolean {
-            if (child is Tile && child.open.now > 0f) halo.draw(canvas, child.x.now, child.y.now, child.w.now, child.h.now, SearchLook.INK, .8f * child.open.now)
+            if (child is Tile && child.open.now > 0f) halo.draw(canvas, child.x.now, child.y.now, child.w.now, child.h.now, SearchLook.INK, .5f * child.open.now)
             return super.drawChild(canvas, child, time)
         }
 
@@ -522,7 +522,7 @@ internal class WallPage(look: SearchLook, override val host: WallHost, clock: So
 
     companion object { // units
         const val COLUMNS = 4
-        private const val OPEN = 1.95f // how much larger the open picture is
+        private const val OPEN = 1.78f // how much larger the open picture is
         private const val TOP = 68 // of the wall
         private const val LOW = 312 // of the wall below the sentence
         private const val DIM = .42f
@@ -533,8 +533,8 @@ internal class WallPage(look: SearchLook, override val host: WallHost, clock: So
         private const val NAME_H = 44
         private const val OPEN_SIDE = 16
         private const val OPEN_FOOT = 76 // below the name in the open picture
-        private const val OPEN_LOGO_W = 218
-        private const val OPEN_LOGO_H = 74
+        private const val OPEN_LOGO_W = 199
+        private const val OPEN_LOGO_H = 68
     }
 }
 

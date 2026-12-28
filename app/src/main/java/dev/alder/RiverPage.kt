@@ -82,7 +82,7 @@ private const val ALONE = .8f // how much of the height the posters of a single 
 /**
  * My library, from now to then: a river of posters that flows to the right. Shows with new episodes come first, and are the
  * largest. Then in two rows what the viewer is in the middle of, in three what isn't started, and in four, small,
- * everything that's watched. The one that the remote is on stands out in full size, whatever its group. The line at the
+ * everything that's watched. The one that the remote is on is a bit larger and stays bright. The line at the
  * foot says what it is.
  */
 @SuppressLint("ViewConstructor")
@@ -387,7 +387,7 @@ internal class RiverPage(look: SearchLook, override val host: RiverHost, clock: 
         init {
             scaleType = ScaleType.CENTER_CROP
             setBackgroundColor(hsl(ownHue(0, item.id.hashCode() and 0xFF), .14f, .13f))
-            look.round(this, listOf(13, 10, 8, 6)[berth.rows - 1])
+            look.round(this, CORNERS[berth.rows - 1])
             WatchedTitles.follow(this, item.type, item.id) { seen = it; invalidate() }
             var empty = false
             Images.load(item.poster, this, (berth.w * 1.2f).roundToInt(), orElse = item.art, failed = { lost = true; invalidate() }) {
@@ -397,6 +397,7 @@ internal class RiverPage(look: SearchLook, override val host: RiverHost, clock: 
         }
 
         private var sharp = false
+        private val frame = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { style = android.graphics.Paint.Style.STROKE; color = SearchLook.WARM }
 
         /** The one that the remote stays on gets its picture in full size; the many others do with small ones. */
         fun sharpen() {
@@ -425,7 +426,7 @@ internal class RiverPage(look: SearchLook, override val host: RiverHost, clock: 
             val cy = if (on && b.rows > 1) b.middle.coerceIn(h / 2 - look.of(4), look.of(HIGH + 4) - h / 2) else b.middle
             x.aim(cx - b.w / 2, now); y.aim(cy - b.h / 2, now); size.aim(grown, now)
             lit.aim(if (on) 1f else 0f, now)
-            shade.aim(if (on) 0f else if (wording) .3f else .45f, now)
+            shade.aim(if (on) 0f else if (wording) .3f else .2f, now)
             if (now) step(1f)
         }
 
@@ -454,6 +455,13 @@ internal class RiverPage(look: SearchLook, override val host: RiverHost, clock: 
                 canvas.save(); canvas.scale(less, less); mark.draw(canvas); canvas.restore()
             }
             if (shade.now > 0f) canvas.drawColor(((shade.now * 255).roundToInt() shl 24) or (SearchLook.INK and 0xFFFFFF))
+            if (lit.now > 0f) { // a thin frame around the one in use: among bright posters a dark one would hardly show without
+                val thick = look.of(2) / size.now
+                val round = look.of(CORNERS[berth.rows - 1]) - thick / 2
+                frame.strokeWidth = thick
+                frame.alpha = (lit.now * 255).roundToInt()
+                canvas.drawRoundRect(thick / 2, thick / 2, width - thick / 2, height - thick / 2, round, round, frame)
+            }
         }
 
         /** In place of a poster that can't be had. */
@@ -479,6 +487,7 @@ internal class RiverPage(look: SearchLook, override val host: RiverHost, clock: 
         const val LINE = 504 // the middle of the line at the foot
         const val DOWN = 122 // how far the river goes down below the large sentence
         const val AWAY = 228 // and below an open word
-        val GROW = listOf(1.25f, 1.5f, 2f, 2.5f) // the poster in use, by the rows of its group
+        val CORNERS = listOf(13, 10, 8, 6) // of the posters, by the rows of their group
+        val GROW = listOf(1.12f, 1.2f, 1.3f, 1.5f) // the poster in use, by the rows of its group: a bit larger than the others, not more
     }
 }
