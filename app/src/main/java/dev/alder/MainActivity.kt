@@ -253,7 +253,6 @@ class MainActivity : Screen() {
     private val answers = java.util.concurrent.ConcurrentHashMap<String, List<Pair<List<Meta>, Boolean>>>()
     private val rows = mutableListOf<Row>()
     private var focusedSomething = false
-    private val fillingListDetails = mutableSetOf<String>()
     private val metas = mutableMapOf<String, Meta>() // full details, cached with fetch time for series TTL refresh
     private val metaFetchedAt = mutableMapOf<String, Long>()
 
@@ -457,17 +456,28 @@ class MainActivity : Screen() {
         override fun turn(word: String, to: Int) = shelves.turn(word, to)
         override fun turned(back: Boolean) = shelves.turned(back)
 
+        // The index has them, so they don't wait for the details.
+        override fun facts(item: Item, genres: Int): String {
+            val gist = shelves.title(item.id)?.gist?.takeIf { it.read > 0 } ?: return super.facts(item, genres)
+            return (titleFacts(item.type, null, gist.year, gist.genres.take(genres), gist.length, gist.seasons) + ratingsOf(item)).joinToString(DOT)
+        }
+
         override fun state(item: Item): String? {
             val title = shelves.title(item.id) ?: return null
             return when (title.stand) {
                 Stand.GOING -> listOfNotNull(episodeLabel(item), item.timeLeft ?: getString(R.string.player_next_episode)).joinToString(DOT)
-                Stand.NEW -> Library.firstLeft(title.entry, metas[item.id]?.videos.orEmpty(), ::isEpisodeAired)?.let { episodeNumber(it.season, it.episode) }?.let { getString(R.string.library_new_one, it) }
+                Stand.NEW -> title.gist.next?.let { (season, episode) -> getString(R.string.library_new_one, episodeNumber(season, episode)) }
                 else -> episodeDate(title.added)?.let { getString(R.string.list_added_on, it) }
             }
         }
     }
 
-    private val shelves by lazy { MyLibrary(this, river) { title -> libraryItem(title.entry).also { it.onFill += { river.filled(it) } } } }
+    private val shelves by lazy { MyLibrary(this, river) { title ->
+        libraryItem(title.entry).also { item ->
+            item.facts = title.gist.run { facts(genres, year, rating) }
+            item.onFill += { river.filled(item) }
+        }
+    } }
 
     private fun yearOf(item: Item) = item.facts.firstOrNull { it.firstOrNull()?.isDigit() == true }
 
@@ -878,6 +888,8 @@ class MainActivity : Screen() {
         super.onResume()
         Slices.ready()
         if (!::profile.isInitialized) return
+        onScreen = true
+        main.postDelayed(learn, LEARN_WAIT)
         main.removeCallbacks(loadApps)
         if (staged) { home.move(true); home.returned() }
         if (SearchActivity.left) { SearchActivity.left = false; if (!comes) arrive() } // else it comes in with its rows
@@ -923,6 +935,8 @@ class MainActivity : Screen() {
     override fun onPause() {
         cancelStreamResolution()
         super.onPause()
+        onScreen = false
+        main.removeCallbacks(learn)
         if (::home.isInitialized) home.move(false)
         main.removeCallbacks(refreshCatalogs)
         main.removeCallbacks(loadApps)
@@ -1825,7 +1839,7 @@ class MainActivity : Screen() {
                 val before = rows.firstOrNull { it.continueRow && it.view.hasFocus() }?.items.orEmpty().map { it.id }
                 val at = before.indexOf(((currentFocus as? MediaCardView)?.payload as? Item)?.id)
                 library = list
-                if (p == Page.LIBRARY) return readListDetails()
+                if (p == Page.LIBRARY) { arrange(); return learnLibrary() }
                 if (p == Page.HOME) Profiles.active(this)?.let { me ->
                     val syncGeneration = WatchNext.currentGeneration()
                     background({ WatchNext.sync(applicationContext, me.authKey, cw, me.pin != null, syncGeneration) }) {}
@@ -2231,69 +2245,108 @@ class MainActivity : Screen() {
     private fun listTitles() = library.filter { !it.optBoolean("removed") && !isLiveType(it.optString("type")) }
 
     private var arranging = 0
+    private var arranged = 0L
 
-    /** Where the viewer is with each title takes a look into all of them, so that's done aside. */
-    private val arrange = Runnable {
-        if (page != Page.LIBRARY) return@Runnable
+    /** Puts the titles of My library in their groups. The index knows where the viewer is with each, so that's quick for any number. */
+    private fun arrange() {
+        if (page != Page.LIBRARY) return
         val mine = ++arranging
         val titles = listTitles()
-        val known = metas.toMap()
+        val key = profile.authKey
         val dates = Library.listDates(this, profile.id).all
         background({
-            titles.map { entry ->
+            val index = LibraryIndex.of(key)
+            val changed = HashMap<String, Gist>()
+            val saved by lazy { Stremio.savedAddons(key).orEmpty() }
+            val all = titles.map { entry ->
                 val id = entry.optString("_id")
-                val meta = known[id]
-                Kept(entry, Library.stand(entry, meta?.videos.orEmpty(), ::isEpisodeAired), dates[id] as? String ?: entry.optString("_ctime"), meta?.year, meta?.genres.orEmpty())
+                val had = index[id]
+                val gist = when {
+                    had == null -> Gist.of(entry, null, 0, ::isEpisodeAired)
+                    had.fits(entry, ::isEpisodeAired) -> had
+                    // Something was watched since: that's a few titles, and the page waits for them.
+                    else -> (had.after(entry, ::isEpisodeAired) ?: if (changed.size < CHANGED_AT_ONCE) saved.savedMeta(entry.optString("type"), id)?.let { Gist.of(entry, it, had.read, ::isEpisodeAired) } else null)
+                        ?.also { changed[id] = it } ?: had
+                }
+                Kept(entry, dates[id] as? String ?: entry.optString("_ctime"), gist)
             }
+            LibraryIndex.learn(key, changed)
+            all
         }, cacheReads) { r ->
             if (mine != arranging || page != Page.LIBRARY) return@background
+            arranged = android.os.SystemClock.uptimeMillis()
             shelves.show(r.getOrThrow())
             placeWarning()
             enter.run()
         }
     }
 
+    private val learn = Runnable { learnLibrary() } // also ahead, so that My library opens with everything in its place
+    private var learning = false
+    private val asked = java.util.Collections.synchronizedSet(HashSet<String>()) // titles whose details an add-on was asked for in this session
+    @Volatile private var onScreen = false
+
     /**
-     * The details of My library's titles: from disk when the app has seen the title, else from the add-ons. The shows that
-     * were begun come first, and the page waits a moment for them: only their episodes tell where the viewer is.
-     * ponytail: one title at a time on one thread; the first visit to a long list takes a while, later ones read disk.
+     * Fills the index of the library where it has gaps or is old: first from the details that the TV has kept, then from the
+     * add-ons. It's done quietly, one title after the other, and stops while something is playing.
      */
-    private fun readListDetails() {
-        main.removeCallbacks(arrange)
-        val missing = listTitles().filter {
-            val id = it.optString("_id")
-            (id !in metas || isMetaExpired(it.optString("type"), metaFetchedAt[id], META_REFRESH_MS)) && id !in fillingListDetails
-        }
-        val begun = missing.filter { it.optString("type") != "movie" && it.optString("_id") !in metas && (it.state.text("watched") != null || it.state.optInt("timesWatched") > 0) }
-        if (begun.isEmpty()) arrange.run() else main.postDelayed(arrange, DETAILS_WAIT)
-        if (missing.isEmpty()) return
-        fillingListDetails += missing.map { it.optString("_id") }
+    private fun learnLibrary() {
+        // Only a show that was begun can have new episodes, and the page starts with those: the last watched come first.
+        val (begun, others) = listTitles().partition(Library::begun)
+        val titles = begun.sortedByDescending { it.state.optString("lastWatched") } + others
+        if (learning || titles.isEmpty()) return
+        learning = true
         val key = profile.authKey
-        fun learn(found: List<Pair<String, MetaResolution>>) {
+        val found = HashMap<String, Gist>()
+        fun keep(now: Boolean) {
+            if (found.isEmpty() || !now && found.size < DETAILS_AT_ONCE) return
+            LibraryIndex.learn(key, found)
+            found.clear()
+            // Groups that change under the viewer's eyes do so rarely.
+            main.post { if (!isDestroyed && (now || android.os.SystemClock.uptimeMillis() - arranged > ARRANGE_REST)) arrange() }
+        }
+        background({
+            val index = LibraryIndex.of(key)
             val now = System.currentTimeMillis()
-            found.forEach { (id, resolved) -> cacheMeta(id, resolved.meta, preservedMetaTimestamp(resolved.fresh, metaFetchedAt[id], now)) }
-            main.removeCallbacks(arrange)
-            arrange.run()
-        }
-        if (begun.isNotEmpty()) background({
             val saved = Stremio.savedAddons(key).orEmpty()
-            begun.mapNotNull { t -> t.optString("_id").let { id -> saved.savedMeta(t.optString("type"), id)?.let { id to MetaResolution(it, fresh = false) } } }
-        }, cacheReads) { r -> learn(r.getOrNull().orEmpty()) }
-        for (some in missing.chunked(DETAILS_AT_ONCE)) background({
-            val saved by lazy { Stremio.savedAddons(key).orEmpty() }
-            val remote by lazy { runCatching { Stremio.addons(key) } }
-            some.mapNotNull { t ->
-                val id = t.optString("_id"); val type = t.optString("type")
-                resolveMetaWithOfflineFallback(
-                    ttl = if (type != "movie") META_REFRESH_MS else null,
-                    readSaved = { age -> saved.savedMeta(type, id, age) },
-                    fetchRemote = { remote.getOrThrow().meta(type, id) },
-                )?.let { id to it }
+            val ask = ArrayList<JSONObject>()
+            for ((i, entry) in titles.withIndex()) {
+                if (!onScreen) break
+                if (i == FIRST_SHOWS || i == begun.size) keep(now = true)
+                val id = entry.optString("_id"); val type = entry.optString("type")
+                var gist = index[id]?.takeIf { it.read > 0 }
+                if (gist?.fits(entry, ::isEpisodeAired) != true) {
+                    val read = gist?.read
+                    gist = gist?.after(entry, ::isEpisodeAired)
+                        ?: saved.savedMeta(type, id, META_REFRESH_MS)?.let { Gist.of(entry, it, now, ::isEpisodeAired) }
+                        ?: saved.savedMeta(type, id)?.let { Gist.of(entry, it, read ?: if (type == "movie") now else 1, ::isEpisodeAired) }
+                    if (gist != null) found[id] = gist
+                    keep(now = false)
+                }
+                if ((gist == null || gist.old(entry, now)) && id !in asked) ask += entry
             }
-        }, listDetails) { r ->
-            fillingListDetails -= some.map { it.optString("_id") }.toSet()
-            r.getOrNull()?.takeIf { it.isNotEmpty() }?.let(::learn)
-        }
+            keep(now = true)
+            val remote by lazy { runCatching { Stremio.addons(key) } }
+            fun lookUp(entry: JSONObject): Gist? {
+                asked += entry.optString("_id")
+                return runCatching { remote.getOrThrow().meta(entry.optString("type"), entry.optString("_id")) }.getOrNull()?.let { Gist.of(entry, it, System.currentTimeMillis(), ::isEpisodeAired) }
+            }
+            // The begun shows a few at a time, for the viewer may be waiting for them; what a page asks for still goes first.
+            val (soon, later) = ask.partition(Library::begun)
+            for ((i, some) in soon.chunked(SHOWS_AT_ONCE).withIndex()) {
+                if (!onScreen) break
+                if (i == FIRST_SHOWS / SHOWS_AT_ONCE) keep(now = true)
+                some.map { entry -> entry to metaPool.submit(java.util.concurrent.Callable { lookUp(entry) }) }
+                    .forEach { (entry, answer) -> runCatching { answer.get() }.getOrNull()?.let { found[entry.optString("_id")] = it } }
+            }
+            keep(now = true)
+            for (entry in later) {
+                if (!onScreen) break
+                lookUp(entry)?.let { found[entry.optString("_id")] = it }
+                keep(now = false)
+            }
+            keep(now = true)
+        }, listDetails) { learning = false }
     }
 
     /** The open page's "Some catalogs couldn't load" Try again, while it shows: Right from the menu goes there. */
@@ -2370,13 +2423,16 @@ class MainActivity : Screen() {
                     }.getOrElse { if (item.type == "movie") null else throw it })?.videos.orEmpty()
                 val dates = if (remove) Library.listDates(this, profile.id) else null
                 Stremio.editLibrary(key, item.id, JSONObject(original.toString()), dates) { updated ->
-                    if (remove) Library.setInList(updated, false) else Library.markTitleWatched(updated, videos)
+                    if (remove) Library.setInList(updated, false)
+                    // All of a show, as in the other menus. With only the episode that was reached it would stay in its group.
+                    else if (item.type != "movie" && videos.any { it.season > 0 && isEpisodeAired(it.released) }) Library.markShow(updated, videos, true, ::isEpisodeAired)
+                    else Library.markTitleWatched(updated, videos)
                 }
             }) { result ->
                 result.fold({ updated ->
                     previous?.let { FailureLog.record(FailureLog.Operation.LIBRARY_EDIT, it, recovered = true) }
                     library = library.map { if (it.optString("_id") == item.id) updated else it }
-                    arrange.run()
+                    arrange()
                 }) { error ->
                     forgetIfSessionGone(error)
                     val reason = failureOf(error)
@@ -2818,7 +2874,7 @@ class MainActivity : Screen() {
         if (item.logo == null) item.logo = m.logo
         if (item.about.isEmpty()) item.about = m.description ?: ""
         if (item.facts.isEmpty() || item.resume) item.facts = facts(m)
-        if (item.resume) item.newEpisodeCount = newEpisodeCount(item.id, m)
+        if (item.resume && page != Page.LIBRARY) item.newEpisodeCount = newEpisodeCount(item.id, m) // that page has a group for them
         // Home's first title (the first card the remote lands on): next launch starts on its art and logo.
         if (cinema.firstOrNull() === item && item.art != null) getSharedPreferences("home", MODE_PRIVATE).edit()
             .putString("art:${profile.id}", item.art).putString("logo:${profile.id}", item.logo).apply()
@@ -2838,9 +2894,8 @@ class MainActivity : Screen() {
         if (mode == Mode.CINEMA && cinema.getOrNull(cinemaAt) === item) showCinema(cinemaAt)
     }
 
-    private fun facts(m: Meta) = listOfNotNull(
-        m.genres.take(2).joinToString(", ").ifEmpty { null }, m.year, m.rating?.let { "IMDb $it" },
-    )
+    private fun facts(m: Meta) = facts(m.genres, m.year, m.rating)
+    private fun facts(genres: List<String>, year: String?, rating: String?) = listOfNotNull(genres.take(2).joinToString(", ").ifEmpty { null }, year, rating?.let { "IMDb $it" })
 
     // A channel's square or wide picture is its logo, and stands in for the title's logo above the cards.
     private fun metaItem(m: Meta) = Item(
@@ -3038,7 +3093,9 @@ class MainActivity : Screen() {
         val cacheReads = java.util.concurrent.Executors.newSingleThreadExecutor()
         // Title details, newest request first, so the cards on screen get theirs before the ones scrolled past.
         val metaPool = Images.newestFirst(6)
-        val listDetails = java.util.concurrent.Executors.newSingleThreadExecutor()
+        val listDetails = java.util.concurrent.Executors.newSingleThreadExecutor { work ->
+            Thread { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND); work.run() }
+        }
         const val META_REFRESH_MS = 6 * 60 * 60 * 1000L // 6h: pick up new seasons/episodes for library series
         const val HEADER_H = 76 // dp: the clock's line, above every page
         const val WHATS_NEW_WAIT = 1_500L // ms after Home opens: its first row draws before the pop-up covers it
@@ -3052,8 +3109,12 @@ class MainActivity : Screen() {
         const val RAIL_END = 20 // dp that stay free right of a row's last card, at least
         const val WARM_POSTERS = 18 // of My library that are fetched ahead
         const val WARM_POSTER_W = 170 // in units
-        const val DETAILS_WAIT = 800L // ms that My library waits for the episodes of the shows in it
-        const val DETAILS_AT_ONCE = 100 // titles of My library whose details are looked up in one go
+        const val DETAILS_AT_ONCE = 100 // titles of the library that go into its index together
+        const val SHOWS_AT_ONCE = 4 // that are looked up for the library's index
+        const val FIRST_SHOWS = 24 // the last watched: the likeliest to have new episodes, so My library doesn't wait for the rest
+        const val CHANGED_AT_ONCE = 12 // shows that My library looks into before it opens
+        const val ARRANGE_REST = 6_000L // ms at least between two new orders of My library
+        const val LEARN_WAIT = 6_000L // ms after a page opened: its own titles and pictures come first
         const val INFO_W = 360 // the cinema's line
         const val WARM_AFTER = 3000L // ms after launch before other pages' posters are fetched ahead
         const val GREETINGS = 12 // the last lines at the top of Home: each has had its turn before one comes again

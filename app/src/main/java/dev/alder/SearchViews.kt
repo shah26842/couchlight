@@ -681,6 +681,7 @@ internal class Slide {
 
     /** Where it is going. */
     val aimed get() = to
+    val moves get() = from != to
     fun within(low: Float, high: Float) = maxOf(from, to) > low && minOf(from, to) < high
 }
 

@@ -4,24 +4,40 @@ import dev.alder.MainActivity.Item
 import org.json.JSONObject
 import java.util.Locale
 
-/** Where the viewer is with a title of the library. */
-internal enum class Stand(val words: Int, private val rows: Int) {
-    GOING(R.string.library_going, 1), NEW(R.string.library_new, 2), WAITING(R.string.library_waiting, 3), WATCHED(R.string.library_watched, 4);
+/** Where the viewer is with a title of the library, in the order of the groups on its page. */
+internal enum class Stand(val words: Int, private val rows: Int, private val most: Int) {
+    NEW(R.string.library_new, 1, 2), GOING(R.string.library_going, 2, 3), WAITING(R.string.library_waiting, 3, 3), WATCHED(R.string.library_watched, 4, 4);
 
-    /** The rows that so many titles stand in: more than the group's own when they would reach too far to the side. */
-    fun rowsFor(count: Int): Int = maxOf(rows, ((count + ACROSS - 1) / ACROSS).coerceAtMost(3))
+    companion object {
+        private const val ACROSS = 8
 
-    private companion object { const val ACROSS = 8 }
+        /**
+         * The rows that each group stands in, for so many titles as each has. The first one there is has the largest
+         * posters, and none has larger ones than the group before it. A long group takes more rows, or it would reach too
+         * far to the side.
+         */
+        fun rowsFor(counts: List<Int>): List<Int> {
+            var least = 0
+            return entries.zip(counts) { stand, count ->
+                if (count == 0) return@zip stand.rows
+                val own = if (least == 0 && stand != WATCHED) 1 else stand.rows
+                maxOf(own, ((count + ACROSS - 1) / ACROSS).coerceAtMost(stand.most), least).also { least = it }
+            }
+        }
+    }
 }
 
-/** A title of the library with what's known about it: [year] and [genres] once its details are in. */
-internal class Kept(val entry: JSONObject, val stand: Stand, val added: String, val year: String?, val genres: List<String>) {
+/** A title of the library with what's known about it. */
+internal class Kept(val entry: JSONObject, val added: String, val gist: Gist) {
+    val stand get() = gist.stand
+    val year get() = gist.year
+    val genres get() = gist.genres
     val id: String = entry.optString("_id")
     val movie = entry.optString("type") == "movie"
     val name: String = entry.optString("name")
 
     /** When something was done with it last: it was watched, or came into the library. */
-    val touched: String get() = if (stand == Stand.WAITING) added else entry.optJSONObject("state")?.text("lastWatched") ?: added
+    val touched: String = if (stand == Stand.WAITING) added else entry.optJSONObject("state")?.text("lastWatched") ?: added
 }
 
 /** Which titles of the library to show, and in what order. */
@@ -39,8 +55,8 @@ internal data class LibraryWish(val movies: Boolean? = null, val genre: String? 
 internal fun genresOf(all: List<Kept>): List<String> = all.flatMap { it.genres }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
 
 /**
- * What My library shows, and the words that say so. The titles stand in groups: what the viewer is in the middle of, shows
- * that have new episodes, what isn't started, and what is watched.
+ * What My library shows, and the words that say so. The titles stand in groups: shows that have new episodes, what the
+ * viewer is in the middle of, what isn't started, and what is watched.
  */
 internal class MyLibrary(private val screen: Screen, private val river: RiverPage, private val make: (Kept) -> Item) {
     private var titles = emptyList<Kept>()
@@ -57,9 +73,11 @@ internal class MyLibrary(private val screen: Screen, private val river: RiverPag
     fun item(id: String): Item? = byId[id]?.let { title -> items.getOrPut(id) { make(title) } }
 
     fun show(all: List<Kept>) {
+        val old = byId
         titles = all
         byId = all.associateBy { it.id }
-        items.clear()
+        // What's the same as before keeps its picture and details.
+        items.keys.retainAll { id -> old[id]?.let { was -> byId[id]?.let { it.entry === was.entry && it.gist === was.gist } } == true }
         show()
     }
 
@@ -85,7 +103,8 @@ internal class MyLibrary(private val screen: Screen, private val river: RiverPag
         val groups = wish.groups(titles)
         river.none(screen.getString(if (titles.isEmpty()) R.string.list_empty else R.string.library_nothing))
         say()
-        river.show(Stand.entries.map { stand -> groups[stand].orEmpty().let { group -> Shoal(screen.getString(stand.words), stand.rowsFor(group.size), group.map { it.id }) } }, anew)
+        val rows = Stand.rowsFor(Stand.entries.map { groups[it].orEmpty().size })
+        river.show(Stand.entries.mapIndexed { i, stand -> Shoal(screen.getString(stand.words), rows[i], groups[stand].orEmpty().map { it.id }) }, anew)
     }
 
     fun turn(word: String, to: Int) {

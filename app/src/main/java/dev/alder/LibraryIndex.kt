@@ -1,0 +1,105 @@
+package dev.alder
+
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * What the pages need to know about a title of the library, worked out once from its details and its history. A show's
+ * details have every one of its episodes, and reading those of a whole library again each time took far too long.
+ */
+internal class Gist(
+    val stand: Stand,
+    val seen: Boolean = false, // all there is of it was watched
+    val year: String? = null,
+    val genres: List<String> = emptyList(),
+    val seasons: Int = 0,
+    val length: String? = null, // a show's is its usual episode's
+    val rating: String? = null,
+    val next: Pair<Int, Int>? = null, // the season and number of the first episode that's out and wasn't watched
+    private val until: String? = null, // when its next episode comes out: from then on this may not be right any more
+    private val history: Int = 0, // what it was worked out from
+    val read: Long = 0, // when its details came in; 0: they aren't known, and this is what the history alone says
+) {
+    /** Still right for the title as it is in the library now. */
+    fun fits(entry: JSONObject, isAired: (String?) -> Boolean): Boolean = history == historyOf(entry) && (until == null || !isAired(until))
+
+    /** It's time to ask the add-on again. A show that goes on can have new episodes any day; the rest hardly changes. */
+    fun old(entry: JSONObject, now: Long): Boolean = now - read >= when {
+        entry.optString("type") == "movie" -> 30 * DAY
+        ended.containsMatchIn(year.orEmpty()) || stand == Stand.WAITING -> 7 * DAY
+        else -> MainActivity.META_REFRESH_MS
+    }
+
+    /** The same title after more or less of it was watched. A film's details have no part in that; null for a show, whose episodes are needed. */
+    fun after(entry: JSONObject, isAired: (String?) -> Boolean): Gist? = if (entry.optString("type") != "movie") null else
+        Gist(Library.stand(entry, emptyList(), isAired), Library.seen(entry, emptyList(), isAired), year, genres, seasons, length, rating, null, null, historyOf(entry), read)
+
+    fun json(): JSONObject = JSONObject().put("s", stand.name).put("h", history).put("r", read).putOpt("y", year).putOpt("l", length).putOpt("i", rating).putOpt("u", until).also { j ->
+        if (seen) j.put("w", 1)
+        if (seasons > 0) j.put("n", seasons)
+        if (genres.isNotEmpty()) j.put("g", JSONArray(genres))
+        next?.let { (season, episode) -> j.put("e", JSONArray(listOf(season, episode))) }
+    }
+
+    companion object {
+        private const val DAY = 24 * 3600_000L
+        private val ended = Regex("""[–-]\s*\d{4}$""") // "2008–2013"
+
+        fun of(entry: JSONObject, meta: Meta?, read: Long, isAired: (String?) -> Boolean): Gist {
+            val videos = meta?.videos.orEmpty()
+            val stand = Library.stand(entry, videos, isAired)
+            return Gist(stand, Library.seen(entry, videos, isAired), meta?.year, meta?.genres.orEmpty(),
+                if (entry.optString("type") == "movie") 0 else videos.mapNotNull { v -> v.season.takeIf { it > 0 } }.distinct().size,
+                meta?.runtime, meta?.rating,
+                if (stand == Stand.NEW) Library.firstLeft(entry, videos, isAired)?.let { it.season to it.episode } else null,
+                videos.filter { it.season > 0 && !isAired(it.released) }.mapNotNull { it.released }.minOrNull(), historyOf(entry), read)
+        }
+
+        fun from(j: JSONObject): Gist? = Stand.entries.firstOrNull { it.name == j.optString("s") }?.let { stand ->
+            Gist(stand, j.optInt("w") == 1, j.text("y"), j.optJSONArray("g").strings(), j.optInt("n"), j.text("l"), j.text("i"),
+                j.optJSONArray("e")?.let { it.optInt(0) to it.optInt(1) }, j.text("u"), j.optInt("h"), j.optLong("r"))
+        }
+
+        /** All of a title's history that [Library.stand] and [Library.seen] look at. */
+        private fun historyOf(entry: JSONObject): Int = entry.optJSONObject("state").let { s ->
+            listOf("timesWatched", "watched", "timeOffset", "duration", "video_id", "lastWatched").map { "${s?.opt(it)}" }.hashCode()
+        }
+    }
+}
+
+/** The [Gist] of every title in one account's library. It's kept with the add-ons' answers, and goes when they go. Not for the main thread. */
+internal object LibraryIndex {
+    private var place: String? = null
+    private val gists = HashMap<String, Gist>()
+
+    /** What's known now. */
+    @Synchronized fun of(account: String): Map<String, Gist> { open(account); return HashMap(gists) }
+
+    /** One title of it, if that's still right. */
+    @Synchronized fun of(account: String, entry: JSONObject, isAired: (String?) -> Boolean): Gist? {
+        open(account)
+        return gists[entry.optString("_id")]?.takeIf { it.read > 0 && it.fits(entry, isAired) }
+    }
+
+    @Synchronized fun learn(account: String, found: Map<String, Gist>) {
+        if (found.isEmpty()) return
+        open(account)
+        gists += found
+        Http.keep(place!!, null, JSONObject().also { all -> gists.forEach { (id, gist) -> all.put(id, gist.json()) } }.toString())
+    }
+
+    /** Titles that left the library. */
+    @Synchronized fun keepOnly(account: String, ids: Set<String>) { open(account); gists.keys.retainAll(ids) }
+
+    /** The answers it's kept with were thrown away. */
+    @Synchronized fun forget() { place = null; gists.clear() }
+
+    private fun open(account: String) {
+        val now = "library-index:1:${java.util.Locale.getDefault()}:$account" // the genres are in the viewer's language
+        if (now == place) return
+        place = now
+        gists.clear()
+        val saved = Http.savedAnswer(now)?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return
+        for (id in saved.keys()) saved.optJSONObject(id)?.let(Gist::from)?.let { gists[id] = it }
+    }
+}

@@ -96,6 +96,7 @@ internal class WallPage(look: SearchLook, override val host: WallHost, clock: So
     override fun clear() {
         super.clear()
         glide?.cancel()
+        removeCallbacks(ahead)
         tiles.values.forEach { letGo(it) }
         tiles.clear()
         wall.removeAllViews()
@@ -157,12 +158,9 @@ internal class WallPage(look: SearchLook, override val host: WallHost, clock: So
     override fun turn() {
         val chosen = if (wording || count == 0) -1 else at
         val gone = shape.gone(chosen, count)
-        val rows = maxOf(0, gone - 1)..gone + (if (wording) 2 else 4)
-        val places = (rows.first * COLUMNS until ((rows.last + 1) * COLUMNS).coerceAtMost(count))
         val far = maxOf(0, gone - 2) * COLUMNS until (gone + 6) * COLUMNS
         tiles.entries.removeAll { (place, tile) -> (place !in far).also { if (it) wall.quit(tile) } }
-        // The latest request comes first, so the first pictures are asked for last.
-        for (place in places.reversed()) if (place !in tiles) tiles[place] = Tile(place).also { wall.addView(it, LayoutParams(ceil(shape.openW).toInt(), ceil(shape.openH).toInt())); it.show(items[place]) }
+        make(maxOf(0, gone - 1)..gone + (if (wording) 2 else 3))
         val lies = if (wording) look.of(LOW).toFloat() else look.of(TOP) - gone * high
         val moves = isShown && !comes
         for (tile in tiles.values) tile.aim(chosen, lies, !moves)
@@ -180,8 +178,24 @@ internal class WallPage(look: SearchLook, override val host: WallHost, clock: So
             }
             start()
         }
+        removeCallbacks(ahead)
+        if (!wording) postDelayed(ahead, if (moves) SearchLook.TURN_MS + 40L else 100L)
         rest()
         if (!wording && at / COLUMNS >= (count - 1) / COLUMNS - 4 && count > 0 && !whole) host.more()
+    }
+
+    /** The row below the screen is made ready once the wall lies still. */
+    private val ahead = Runnable {
+        if (wording || count == 0) return@Runnable
+        val row = shape.gone(at, count) + 4
+        make(row..row)
+        for (tile in tiles.values) if (tile.fresh) tile.aim(at, scroll.aimed, true)
+    }
+
+    /** The pictures in these [rows]. The latest request comes first, so the first ones are asked for last. */
+    private fun make(rows: IntRange) {
+        for (place in (rows.first * COLUMNS until ((rows.last + 1) * COLUMNS).coerceAtMost(count)).reversed()) if (place !in tiles)
+            tiles[place] = Tile(place).also { wall.addView(it, LayoutParams(ceil(shape.openW).toInt(), ceil(shape.openH).toInt())); it.show(items[place]) }
     }
 
     /** Puts the wall where the screen is. The sentence goes up with it. */
@@ -235,7 +249,8 @@ internal class WallPage(look: SearchLook, override val host: WallHost, clock: So
         val rise = Slide() // of the name, out from under the open picture or up from the foot of the screen
         val sink = Slide() // of the mark
         val named = Slide()
-        private var fresh = true
+        var fresh = true
+            private set
         private var dim = 0f
         private var face: Face? = null
         val item get() = face?.item
@@ -293,15 +308,23 @@ internal class WallPage(look: SearchLook, override val host: WallHost, clock: So
             rise.aim(if (place == chosen || shown < look.of(95)) 0f else maxOf(lift, foot - look.height), now)
             named.aim(if (place == chosen || shown >= look.of(95)) 1f else 0f, now)
             sink.aim(if (row == openRow + 1 && under(cell.x + cell.w - look.of(30), cell.x + cell.w - look.of(10))) shape.over else 0f, now)
-            if (now) step(1f)
+            if (now) step(1f, all = true)
         }
 
-        fun step(t: Float) {
-            for (value in listOf(x, y, w, h, open, rise, sink, named)) value.step(t)
-            translationX = x.now
-            translationY = y.now
-            z = open.now // over the others
+        private val spot = arrayOf(x, y)
+        private val form = arrayOf(w, h, open, rise, sink, named)
+
+        /** Only what changes is drawn again: with each step that's a few pictures of all those on the wall. */
+        fun step(t: Float, all: Boolean = false) {
             if (dim != dark.now) invalidate()
+            if (all || spot.any { it.moves }) {
+                for (value in spot) value.step(t)
+                translationX = x.now
+                translationY = y.now
+            }
+            if (!all && form.none { it.moves }) return
+            for (value in form) value.step(t)
+            z = open.now // over the others
             invalidateOutline()
             for (i in 0 until childCount) (getChildAt(i) as Face).fit()
         }
@@ -499,7 +522,7 @@ internal class WallPage(look: SearchLook, override val host: WallHost, clock: So
 
     companion object { // units
         const val COLUMNS = 4
-        private const val OPEN = 756 / 444f // how much larger the open picture is
+        private const val OPEN = 1.95f // how much larger the open picture is
         private const val TOP = 68 // of the wall
         private const val LOW = 312 // of the wall below the sentence
         private const val DIM = .42f
@@ -510,8 +533,8 @@ internal class WallPage(look: SearchLook, override val host: WallHost, clock: So
         private const val NAME_H = 44
         private const val OPEN_SIDE = 16
         private const val OPEN_FOOT = 76 // below the name in the open picture
-        private const val OPEN_LOGO_W = 190
-        private const val OPEN_LOGO_H = 65
+        private const val OPEN_LOGO_W = 218
+        private const val OPEN_LOGO_H = 74
     }
 }
 

@@ -97,8 +97,10 @@ internal object WatchedTitles {
             know(title, Library.seen(item, emptyList(), ::isEpisodeAired))
             false
         }
+        // The library's index knows it of most shows, without all of their episodes.
+        val unknown = shows.filter { show -> LibraryIndex.of(account, items.getValue(show.id), ::isEpisodeAired)?.let { know(show, it.seen) } == null }
         main.post(::tellAll)
-        for (show in shows) if (looking.add(show.key)) episodes.execute {
+        for (show in unknown) if (looking.add(show.key)) episodes.execute {
             val videos = runCatching {
                 (Stremio.savedAddons(account).orEmpty().savedMeta(show.type, show.id, Screen.DETAILS_AGE) ?: Stremio.addons(account).meta(show.type, show.id))?.videos
             }.getOrNull()

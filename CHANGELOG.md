@@ -16,6 +16,19 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
+## 2.59
+
+### Easier to use
+
+- **New episodes come first.** **My library** now opens with the shows that have something new for you, in its largest posters.
+- **See where you are.** In **My library** the poster you're on grows to full size, and the others step back. In **Discover** the open picture is larger too.
+- **A big library opens right away.** The TV remembers where you are with each title, so **My library** no longer works it all out again each time. **Discover** moves more lightly as well.
+- Mark a title as watched or remove it in **My library**, and you stay where you were, on the next one.
+
+### Fixes
+
+- **Mark as watched** in **My library** marks all episodes of a show that are out, as it does on the other pages. Before, a show with new episodes stayed where it was.
+
 ## 2.58
 
 ### New

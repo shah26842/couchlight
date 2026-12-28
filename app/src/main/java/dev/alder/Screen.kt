@@ -935,9 +935,9 @@ abstract class Screen : Activity() {
     }
 
     /** What a title is, in the same order on every page: the year, a show's seasons, the length (a show's is its usual episode's) and [genres]. */
-    internal fun titleFacts(type: String, meta: Meta?, year: String?, genres: List<String>, length: String? = meta?.runtime): List<String> {
-        val seasons = meta?.videos?.takeIf { hasEpisodes(type, it) }?.map { it.season }?.filter { it > 0 }?.distinct()?.size?.takeIf { it > 0 }
-        return listOfNotNull(year, seasons?.let { plural(R.plurals.seasons, it) }, length, genres.joinToString(", ").ifEmpty { null })
+    internal fun titleFacts(type: String, meta: Meta?, year: String?, genres: List<String>, length: String? = meta?.runtime,
+                            seasons: Int = meta?.videos?.takeIf { hasEpisodes(type, it) }?.map { it.season }?.filter { it > 0 }?.distinct()?.size ?: 0): List<String> {
+        return listOfNotNull(year, seasons.takeIf { it > 0 }?.let { plural(R.plurals.seasons, it) }, length, genres.joinToString(", ").ifEmpty { null })
     }
 
     /** The facts of a title in a row with its ratings, and up to so many [genres]. */

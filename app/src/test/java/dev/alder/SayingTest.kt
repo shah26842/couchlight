@@ -150,7 +150,7 @@ class SayingTest {
     @Test fun moreRowsMakeSmallerPosters() {
         val river = river(listOf(1 to 1, 4 to 2, 0 to 3, 9 to 4), listOf(10f, 10f, 10f, 10f), high = 368f, gap = 8f, between = 28f)
         assertEquals(14, river.berths.size)
-        assertEquals(listOf(368f, 180f, 86f), river.berths.distinctBy { it.rows }.map { it.h })
+        assertEquals(listOf(294.4f, 180f, 86f), river.berths.distinctBy { it.rows }.map { it.h })
         river.berths.forEach { assertTrue(it.y >= 0 && it.y + it.h <= 368.01f && abs(it.w * 3 / 2 - it.h) < .01f) }
         assertEquals(listOf(0..0, 1..2, 3..4, 5..8, 9..12, 13..13), river.columns)
         assertEquals(0f, river.groups[2].w, 0f) // nobody's in it, and it takes no room
@@ -175,15 +175,26 @@ class SayingTest {
     @Test fun anEmptyLibraryHasNoRiver() {
         val river = river(listOf(0 to 1, 0 to 2), listOf(9f, 9f), 368f, 8f, 28f)
         assertEquals(0f, river.wide, 0f)
-        assertTrue(river.columns(0f, 900f).isEmpty())
+        assertTrue(river.seen(0f, 900f).isEmpty())
+    }
+
+    @Test fun onlyWhatIsOnTheScreenIsLookedAt() {
+        val river = river(listOf(1 to 1, 40 to 2, 0 to 3, 900 to 4), List(4) { 0f }, 368f, 8f, 28f)
+        for (from in listOf(-500f, 0f, 170f, 1000f, 2_490f, 9_000f, 99_000f)) {
+            val inSight = river.berths.indices.filter { i -> river.berths[i].run { x + w > from && x < from + 960 } }
+            assertEquals(inSight, river.seen(from, from + 960).toList())
+        }
     }
 
     @Test fun aLongGroupTakesMoreRows() {
-        assertEquals(1, Stand.GOING.rowsFor(3))
-        assertEquals(2, Stand.GOING.rowsFor(12))
-        assertEquals(3, Stand.GOING.rowsFor(90))
-        assertEquals(2, Stand.NEW.rowsFor(1))
-        assertEquals(4, Stand.WATCHED.rowsFor(1500))
+        // New episodes, going on, not started, watched.
+        assertEquals(listOf(1, 2, 3, 4), Stand.rowsFor(listOf(3, 5, 10, 30)))
+        assertEquals(listOf(2, 3, 3, 4), Stand.rowsFor(listOf(90, 90, 90, 1500)))
+        // The first that has any is the largest, and it never gets larger to the side.
+        assertEquals(1, Stand.rowsFor(listOf(0, 3, 10, 30))[1])
+        assertEquals(1, Stand.rowsFor(listOf(0, 0, 4, 30))[2])
+        assertEquals(4, Stand.rowsFor(listOf(0, 0, 0, 2))[3])
+        assertEquals(3, Stand.rowsFor(listOf(0, 40, 2, 0))[2])
     }
 
     // ---------- where the viewer is ----------
@@ -212,6 +223,44 @@ class SayingTest {
         assertEquals(Stand.WAITING, stand(show(emptyList()), emptyList()))
     }
 
+    @Test fun theIndexSaysWhatTheDetailsSay() {
+        val details = Meta(JSONObject().put("id", "tt1").put("type", "series").put("releaseInfo", "2026–").put("imdbRating", "8.1").put("genres", org.json.JSONArray(listOf("Drama", "Crime")))
+            .put("videos", org.json.JSONArray(episodes.map { JSONObject().put("id", it.id).put("season", it.season).put("episode", it.episode).put("released", it.released) })))
+        val march = { released: String? -> released.orEmpty() < "2026-03-15" }
+        val entry = show(listOf(1, 2), last = "2026-02-10T00:00:00.000Z")
+        val gist = Gist.from(JSONObject(Gist.of(entry, details, 5, march).json().toString()))!!
+        assertEquals(listOf(Stand.NEW, "2026", listOf("Drama", "Crime"), 1, "8.1", 1 to 3, false, 5L), gist.run { listOf(stand, year, genres, seasons, rating, next, seen, read) })
+        assertTrue(gist.fits(show(listOf(1, 2), last = "2026-02-10T00:00:00.000Z"), march))
+        assertFalse(gist.fits(show(listOf(1, 2, 3), last = "2026-02-10T00:00:00.000Z"), march)) // one more was watched
+        assertFalse(gist.fits(entry) { true }) // the next episode came out
+        assertNull(gist.after(entry, march)) // it takes the episodes to tell
+    }
+
+    @Test fun onlyABegunShowCanHaveNewEpisodes() {
+        assertFalse(Library.begun(show(emptyList())))
+        assertTrue(Library.begun(show(listOf(1))))
+        assertTrue(Library.begun(show(emptyList(), offset = 500_000)))
+        assertFalse(Library.begun(Library.newItem("tt2", "movie", "Film", null).also { Library.markTitleWatched(it) }))
+    }
+
+    @Test fun aFilmInTheIndexNeedsItsDetailsOnlyOnce() {
+        val film = Library.newItem("tt2", "movie", "Film", null)
+        val gist = Gist.of(film, Meta(JSONObject().put("id", "tt2").put("type", "movie").put("releaseInfo", "1999")), 7) { true }
+        Library.markTitleWatched(film)
+        assertFalse(gist.fits(film) { true })
+        val after = gist.after(film) { true }!!
+        assertTrue(after.fits(film) { true } && after.seen)
+        assertEquals(listOf(Stand.WATCHED, "1999", 7L), listOf(after.stand, after.year, after.read))
+    }
+
+    @Test fun aShowThatGoesOnIsLookedUpMoreOften() {
+        val day = 24 * 3600_000L
+        fun old(year: String, days: Int, type: String = "series") = Gist(Stand.GOING, year = year, read = 1).old(Library.newItem("tt1", type, "", null), days * day)
+        assertTrue(old("2026", 1))
+        assertFalse(old("2008–2013", 1)); assertTrue(old("2008–2013", 8))
+        assertFalse(old("1999", 8, "movie"))
+    }
+
     @Test fun whereAFilmStands() {
         val film = Library.newItem("tt2", "movie", "Film", null)
         assertEquals(Stand.WAITING, stand(film, emptyList()))
@@ -223,7 +272,7 @@ class SayingTest {
 
     @Test fun theWordsChooseFromTheLibrary() {
         fun kept(id: String, type: String, year: String, genre: String, added: String, stand: Stand = Stand.WAITING) =
-            Kept(Library.newItem(id, type, "Name $id", null), stand, added, year, listOf(genre))
+            Kept(Library.newItem(id, type, "Name $id", null), added, Gist(stand, year = year, genres = listOf(genre)))
         val all = listOf(kept("b", "movie", "1999", "Drama", "2026-01"), kept("a", "movie", "2015", "Comedy", "2026-03"), kept("c", "series", "2015–2019", "Drama", "2026-02"),
             kept("d", "movie", "2015", "Drama", "2026-02", Stand.WATCHED))
         assertEquals(listOf("a", "c", "b"), LibraryWish().groups(all).getValue(Stand.WAITING).map { it.id })

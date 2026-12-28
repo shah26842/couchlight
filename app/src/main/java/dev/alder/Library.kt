@@ -82,6 +82,11 @@ object Library {
         dates.edit().putString(id, item.text("_mtime").takeIf { inList(item) }).apply()
     }
 
+    /** A show of which something was watched. */
+    fun begun(item: JSONObject): Boolean = item.optString("type") != "movie" && item.optJSONObject("state").let { s ->
+        s != null && (s.optInt("timesWatched") > 0 || s.optLong("timeOffset") > 0 || s.text("watched") != null)
+    }
+
     /** Marks the current title complete without discarding its watch history. */
     fun markTitleWatched(item: JSONObject, videos: List<Video> = emptyList()) {
         val s = item.state

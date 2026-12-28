@@ -375,7 +375,7 @@ class ProfilesActivity : Screen() {
             Profiles.remove(this, p.id)
             if (wasActive) clearWatchNextAfterInvalidation()
             if (p.id == originProfileId) originProfileId = null
-            background({ Http.forget() }) {}
+            background({ Http.forget(); LibraryIndex.forget() }) {}
             // Best effort; the TV forgets the profile either way. A sign-in another profile still uses stays signed in.
             if (Profiles.all(this).none { it.authKey == p.authKey }) {
                 ProgressSaves.forget(p.authKey)

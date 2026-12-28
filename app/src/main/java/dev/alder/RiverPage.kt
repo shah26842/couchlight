@@ -29,7 +29,7 @@ internal interface RiverHost : SayingHost {
 }
 
 /** Titles of the library that are at the same point: [rows] of them, one above the other. */
-internal class Shoal(val name: String, val rows: Int, val ids: List<String>)
+internal data class Shoal(val name: String, val rows: Int, val ids: List<String>)
 
 /** Where a poster of the river is: in which group and column, how far down in how many [rows], and its place and size. */
 internal class Berth(val group: Int, val column: Int, val row: Int, val rows: Int, val x: Float, val y: Float, val w: Float, val h: Float) {
@@ -44,24 +44,29 @@ internal class River(val berths: List<Berth>, val columns: List<IntRange>, val g
     /** The poster of [column] that is nearest to a height; null when there's no such column. */
     fun near(column: Int, height: Float): Int? = columns.getOrNull(column)?.minByOrNull { abs(berths[it].middle - height) }
 
-    /** The columns that can be seen from [from] to [until]. */
-    fun columns(from: Float, until: Float): List<IntRange> = columns.filter { berths[it.first].run { x < until && x + w > from } }
+    /** The posters in the columns that can be seen from [from] to [until]: they lie in a row, whatever their number. */
+    fun seen(from: Float, until: Float): IntRange {
+        val first = columns.binarySearch { if (berths[it.first].run { x + w } > from) 1 else -1 }.let { -it - 1 }
+        val end = columns.binarySearch { if (berths[it.first].x >= until) 1 else -1 }.let { -it - 1 }
+        return if (first >= end) IntRange.EMPTY else columns[first].first..columns[end - 1].last
+    }
 }
 
 /**
  * Sets the groups of a library beside each other. [groups] says how many titles each has and in how many rows they stand;
- * all of them are [high] together, so the more rows, the smaller the posters. A group is at least as wide as its name in
- * [heads].
+ * all of them are [high] together, so the more rows, the smaller the posters. A single row leaves room for the poster in use
+ * to grow. A group is at least as wide as its name in [heads].
  */
 internal fun river(groups: List<Pair<Int, Int>>, heads: List<Float>, high: Float, gap: Float, between: Float): River {
     val berths = ArrayList<Berth>(); val columns = ArrayList<IntRange>(); val reaches = ArrayList<Reach>()
     var x = 0f
     groups.forEachIndexed { g, (count, rows) ->
-        val h = (high - (rows - 1) * gap) / rows; val w = h * 2 / 3
+        val h = if (rows == 1) high * ALONE else (high - (rows - 1) * gap) / rows
+        val w = h * 2 / 3; val top = if (rows == 1) (high - h) / 2 else 0f
         var used = 0f
         for (from in 0 until count step rows) {
             val first = berths.size
-            for (row in 0 until minOf(rows, count - from)) berths += Berth(g, columns.size, row, rows, x + used, row * (h + gap), w, h)
+            for (row in 0 until minOf(rows, count - from)) berths += Berth(g, columns.size, row, rows, x + used, top + row * (h + gap), w, h)
             columns += first until berths.size
             used += w + gap
         }
@@ -72,10 +77,13 @@ internal fun river(groups: List<Pair<Int, Int>>, heads: List<Float>, high: Float
     return River(berths, columns, reaches, (x - between).coerceAtLeast(0f))
 }
 
+private const val ALONE = .8f // how much of the height the posters of a single row have
+
 /**
- * My library, from now to then: a river of posters that flows to the right. What the viewer is in the middle of comes
- * first, as large as the page. Then in two rows shows with new episodes, in three what isn't started, and in four, small,
- * everything that's watched. The line at the foot says what the remote is on.
+ * My library, from now to then: a river of posters that flows to the right. Shows with new episodes come first, and are the
+ * largest. Then in two rows what the viewer is in the middle of, in three what isn't started, and in four, small,
+ * everything that's watched. The one that the remote is on stands out in full size, whatever its group. The line at the
+ * foot says what it is.
  */
 @SuppressLint("ViewConstructor")
 internal class RiverPage(look: SearchLook, override val host: RiverHost, clock: SoftClock) : SayingPage(look, host, clock, listOf(40f, 36f, 32f), 127f) {
@@ -85,6 +93,8 @@ internal class RiverPage(look: SearchLook, override val host: RiverHost, clock: 
     private val heads = FrameLayout(look.screen).apply { clipChildren = false }
     private val foot = FrameLayout(look.screen)
     private var ids = emptyList<String>()
+    private var shoals = emptyList<Shoal>()
+    private var keys = emptyList<String>() // of the posters: a title that goes to another group gets another one
     private var river = River(emptyList(), emptyList(), emptyList(), 0f)
     private var names = emptyList<Head>()
     private val posters = HashMap<String, Poster>()
@@ -122,6 +132,8 @@ internal class RiverPage(look: SearchLook, override val host: RiverHost, clock: 
         foot.removeAllViews()
         names = emptyList()
         ids = emptyList()
+        shoals = emptyList()
+        keys = emptyList()
         river = River(emptyList(), emptyList(), emptyList(), 0f)
         line = null
         at = 0
@@ -130,11 +142,17 @@ internal class RiverPage(look: SearchLook, override val host: RiverHost, clock: 
         stage.animate().cancel()
     }
 
-    /** The library as it is now. The remote stays on its title wherever that went, or on the one that takes its place; when it's [anew], it goes to the first. */
+    /** The library as it is now. The remote stays on its title, or on the one that takes its place in the group; when it's [anew], it goes to the first. */
     fun show(list: List<Shoal>, anew: Boolean = false) {
-        val before = ids
+        // Nothing moved: only what's on the posters can be different.
+        if (known && !anew && list == shoals) { came(); posters.values.forEach { it.update() }; return write() }
+        val before = keys
         ids = list.flatMap { it.ids }
-        at = if (anew || !known) 0 else placeInRedrawnRow(before, at, ids).coerceAtLeast(0)
+        shoals = list
+        keys = list.flatMapIndexed { group, shoal -> shoal.ids.map { "$group:$it" } }
+        // From the first title nobody has gone anywhere yet, so the page stays at its start. A title that goes to another
+        // group, because it was marked as watched say, leaves the remote with those that were beside it.
+        at = if (anew || !known || at == 0) 0 else placeInRedrawnRow(before, at, keys).coerceAtLeast(0)
         val wide = list.map { head -> pen.measureText(head.name + "  " + head.ids.size) }
         river = river(list.map { it.ids.size to it.rows }, wide, look.of(HIGH).toFloat(), look.of(GAP).toFloat(), look.of(BETWEEN).toFloat())
         lane = river.berths.getOrNull(at)?.middle ?: 0f
@@ -167,20 +185,21 @@ internal class RiverPage(look: SearchLook, override val host: RiverHost, clock: 
     override fun turn() {
         val moves = isShown && !comes
         val berth = river.berths.getOrNull(at)
-        val shift = berth?.takeIf { !wording }?.let { it.x + it.w / 2 - look.of(400) }?.coerceIn(0f, (river.wide - view).coerceAtLeast(0f)) ?: 0f
+        // In a single row the others make room for the poster in use; in the smaller ones it lies over them.
+        val room = berth?.takeIf { !wording && it.rows == 1 }?.let { it.w * (GROW[0] - 1) } ?: 0f
+        val shift = berth?.takeIf { !wording }?.let { it.x + (it.w + room) / 2 - look.of(400) }?.coerceIn(0f, (river.wide + room - view).coerceAtLeast(0f)) ?: 0f
         val lies = if (phrase.form == Phrase.Form.ROLL) look.of(AWAY) else if (wording) look.of(DOWN) else 0
-        val near = HashMap<String, Int>()
-        for (column in river.columns(shift - look.of(130), shift + look.width + look.of(60))) for (i in column) near[key(i)] = i
+        val near = river.seen(shift - look.of(130), shift + look.width + look.of(60))
         // Those that the river takes past the screen on the way there stay until they are out of sight.
-        val passing = river.columns(minOf(shift, scroll.now) - look.of(260), maxOf(shift, scroll.now) + look.width + look.of(260)).flatMap { it }.associateBy(::key)
-        posters.entries.removeAll { (key, poster) ->
-            val i = passing[key]
-            if (i != null) near[key] = i
-            (i == null).also { if (it) flow.quit(poster) }
-        }
-        for ((key, i) in near.entries.sortedByDescending { it.value }) {
-            val item = host.item(ids[i]) ?: continue
+        val passing = river.seen(minOf(shift, scroll.now) - look.of(260), maxOf(shift, scroll.now) + look.width + look.of(260))
+        val stay = HashSet<String>()
+        // The latest request for a picture comes first, so the first posters are asked for last.
+        for (i in passing.reversed()) {
+            val key = keys[i]
             val had = posters[key]
+            if (had == null && i !in near) continue
+            stay += key
+            val item = host.item(ids[i]) ?: continue
             val b = river.berths[i]
             // Another size is another poster: this one isn't stretched into it.
             val poster = had?.takeIf { it.fits(b) } ?: Poster(item, b).also { new ->
@@ -190,8 +209,10 @@ internal class RiverPage(look: SearchLook, override val host: RiverHost, clock: 
                 if (moves && known) { new.alpha = 0f; new.animate().alpha(1f).setDuration(200).start() }
             }
             poster.item = item
-            poster.aim(b, i == at && !wording, shift, !moves)
+            poster.aim(b, i == at && !wording, if (berth != null && b.column > berth.column) room else 0f, shift, !moves)
         }
+        posters.entries.removeAll { (key, poster) -> (key !in stay).also { if (it) flow.quit(poster) } }
+        names.forEachIndexed { group, name -> name.aim(if (berth != null && group > berth.group) room else 0f, !moves) }
         scroll.aim(shift, !moves)
         down.aim(lies.toFloat(), !moves)
         glide?.cancel()
@@ -202,6 +223,7 @@ internal class RiverPage(look: SearchLook, override val host: RiverHost, clock: 
                 val t = a.animatedValue as Float
                 scroll.step(t); down.step(t)
                 posters.values.forEach { it.step(t) }
+                names.forEach { it.step(t) }
                 lay()
             }
             start()
@@ -210,19 +232,18 @@ internal class RiverPage(look: SearchLook, override val host: RiverHost, clock: 
         rest()
     }
 
-    private fun key(i: Int) = "${river.berths[i].group}:${ids[i]}"
-
     private fun lay() {
         flow.translationX = (look.left - look.of(EDGE) - scroll.now).roundToInt().toFloat()
         flow.translationY = look.of(TOP) + down.now
         flow.invalidate()
         bank.edge = (scroll.now / look.of(20)).coerceIn(0f, 1f)
-        for (name in names) name.step(scroll.now)
+        for (name in names) name.lay(scroll.now)
         heads.translationY = look.of(HEADS) + down.now
     }
 
     override fun rested(item: Item) {
-        val poster = posters[key(at)]
+        val poster = keys.getOrNull(at)?.let(posters::get)
+        poster?.sharpen()
         host.fill(item)
         scene(item.poster, item.art) { line?.tint(it); poster?.tint(it) }
     }
@@ -336,8 +357,14 @@ internal class RiverPage(look: SearchLook, override val host: RiverHost, clock: 
             text = android.text.SpannableString("${shoal.name}  ${shoal.ids.size}").apply { setSpan(android.text.style.ForegroundColorSpan(0x80FBF7F0.toInt()), shoal.name.length, length, 0) }
         }
 
-        fun step(shift: Float) {
-            val x = shift.coerceIn(reach.x, (reach.x + reach.w - wide).coerceAtLeast(reach.x)) - shift
+        private val aside = Slide()
+
+        fun aim(room: Float, atOnce: Boolean) = aside.aim(room, atOnce)
+        fun step(t: Float) = aside.step(t)
+
+        fun lay(shift: Float) {
+            val from = reach.x + aside.now
+            val x = shift.coerceIn(from, (from + reach.w - wide).coerceAtLeast(from)) - shift
             view.translationX = look.left + x
             view.alpha = (1 + x / (wide * .4f)).coerceIn(0f, 1f)
             view.visibility = if (view.alpha > 0f && x < look.width) VISIBLE else INVISIBLE
@@ -363,13 +390,23 @@ internal class RiverPage(look: SearchLook, override val host: RiverHost, clock: 
             look.round(this, listOf(13, 10, 8, 6)[berth.rows - 1])
             WatchedTitles.follow(this, item.type, item.id) { seen = it; invalidate() }
             var empty = false
-            // The small copies of posters are too small for the large ones here.
-            val sharp = (berth.w * GROW[berth.rows - 1]).roundToInt().let { if (berth.rows < 3) maxOf(it, 320) else it }
-            Images.load(item.poster, this, sharp, orElse = item.art, failed = { lost = true; invalidate() }) {
+            Images.load(item.poster, this, (berth.w * 1.2f).roundToInt(), orElse = item.art, failed = { lost = true; invalidate() }) {
                 if (empty) android.animation.ObjectAnimator.ofInt(this, "imageAlpha", 0, 255).setDuration(160).start()
             }
             empty = drawable == null
         }
+
+        private var sharp = false
+
+        /** The one that the remote stays on gets its picture in full size; the many others do with small ones. */
+        fun sharpen() {
+            if (sharp || lost) return
+            sharp = true
+            Images.load(item.poster, this, maxOf((berth.w * GROW[berth.rows - 1]).roundToInt(), 320), orElse = item.art)
+        }
+
+        /** Another state of the same title. */
+        fun update() { host.item(item.id)?.let { if (it !== item) { item = it; invalidate() } } }
 
         override fun hasOverlappingRendering() = false
 
@@ -377,18 +414,18 @@ internal class RiverPage(look: SearchLook, override val host: RiverHost, clock: 
 
         fun tint(colour: Int) { light = lighter(colour, .76f); flow.invalidate() }
 
-        fun aim(b: Berth, on: Boolean, shift: Float, atOnce: Boolean) {
+        fun aim(b: Berth, on: Boolean, aside: Float, shift: Float, atOnce: Boolean) {
             berth = b
             val now = atOnce || fresh
             fresh = false
             // It grows from its middle, but stays on the page.
             val grown = if (on) GROW[b.rows - 1] else 1f
             val w = b.w * grown; val h = b.h * grown
-            val cx = if (on) (b.x + b.w / 2).coerceIn(shift + w / 2, maxOf(shift + w / 2, shift + view + look.of(12) - w / 2)) else b.x + b.w / 2
+            val cx = if (!on) b.x + b.w / 2 + aside else if (b.rows == 1) b.x + w / 2 else (b.x + b.w / 2).coerceIn(shift + w / 2, maxOf(shift + w / 2, shift + view + look.of(12) - w / 2))
             val cy = if (on && b.rows > 1) b.middle.coerceIn(h / 2 - look.of(4), look.of(HIGH + 4) - h / 2) else b.middle
             x.aim(cx - b.w / 2, now); y.aim(cy - b.h / 2, now); size.aim(grown, now)
             lit.aim(if (on) 1f else 0f, now)
-            shade.aim(if (on) 0f else if (wording) .3f else if (b.group == 0) .4f else .18f, now)
+            shade.aim(if (on) 0f else if (wording) .3f else .45f, now)
             if (now) step(1f)
         }
 
@@ -397,13 +434,13 @@ internal class RiverPage(look: SearchLook, override val host: RiverHost, clock: 
             translationX = x.now; translationY = y.now
             scaleX = size.now; scaleY = size.now
             z = lit.now // before the others
-            if (shade.now != shade.aimed) { shade.step(t); invalidate() }
+            if (shade.now != shade.aimed || seen && size.now != size.aimed) { shade.step(t); invalidate() }
         }
 
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
             if (lost && drawable == null) name(canvas)
-            if (berth.group == 0 && item.progress > 0f) {
+            if (item.progress > 0f) {
                 val side = width * .05f; val thick = look.of(if (berth.rows == 1) 4 else 3).toFloat()
                 val from = height - side - thick; val whole = width - 2 * side
                 paint.color = 0x9E0B0A09.toInt()
@@ -411,7 +448,11 @@ internal class RiverPage(look: SearchLook, override val host: RiverHost, clock: 
                 paint.color = SearchLook.WARM
                 canvas.drawRoundRect(side, from, side + maxOf(thick, whole * item.progress.coerceAtMost(1f)), from + thick, thick / 2, thick / 2, paint)
             }
-            if (seen) { mark.setBounds(0, 0, width, height); mark.draw(canvas) }
+            if (seen) { // it doesn't grow as much as the poster
+                val less = 1 - (1 - .62f) * (size.now - 1).coerceIn(0f, 1f)
+                mark.setBounds(0, 0, (width / less).roundToInt(), (height / less).roundToInt())
+                canvas.save(); canvas.scale(less, less); mark.draw(canvas); canvas.restore()
+            }
             if (shade.now > 0f) canvas.drawColor(((shade.now * 255).roundToInt() shl 24) or (SearchLook.INK and 0xFFFFFF))
         }
 
@@ -438,6 +479,6 @@ internal class RiverPage(look: SearchLook, override val host: RiverHost, clock: 
         const val LINE = 504 // the middle of the line at the foot
         const val DOWN = 122 // how far the river goes down below the large sentence
         const val AWAY = 228 // and below an open word
-        val GROW = listOf(1f, 1.06f, 1.12f, 1.28f)
+        val GROW = listOf(1.25f, 1.5f, 2f, 2.5f) // the poster in use, by the rows of its group
     }
 }
