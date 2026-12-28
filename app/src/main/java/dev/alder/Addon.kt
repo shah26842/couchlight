@@ -759,7 +759,11 @@ internal fun minutesIn(text: String): Int? {
 
 internal fun runtime(text: String): String {
     val minutes = minutesIn(text) ?: return text
-    return if (minutes < 60) "$minutes min" else "${minutes / 60}h %02dm".format(Locale.US, minutes % 60)
+    return when {
+        minutes < 60 -> "$minutes min"
+        minutes % 60 == 0 -> "${minutes / 60}h" // nobody needs "2h 00m"
+        else -> "${minutes / 60}h %02dm".format(Locale.US, minutes % 60)
+    }
 }
 
 fun JSONObject.text(key: String): String? = if (isNull(key)) null else optString(key).ifBlank { null }

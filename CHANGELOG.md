@@ -16,6 +16,12 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
+## 2.70
+
+### Fixes
+
+- **Two hours is "2h" again.** A length of whole hours has no "00m" after it, and its **Ends** time next to **Play** stays.
+
 ## 2.69
 
 ### Easier to use

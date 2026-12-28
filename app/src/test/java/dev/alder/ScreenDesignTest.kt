@@ -219,18 +219,22 @@ class ScreenDesignTest {
 
     @Test fun aLengthOfWholeHoursIsKnownToo() {
         for (words in listOf("2h", "2 h", "2hr", "2 hours", "2h 0min", "2h 00m", "120 min", "120min", "120", "120 minutes")) {
-            assertEquals(words, "2h 00m", runtime(words))
+            assertEquals(words, "2h", runtime(words))
             assertEquals(words, 7_200_000L, runtimeMs(words))
             assertEquals(words, 7_200_000L, runtimeMs(runtime(words)))
         }
-        assertEquals("1h 00m", runtime("1 hour"))
+        assertEquals("1h", runtime("1 hour"))
         assertEquals("1h 30m", runtime("1 hour, 30 minutes"))
         assertEquals("24 min", runtime("24 min per episode"))
         for (words in listOf("", "45-60 min", "unknown", "2 horses", "99999999999")) {
             assertEquals("stays as it is", words, runtime(words))
             assertEquals(words, 0L, runtimeMs(words))
         }
-        assertEquals("what's left of a film of two hours, for when it ends", 7_200_000L, msLeft(0L, 0L, Meta(org.json.JSONObject("""{"id":"tt1","type":"movie","name":"A","runtime":"2h"}""")).runtime))
+        for ((words, ms) in listOf("1h" to 3_600_000L, "2h" to 7_200_000L, "1H" to 3_600_000L, "2H" to 7_200_000L, "3h" to 10_800_000L)) {
+            val title = Meta(org.json.JSONObject("""{"id":"tt1","type":"movie","name":"A","runtime":"$words"}"""))
+            assertEquals("stays short", words.lowercase(), title.runtime)
+            assertEquals("what's left of it, for when it ends", ms, msLeft(0L, 0L, title.runtime))
+        }
     }
 
     @Test fun addonStatusIsNotATitle() {
