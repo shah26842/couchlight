@@ -215,6 +215,7 @@
     <string name="player_info">Info</string>
     <string name="player_live">Live</string>
     <string name="player_chapters">%1$s  ·  ▲ Chapters</string>
+    <string name="player_back_to">Back to %1$s</string>
     <string name="player_cannot_seek">This source can\'t skip ahead. Change stream to try another.</string>
     <string name="tab_subtitles">Subtitles</string>
     <string name="tab_audio">Audio</string>

@@ -1,6 +1,8 @@
 package dev.alder
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class UpNextTest {
@@ -38,5 +40,15 @@ class UpNextTest {
             assertEquals(title, listOf(minute), UpNext.inChapters(chapters("Part 1", title)))
         for (title in listOf("Opening Credits", "After the credits", "Post-credits scene", "Ed and Lorraine", "The end of the world", "Chapter 12", "Opening"))
             assertEquals(title, emptyList<Long>(), UpNext.inChapters(chapters("Part 1", title)))
+    }
+
+    @Test fun aLastChapterNearTheEndIsProbablyTheCredits() {
+        assertTrue(UpNext.probably(50 * minute, 46 * minute))
+        assertTrue("a short episode", UpNext.probably(10 * minute, 9 * minute))
+        assertFalse("the last act", UpNext.probably(50 * minute, 40 * minute))
+        assertFalse("still the story in a short one", UpNext.probably(10 * minute, 7 * minute))
+        assertFalse("nothing to see any more", UpNext.probably(50 * minute, 50 * minute - 5_000L))
+        assertFalse("no chapters", UpNext.probably(50 * minute, 0L))
+        assertFalse("before the length is known", UpNext.probably(0L, 0L))
     }
 }

@@ -55,7 +55,9 @@ object TimelineMarkers {
             if (end > seg.startMs && (durationMs <= 0L || end < durationMs - 10_000L)) {
                 val hasPostMarker = result.any { abs(it.timeMs - end) <= 5000L }
                 if (!hasPostMarker) {
-                    result.add(Marker(end, "Episode", MarkerType.CHAPTER))
+                    // What lies between a recap and the intro isn't the episode yet: two of the same name say nothing.
+                    val beforeIntro = seg.label.contains("recap", ignoreCase = true) && introMarkers.any { it.type == MarkerType.INTRO && it.timeMs > end }
+                    result.add(Marker(end, if (beforeIntro) "First scene" else "Episode", MarkerType.CHAPTER))
                 }
             }
         }
@@ -73,25 +75,5 @@ object TimelineMarkers {
     fun findCurrent(markers: List<Marker>, timeMs: Long): Marker? {
         if (markers.isEmpty()) return null
         return markers.lastOrNull { timeMs >= it.timeMs } ?: markers.first()
-    }
-
-    /** Finds the next marker after [timeMs]. */
-    fun findNext(markers: List<Marker>, timeMs: Long, thresholdMs: Long = 1000L): Marker? {
-        return markers.firstOrNull { it.timeMs > timeMs + thresholdMs }
-    }
-
-    /**
-     * Finds the previous marker before [timeMs].
-     * If the current position is more than [thresholdMs] into the active chapter, restarts it.
-     * Otherwise, steps to the preceding chapter.
-     */
-    fun findPrev(markers: List<Marker>, timeMs: Long, thresholdMs: Long = 1500L): Marker? {
-        if (markers.isEmpty()) return null
-        val current = findCurrent(markers, timeMs) ?: return markers.first()
-        if (timeMs - current.timeMs > thresholdMs) {
-            return current
-        }
-        val index = markers.indexOf(current)
-        return if (index > 0) markers[index - 1] else markers.first()
     }
 }

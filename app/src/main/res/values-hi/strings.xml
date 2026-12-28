@@ -211,6 +211,7 @@
     <string name="player_info">जानकारी</string>
     <string name="player_live">लाइव</string>
     <string name="player_chapters">%1$s  ·  ▲ चैप्टर</string>
+    <string name="player_back_to">%1$s पर वापस</string>
     <string name="player_cannot_seek">यह स्रोत आगे नहीं बढ़ सकता · दूसरा आज़माने के लिए स्रोत बदलें</string>
     <string name="tab_subtitles">सबटाइटल</string>
     <string name="tab_audio">ऑडियो</string>

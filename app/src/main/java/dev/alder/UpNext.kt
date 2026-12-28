@@ -16,6 +16,13 @@ internal object UpNext {
      */
     fun credits(durationMs: Long, known: List<Long>): Long = known.firstOrNull { it in durationMs / 2..durationMs - LEAST } ?: 0L
 
+    /**
+     * Whether a file's last chapter is probably its credits, whatever it's called: it starts in the last fifth (eight minutes
+     * at most). Not sure enough to offer the next episode by itself, but enough when the viewer goes there.
+     */
+    fun probably(durationMs: Long, lastChapter: Long): Boolean =
+        lastChapter in durationMs - minOf(8 * 60_000L, durationMs / 5)..durationMs - LEAST
+
     /** From here on it's offered: when the credits start, or shortly before the end if nobody knows ([creditsAt] is 0). */
     fun at(durationMs: Long, creditsAt: Long): Long = if (creditsAt > 0) creditsAt else durationMs - (durationMs / 60).coerceIn(20_000L, 45_000L)
 }

@@ -16,6 +16,17 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
+## 2.67
+
+### Easier to use
+
+- **See where a chapter leads.** Press Up from the timeline, and the chapters before and after have their names there. Left and Right only choose, and the video plays on until you press OK.
+- **Back to where you were.** After a jump, the chapters have **Back to 3:54** right beside the one you're in.
+- **Only chapters with a name.** "Chapter 7" doesn't say where it leads, so chapters like that are gone from the timeline.
+- **The next episode is the last chapter.** It's there when no chapter marks the end. Its button is gone, for a calmer row.
+- **A smaller logo.** The logo next to the thumbs takes a little less room.
+- **Back closes the controls in one step,** also from the chapters.
+
 ## 2.66
 
 ### Easier to use

@@ -240,6 +240,7 @@
     <string name="player_info">معلومات</string>
     <string name="player_live">مباشر</string>
     <string name="player_chapters">%1$s  ·  ▲ الفصول</string>
+    <string name="player_back_to">العودة إلى %1$s</string>
     <string name="player_cannot_seek">هذا المصدر لا يدعم التقديم · اختر تغيير المصدر لتجربة مصدر آخر</string>
     <string name="tab_subtitles">الترجمة</string>
     <string name="tab_audio">الصوت</string>

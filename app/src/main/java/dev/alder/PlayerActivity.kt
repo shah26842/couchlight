@@ -1531,7 +1531,7 @@ class PlayerActivity : Screen() {
     }
 
     private fun showNeighbours(m: Meta) {
-        nextCell.visibility = if (isTrailer || nextVideo() == null) View.GONE else View.VISIBLE
+        hasNext = !isTrailer && nextVideo() != null
         episodesCell.visibility = if (isTrailer || seasonEpisodes(m.videos, videoId).size < 2) View.GONE else View.VISIBLE
     }
 
@@ -1612,7 +1612,7 @@ class PlayerActivity : Screen() {
     /** The next episode's window, from when the credits start. */
     private fun offerNext() {
         val duration = player.duration
-        val due = duration > 0 && player.currentPosition >= UpNext.at(duration, outroAt) && !upNextDismissed && options.visibility != View.VISIBLE
+        val due = duration > 0 && player.currentPosition >= (if (endAt > 0) endAt else UpNext.at(duration, outroAt)) && !upNextDismissed && options.visibility != View.VISIBLE
         if (!due) withdraw(upNextPanel) // also when the viewer went back
         else if (upNextPanel.visibility != View.VISIBLE && scrubTo < 0 && (shown || player.isPlaying)) showUpNext()
     }
@@ -1693,6 +1693,7 @@ class PlayerActivity : Screen() {
             if (!shown || code !in ARROWS) return@setOnKeyListener false
             if (event.action == KeyEvent.ACTION_DOWN) when (code) {
                 KeyEvent.KEYCODE_DPAD_DOWN -> bar.requestFocus()
+                KeyEvent.KEYCODE_DPAD_UP -> if (this === skip) { bar.requestFocus(); upFromBar() }
                 KeyEvent.KEYCODE_DPAD_RIGHT -> if (this === playNextButton) hideNextButton?.requestFocus()
                 KeyEvent.KEYCODE_DPAD_LEFT -> if (this === hideNextButton) playNextButton?.requestFocus()
             }
@@ -1731,7 +1732,7 @@ class PlayerActivity : Screen() {
     private fun lookOf(video: Video) =
         if (Settings.blurThumbnails(this) && video.id !in Library.watched(item, meta?.videos.orEmpty())) Images.blurred else null
 
-    /** No next episode by itself any more. The controls still have their button for it. */
+    /** No next episode by itself any more. It's the last of the chapters then. */
     private fun dismissUpNext() {
         upNextDismissed = true
         withdraw(upNextPanel)
@@ -1969,10 +1970,6 @@ class PlayerActivity : Screen() {
         }
         // Back with the controls up closes them; the next Back leaves the player.
         if (shown && event.keyCode == KeyEvent.KEYCODE_BACK) {
-            if (chapterSnapMode) {
-                if (!down) setChapterSnapMode(false)
-                return true
-            }
             if (!down) hideControls(force = true)
             return true
         }
@@ -2076,7 +2073,7 @@ class PlayerActivity : Screen() {
 
     private fun updateMarkers() {
         val duration = player.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: 0L
-        markers = TimelineMarkers.merge(mkvChapters, segments, outroAt, duration)
+        markers = TimelineMarkers.merge(mkvChapters.filter(ChapterStops::hasName), segments, outroAt, duration)
         bar.setMarkers(markers)
         if (shown) updateProgress()
     }
@@ -2159,7 +2156,6 @@ class PlayerActivity : Screen() {
     private lateinit var trackStatus: TextView // "English  ·  Spanish subtitles", under the bar whenever the controls are up
     private lateinit var logo: ImageView
     private lateinit var logoWords: TextView
-    private lateinit var nextCell: FrameLayout
     private lateinit var episodesCell: FrameLayout
     private lateinit var episodesButton: TextView
     private lateinit var endTime: TextView // under the clock
@@ -2168,12 +2164,25 @@ class PlayerActivity : Screen() {
     private lateinit var pauseFacts: TextView
     private lateinit var yearBadge: TextView // of a film or an episode, always in the same place
     private lateinit var pauseBadges: LinearLayout
+    private lateinit var pauseMetaRow: LinearLayout
     private lateinit var subtitle: TextView // S5 E2
     private val buttonLabels = mutableMapOf<View, TextView>()
     private var shown = false
     private var wakeKey = 0
     private var scrubTo = -1L
     private var chapterSnapMode = false
+    // Up from the timeline opens the chapters: the chosen one in the middle, with the names of its neighbours. Left and Right
+    // only choose, while the video plays on. OK goes there, and Down leaves everything as it is ([ChapterStops]).
+    private lateinit var chapterRow: LinearLayout
+    private lateinit var chosenName: TextView
+    private lateinit var nameBefore: TextView
+    private lateinit var nameAfter: TextView
+    private var stops = emptyList<Stop>()
+    private var picked = -1 // in [stops]; -1 is the chapter that's playing
+    private var cameFrom = -1L // where the viewer jumped from
+    private var cameFromAt = 0L
+    private var endAt = 0L // the last chapter, once the viewer went there: probably the credits
+    private var hasNext = false
     private var markers = emptyList<Marker>()
     private var mkvChapters = emptyList<MkvChapter>()
     private var shownBadges = emptyList<String>()
@@ -2181,23 +2190,76 @@ class PlayerActivity : Screen() {
     private val progressTask = Runnable { updateProgress() }
     private val seekTask = Runnable { if (scrubTo >= 0) { player.seekTo(scrubTo); scrubTo = -1 } }
 
-    private fun pillBackground(snapMode: Boolean) = GradientDrawable().apply {
+    private val pillBackground get() = GradientDrawable().apply {
         cornerRadius = dp(12).toFloat()
-        if (snapMode) {
-            setColor(0xE60E0C0A.toInt())
-            setStroke(dp(1), Screen.TUNGSTEN_RIM)
-        } else {
-            setColor(0xCC0E0C0A.toInt())
-        }
+        setColor(0xCC0E0C0A.toInt())
     }
 
     private fun setChapterSnapMode(enabled: Boolean) {
         if (chapterSnapMode == enabled) return
         chapterSnapMode = enabled
-        chapterPill.background = pillBackground(enabled)
-        chapterPill.setTextColor(if (enabled) Screen.TUNGSTEN else Screen.TEXT_2)
+        picked = -1
+        if (enabled) findStops()
+        chapterRow.visibility = if (enabled) View.VISIBLE else View.INVISIBLE
+        if (enabled) { chapterRow.alpha = 0f; chapterRow.enter(FOCUS_MS).alpha(1f).start() }
+        pauseMetaRow.enter(FOCUS_MS).alpha(if (enabled) 0f else 1f).start() // only the chapters matter now
         bar.invalidate()
         if (shown) updateProgress()
+    }
+
+    /** Opens the chapters, if there's anywhere to go. */
+    private fun upFromBar(): Boolean {
+        if (markers.size <= 1 && !nextIsAStop()) return false
+        setChapterSnapMode(true)
+        return true
+    }
+
+    /**
+     * Whether the next episode is one more chapter at the end. When the credits are a chapter they're the way there: they bring
+     * its window, which the viewer may have hidden.
+     */
+    private fun nextIsAStop() = hasNext && upNextPanel.visibility != View.VISIBLE &&
+        (upNextDismissed || outroAt <= 0 && !UpNext.probably(player.duration, markers.lastOrNull()?.timeMs ?: 0L))
+
+    private fun findStops() {
+        val now = player.currentPosition
+        val back = cameFrom.takeIf { it >= 0 && abs(it - now) > 5_000 && android.os.SystemClock.uptimeMillis() - cameFromAt < BACK_FOR }
+        val whole = meta?.videos?.firstOrNull { it.id == videoId }?.let { getString(R.string.episode_number, it.episode) }
+        stops = ChapterStops.of(markers, player.duration, whole ?: intent.getStringExtra("name").orEmpty(), now,
+            back?.let { getString(R.string.player_back_to, clock(it)) to it }, if (nextIsAStop()) getString(R.string.player_next_episode) else null)
+    }
+
+    /** A dot marks the chapter that's playing. */
+    private fun paintChapters() {
+        val here = ChapterStops.here(stops, player.currentPosition)
+        val chosen = if (picked < 0) here else picked
+        fun name(i: Int) = stops.getOrNull(i)?.let { (if (i == here) "•  " else "") + it.title }
+        fun put(view: TextView, words: String) {
+            if (view.text.toString() != words) view.text = words
+            view.visibility = if (words.isEmpty()) View.GONE else View.VISIBLE
+        }
+        put(chosenName, name(chosen).orEmpty())
+        put(nameBefore, name(chosen - 1)?.let { "$it   ‹" }.orEmpty())
+        put(nameAfter, name(chosen + 1)?.let { "›   $it" }.orEmpty())
+    }
+
+    private fun moveInChapters(by: Int) {
+        val here = ChapterStops.here(stops, player.currentPosition)
+        val to = ((if (picked < 0) here else picked) + by).coerceIn(stops.indices)
+        picked = if (to == here) -1 else to
+        updateProgress()
+    }
+
+    private fun goToChosen() {
+        val stop = stops.getOrNull(picked)
+        setChapterSnapMode(false)
+        if (stop == null) return
+        if (stop.kind == Stop.Kind.NEXT) return playNext()
+        cameFrom = if (stop.kind == Stop.Kind.BACK) -1L else player.currentPosition
+        cameFromAt = android.os.SystemClock.uptimeMillis()
+        if (stop.timeMs == markers.lastOrNull()?.timeMs && UpNext.probably(player.duration, stop.timeMs)) endAt = stop.timeMs - 1_500
+        player.seekTo(stop.timeMs)
+        updateProgress()
     }
 
     /** What's playing below its show: [title], or nothing for a film, whose name is in the row of buttons already. */
@@ -2227,7 +2289,7 @@ class PlayerActivity : Screen() {
         pauseFacts = text(if (sources.isEmpty() && !isTrailer) getString(R.string.finding_sources) else "", SMALL, color = TEXT_2).onArt()
         yearBadge = badgeView("").apply { visibility = View.GONE }
         pauseBadges = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        val pauseMetaRow = LinearLayout(this).apply {
+        pauseMetaRow = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
             addView(yearBadge, LinearLayout.LayoutParams(-2, dp(20)).apply { marginEnd = dp(6) })
             addView(pauseBadges, wrap())
@@ -2241,10 +2303,28 @@ class PlayerActivity : Screen() {
         trackStatus = text("", SMALL, color = TEXT_2).onArt().apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
         chapterPill = text("", SMALL, color = TEXT_2).onArt().apply {
             setPadding(dp(10), dp(3), dp(10), dp(3))
-            background = pillBackground(false)
+            background = pillBackground
             visibility = View.INVISIBLE
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
+        }
+        fun name() = text("", SMALL, color = TEXT).apply { maxLines = 1; maxWidth = dp(250); ellipsize = TextUtils.TruncateAt.END }
+        nameBefore = name()
+        nameAfter = name()
+        chosenName = text("", SMALL, color = BASE).apply {
+            setPadding(dp(12), dp(3), dp(12), dp(3))
+            background = rounded(TEXT, 12)
+            maxLines = 1; maxWidth = dp(300); ellipsize = TextUtils.TruncateAt.END
+        }
+        chapterRow = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            visibility = View.INVISIBLE
+            background = pillBackground
+            addView(nameBefore, wrap().apply { marginStart = dp(12); marginEnd = dp(10) })
+            addView(chosenName, wrap())
+            addView(nameAfter, wrap().apply { marginStart = dp(10); marginEnd = dp(12) })
+            // The chosen one stays in the middle of the screen, however long the names beside it are.
+            addOnLayoutChangeListener { row, _, _, _, _, _, _, _, _ -> row.translationX = row.width / 2f - (chosenName.left + chosenName.right) / 2f }
         }
         elapsed = text("", SMALL).onArt()
         length = text("", SMALL).onArt()
@@ -2258,60 +2338,27 @@ class PlayerActivity : Screen() {
                 if (shown) updateProgress() // its chapter comes and goes with it, not half a second later
             }
             setOnClickListener {
-                if (chapterSnapMode) {
-                    if (scrubTo >= 0) { player.seekTo(scrubTo); scrubTo = -1 }
-                    setChapterSnapMode(false)
-                } else {
-                    if (player.playWhenReady) player.pause() else player.play()
-                }
+                if (chapterSnapMode) goToChosen() else if (player.playWhenReady) player.pause() else player.play()
             }
             setOnKeyListener { _, code, event ->
-                val current = if (scrubTo >= 0) scrubTo else player.currentPosition
                 if (chapterSnapMode) {
-                    if (event.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
-                    when (code) {
-                        KeyEvent.KEYCODE_DPAD_RIGHT -> {
-                            val next = TimelineMarkers.findNext(markers, current)
-                            if (next != null) {
-                                scrubTo = next.timeMs
-                                updateProgress()
-                                main.removeCallbacks(seekTask)
-                                main.postDelayed(seekTask, SEEK_SETTLE)
-                            }
-                            true
-                        }
-                        KeyEvent.KEYCODE_DPAD_LEFT -> {
-                            val prev = TimelineMarkers.findPrev(markers, current)
-                            if (prev != null) {
-                                scrubTo = prev.timeMs
-                                updateProgress()
-                                main.removeCallbacks(seekTask)
-                                main.postDelayed(seekTask, SEEK_SETTLE)
-                            }
-                            true
-                        }
-                        KeyEvent.KEYCODE_DPAD_DOWN -> {
-                            setChapterSnapMode(false)
-                            true
-                        }
-                        KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
-                            if (scrubTo >= 0) { player.seekTo(scrubTo); scrubTo = -1 }
-                            setChapterSnapMode(false)
-                            true
-                        }
-                        else -> false
+                    val ok = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER
+                    if (!ok && code !in ARROWS) return@setOnKeyListener false
+                    if (ok && event.action == KeyEvent.ACTION_UP) goToChosen()
+                    if (event.action == KeyEvent.ACTION_DOWN) when (code) {
+                        KeyEvent.KEYCODE_DPAD_LEFT -> moveInChapters(-1)
+                        KeyEvent.KEYCODE_DPAD_RIGHT -> moveInChapters(1)
+                        KeyEvent.KEYCODE_DPAD_DOWN -> setChapterSnapMode(false)
+                        KeyEvent.KEYCODE_DPAD_UP -> offer()?.requestFocus()
                     }
+                    true
                 } else {
                     val by = when (code) {
                         KeyEvent.KEYCODE_DPAD_LEFT -> -1
                         KeyEvent.KEYCODE_DPAD_RIGHT -> 1
                         KeyEvent.KEYCODE_DPAD_UP -> {
                             offer()?.let { if (event.action == KeyEvent.ACTION_DOWN) it.requestFocus(); return@setOnKeyListener true }
-                            if (event.action == KeyEvent.ACTION_DOWN && markers.size > 1) {
-                                setChapterSnapMode(true)
-                                return@setOnKeyListener true
-                            }
-                            return@setOnKeyListener false
+                            return@setOnKeyListener event.action == KeyEvent.ACTION_DOWN && upFromBar()
                         }
                         KeyEvent.KEYCODE_DPAD_DOWN -> {
                             if (scrubTo >= 0) {
@@ -2334,7 +2381,6 @@ class PlayerActivity : Screen() {
         playPause = button(getString(R.string.player_pause), R.drawable.ic_pause, primary = true) {
             if (player.playWhenReady) player.pause() else player.play()
         }
-        val nextButton = button(getString(R.string.player_next_episode), R.drawable.ic_next_episode) { playNext() }
         episodesButton = button(getString(R.string.action_episodes), R.drawable.ic_episodes) { openEpisodes() }
         // Like and Not for me: a filled thumb shows which one is set. They say what they're about, for in an episode they
         // could be taken for that episode's.
@@ -2365,7 +2411,6 @@ class PlayerActivity : Screen() {
         val likeButton = thumb(true, if (film) R.string.player_like_movie else R.string.player_like_show, R.string.action_undo_like, R.drawable.ic_like, R.drawable.ic_like_on)
         val notForMeButton = thumb(false, if (film) R.string.player_movie_not_for_me else R.string.player_show_not_for_me, R.string.action_undo_not_for_me, R.drawable.ic_not_for_me, R.drawable.ic_not_for_me_on)
         episodesCell = buttonCell(episodesButton).apply { visibility = View.GONE }
-        nextCell = buttonCell(nextButton).apply { visibility = View.GONE }
         // Play is alone in the middle. At the left is the title, with the thumbs next to it, for they are about all of it.
         // The rest is at the right, what's used most the nearest: one press from Play.
         fun side(edge: Int, vararg cells: View) = LinearLayout(this).apply {
@@ -2376,7 +2421,7 @@ class PlayerActivity : Screen() {
             layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
         }
         logo = ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_CENTER; visibility = View.GONE }
-        logoWords = text(intent.getStringExtra("name").orEmpty(), SERIF_NAME, serif = true).onArt().apply {
+        logoWords = text(intent.getStringExtra("name").orEmpty(), 17f, serif = true).onArt().apply {
             maxLines = 2; ellipsize = TextUtils.TruncateAt.END; maxWidth = dp(LOGO_MOST); visibility = View.GONE
         }
         val title = FrameLayout(this).apply {
@@ -2393,9 +2438,9 @@ class PlayerActivity : Screen() {
             setPadding(inset, 0, inset, 0)
             addView(if (rated) side(Gravity.START, title, buttonCell(likeButton), buttonCell(notForMeButton)) else side(Gravity.START, title))
             addView(buttonCell(playPause, true))
-            addView(if (isTrailer) side(Gravity.END) else side(Gravity.END, buttonCell(audioButton), episodesCell, nextCell, buttonCell(streamButton, edge = Gravity.END)))
+            addView(if (isTrailer) side(Gravity.END) else side(Gravity.END, buttonCell(audioButton), episodesCell, buttonCell(streamButton, edge = Gravity.END)))
         }
-        for (button in listOf(streamButton, audioButton, episodesButton, nextButton, playPause, likeButton, notForMeButton)) button.nextFocusUpId = bar.id
+        for (button in listOf(streamButton, audioButton, episodesButton, playPause, likeButton, notForMeButton)) button.nextFocusUpId = bar.id
         playPause.id = View.generateViewId()
         bar.nextFocusDownId = playPause.id
         loadLogo(intent.getStringExtra("logo") ?: Images.logoFor(metaId))
@@ -2431,6 +2476,7 @@ class PlayerActivity : Screen() {
             addView(chapterPill, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.START).apply {
                 leftMargin = dp(PAD); bottomMargin = dp(147)
             })
+            addView(chapterRow, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(147) })
             addView(bar, FrameLayout.LayoutParams(-1, dp(24), Gravity.BOTTOM).apply {
                 leftMargin = dp(PAD); rightMargin = dp(PAD); bottomMargin = dp(121)
             })
@@ -2599,17 +2645,21 @@ class PlayerActivity : Screen() {
         if (!shown && options.visibility != View.VISIBLE) return
         val live = player.isCurrentMediaItemLive
         val duration = player.duration.takeIf { it != C.TIME_UNSET } ?: 0L
-        val position = if (scrubTo >= 0) scrubTo else player.currentPosition
+        val now = player.currentPosition
+        val aim = if (chapterSnapMode) stops.getOrNull(picked) else null // the knob shows where OK would go
+        val position = if (scrubTo >= 0) scrubTo else aim?.takeIf { it.kind != Stop.Kind.NEXT }?.timeMs ?: now
         if (shown) {
             if (!bar.isIndeterminate) {
-                bar.set(position, player.bufferedPosition, if (live) 0L else duration)
+                bar.set(if (aim != null) now else position, player.bufferedPosition, if (live) 0L else duration, aim?.timeMs ?: -1L)
                 elapsed.text = if (live) getString(R.string.player_live) else clock(position)
                 length.text = if (live || duration <= 0) "" else "−${clock((duration - position).coerceAtLeast(0))}"
             }
+            if (chapterSnapMode) paintChapters()
             val active = if (markers.size > 1) TimelineMarkers.findCurrent(markers, position) else null
-            if ((bar.isFocused || scrubTo >= 0 || chapterSnapMode) && active != null && !live) {
+            val onlyNext = active == null && bar.isFocused && offer() == null && nextIsAStop()
+            if ((bar.isFocused || scrubTo >= 0) && !chapterSnapMode && (active != null || onlyNext) && !live) {
                 chapterPill.text = when {
-                    chapterSnapMode -> "‹  ${active.title}  ›"
+                    active == null -> "▲  " + getString(R.string.player_next_episode)
                     bar.isFocused && scrubTo < 0 && offer() == null -> getString(R.string.player_chapters, active.title)
                     else -> active.title
                 }
@@ -3655,8 +3705,9 @@ class PlayerActivity : Screen() {
         const val NEXT_LOW = 68
         const val OFFER_RAISED = 178
         const val NEXT_STILL_W = 104
-        const val LOGO_H = 44
-        const val LOGO_MOST = 150 // the widest: a wide one gets lower, so the thumbs stay clear of Play
+        const val BACK_FOR = 5 * 60_000L // ms the chapters keep the place the viewer jumped from
+        const val LOGO_H = 39
+        const val LOGO_MOST = 132 // the widest: a wide one gets lower, so the thumbs stay clear of Play
         val ARROWS = setOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT)
         const val RESUME_SLACK = 10_000L // how far apart the saved and fresh resume points may be before it jumps
         const val SKIP = 10_000L // ms a Left/Right press on the bar moves
@@ -3720,8 +3771,11 @@ private class SeekBar(context: Context) : View(context) {
         super.onDetachedFromWindow()
     }
 
-    fun set(position: Long, buffered: Long, duration: Long) {
+    private var aim = -1L // where the knob is instead, while a chapter is being chosen
+
+    fun set(position: Long, buffered: Long, duration: Long, aim: Long = -1L) {
         this.position = position
+        this.aim = aim
         this.buffered = buffered
         this.duration = duration
         invalidate()
@@ -3789,8 +3843,13 @@ private class SeekBar(context: Context) : View(context) {
             }
         }
 
+        if (duration <= 0) return
+        if (aim >= 0) {
+            paint.color = Screen.TUNGSTEN
+            canvas.drawCircle(x(position), y, 5 * d, paint)
+        }
         paint.color = Screen.TEXT
-        if (duration > 0) canvas.drawCircle(x(position), y, knob, paint)
+        canvas.drawCircle(x(if (aim >= 0) aim else position), y, knob, paint)
     }
 }
 

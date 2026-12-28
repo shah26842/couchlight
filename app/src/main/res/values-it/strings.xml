@@ -218,6 +218,7 @@
     <string name="player_info">Info</string>
     <string name="player_live">Diretta</string>
     <string name="player_chapters">%1$s  ·  ▲ Capitoli</string>
+    <string name="player_back_to">Torna a %1$s</string>
     <string name="player_cannot_seek">Questa fonte non permette di avanzare · Cambia fonte per provarne un’altra</string>
     <string name="tab_subtitles">Sottotitoli</string>
     <string name="tab_audio">Audio</string>

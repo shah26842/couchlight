@@ -211,6 +211,7 @@
     <string name="player_info">Info</string>
     <string name="player_live">Live</string>
     <string name="player_chapters">%1$s  ·  ▲ Kapitel</string>
+    <string name="player_back_to">Zurück zu %1$s</string>
     <string name="player_cannot_seek">Diese Quelle kann nicht vorspulen · Wechsle die Quelle, um eine andere zu versuchen</string>
     <string name="tab_subtitles">Untertitel</string>
     <string name="tab_audio">Audio</string>

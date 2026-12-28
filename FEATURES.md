@@ -209,13 +209,17 @@ Press OK and talk. It listens on the page itself, or in Google's own window if t
 ![The player](docs/screenshots/player.jpg)
 
 - The title breathes on the screen while the video loads.
-- Play is alone in the middle. On the right are audio and subtitles, episodes, the next episode and sources, with what you use most first.
+- Play is alone in the middle. On the right are audio and subtitles, episodes and sources, with what you use most first.
 - On the left is the title's logo, with Like and Not for me next to it. They say what they're for: this show or this movie.
 - Only the button you're on is light.
 - An episode's name and number are at the top left, the clock and the end time at the top right.
 - Labels above the timeline say the year, the resolution, and the video and audio format.
 - Intros and recaps skip by themselves, with Undo for 3 seconds. In a season's first episode there's a button instead. **Settings › Streams › Skip intros** changes that.
-- Chapters are marked on the bar. Up goes from one to the next.
+- Chapters with a name, like an intro or the credits, are marked on the timeline. Up from it leads to them: the chosen one is in the middle, with the names of the one before and the one after.
+  Left and Right only choose, while the video plays on. OK goes there, and Down leaves everything as it is.
+- After a jump, **Back to 3:54** is right beside the chapter you're in, for five minutes.
+- When no chapter marks the end, **Next episode** is the last one, also in a video without chapters. When there is one for the credits, going there brings
+  up the offer below.
 - You can change the source and stay at the same point.
 - Playback pauses when the TV goes off or you go to another app, and waits for you.
 - The next episode is offered with its picture at the bottom right when the credits start, if their time is known, or else 20 to 45 seconds before the
@@ -225,6 +229,8 @@ Press OK and talk. It listens on the page itself, or in Google's own window if t
 - After three episodes without a press on the remote, it asks whether you're still watching.
 - Where you stopped is saved in Stremio. Without a connection it's kept on the TV and sent later.
 - Another video app can play instead. **Settings › Streams › Video player** has the choice.
+
+![The chapters, with the names of the ones before and after](docs/screenshots/chapters.jpg)
 
 ![The next episode, offered above the controls](docs/screenshots/next-episode.jpg)
 

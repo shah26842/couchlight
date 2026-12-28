@@ -1,8 +1,6 @@
 package dev.alder
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Test
 
 class TimelineMarkersTest {
@@ -80,26 +78,5 @@ class TimelineMarkersTest {
         assertEquals("Intro", TimelineMarkers.findCurrent(markers, 90_000L)?.title)
         assertEquals("Part 1", TimelineMarkers.findCurrent(markers, 120_000L)?.title)
         assertEquals("Part 1", TimelineMarkers.findCurrent(markers, 500_000L)?.title)
-    }
-
-    @Test
-    fun testFindNextAndPrevSnap() {
-        val markers = listOf(
-            Marker(0L, "Start", MarkerType.CHAPTER),
-            Marker(100_000L, "Chapter 2", MarkerType.CHAPTER),
-            Marker(200_000L, "Chapter 3", MarkerType.CHAPTER)
-        )
-
-        // findNext
-        assertEquals(100_000L, TimelineMarkers.findNext(markers, 0L)?.timeMs)
-        assertEquals(100_000L, TimelineMarkers.findNext(markers, 50_000L)?.timeMs)
-        assertEquals(200_000L, TimelineMarkers.findNext(markers, 100_000L)?.timeMs)
-        assertNull(TimelineMarkers.findNext(markers, 200_000L))
-
-        // findPrev: if > 1.5s into current chapter, snaps to current chapter start
-        assertEquals(100_000L, TimelineMarkers.findPrev(markers, 150_000L)?.timeMs)
-        // If within 1.5s of current chapter start, snaps to previous chapter
-        assertEquals(0L, TimelineMarkers.findPrev(markers, 100_500L)?.timeMs)
-        assertEquals(0L, TimelineMarkers.findPrev(markers, 0L)?.timeMs)
     }
 }
