@@ -107,6 +107,15 @@ class TitleNamesTest {
         listOf("movie" to listOf("The Same Day", "Groundhog Day")),
         rows("the same day", listOf(title("The Same Day", "movie")), listOf(title("Groundhog Day", "movie"))))
 
+    @Test fun onlyAnimeThatIsMeantComesBesideATitleWithTheName() {
+        fun names(query: String, found: List<Meta>, vararg anime: String) = withAnime(query, found, anime.map { title(it, "series") }).map { it.name }
+        val film = listOf(title("Your Name.", "movie"))
+        assertEquals(listOf("Your Name."), names("your name", film, "Fighting Spirit", "Baby, Please Kill Me!"))
+        assertEquals(listOf("Naruto", "Naruto: Shippuuden"), names("naruto", listOf(title("Naruto", "series")), "Naruto: Shippuuden", "Bleach"))
+        // Nothing else carries the name: the anime may be known by another one.
+        assertEquals(listOf("Shingeki no Kyojin"), names("attack on titan", emptyList(), "Shingeki no Kyojin"))
+    }
+
     @Test fun halfANameIsStillAName() {
         assertTrue(carriesName("dune p", listOf(title("Dune: Part Two", "movie"))))
         assertFalse(carriesName("something funny", listOf(title("Something Wild", "movie"))))

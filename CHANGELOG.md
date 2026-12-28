@@ -16,6 +16,12 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
+## 2.62
+
+### Easier to use
+
+- **Anime in your search results.** When an add-on has its own search for anime, **Search** now asks it too. The titles stand in the rows **Movies** and **Shows**, each one once.
+
 ## 2.61
 
 ### Easier to use

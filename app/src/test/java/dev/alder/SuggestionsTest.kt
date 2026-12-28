@@ -31,6 +31,21 @@ class SuggestionsTest {
         assertFalse(Addon(JSONObject("""{"transportUrl":"x"}""")).searches)
     }
 
+    @Test fun aSearchForAnimeCountsAsMoviesAndShows() {
+        fun catalog(type: String) = """{"type":"$type","id":"search.$type","extra":[{"name":"search","isRequired":true},{"name":"skip"}]}"""
+        // AIOMetadata's shape: anime has its own two, and the others needn't wait for them.
+        val both = addon("a", "[${listOf("movie", "series", "anime.series", "anime.movie").joinToString(",") { catalog(it) }}]")
+        assertTrue(both.searches && both.searchesAnime)
+        val only = addon("a", "[${catalog("anime")}]") // Anime Kitsu's
+        assertTrue(only.searches)
+        assertFalse(only.searchesAnime) // nothing else to wait for it
+        assertTrue(only.onlyAnime)
+        assertFalse(both.onlyAnime || addon("a", "[]").onlyAnime)
+        assertFalse(addon("a", "[${catalog("movie")}]").searchesAnime)
+        assertFalse(addon("a", "[${catalog("collection")},${catalog("tv")},${catalog("other")}]").searches)
+        assertEquals(listOf("movie", "series", "movie", null, null), listOf("anime.movie", "anime.series", "movie", "anime", "tv").map(::searchKind))
+    }
+
     private class Clock { var ms = 0L }
 
     private fun Pace.takes(id: String, ms: Long, clock: Clock) = timed(id) { clock.ms += ms }

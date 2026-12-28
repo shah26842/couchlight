@@ -112,10 +112,13 @@ class Addon(val descriptor: JSONObject) {
         return path.removeSuffix(".json") + "/" + extras.entries.joinToString("&") { (k, v) -> "$k=${Uri.encode(v)}" } + ".json"
     }
 
-    /** The catalogs that can be searched for a film or a show, as Stremio's catalog protocol specifies. */
+    /**
+     * The catalogs that can be searched for a film or a show, as Stremio's catalog protocol specifies. Some add-ons have
+     * their own for anime, of the type "anime", "anime.movie" or "anime.series"; what's in those are films and shows too.
+     */
     private val searchable = manifest.optJSONArray("catalogs").objects()
         .filter { c ->
-            c.optString("type") in listOf("movie", "series") &&
+            (searchKind(c.optString("type")) != null || isAnime(c)) &&
                 "search" in (c.optJSONArray("extraRequired").strings() + c.optJSONArray("extraSupported").strings() +
                     c.optJSONArray("extra").objects().map { it.optString("name") }) &&
                 c.optJSONArray("extraRequired").strings().all { it == "search" } &&
@@ -126,15 +129,24 @@ class Addon(val descriptor: JSONObject) {
     /** Whether it can be asked for a title by its name. */
     val searches get() = searchable.isNotEmpty()
 
-    /** Asks all of them. */
+    private fun isAnime(catalog: JSONObject) = catalog.optString("type").substringBefore('.').equals("anime", ignoreCase = true)
+
+    /** Whether it has a search of its own for anime, next to that for films and shows. */
+    val searchesAnime get() = searchable.any(::isAnime) && !onlyAnime
+
+    /** Whether anime is all it can search. */
+    val onlyAnime get() = searches && searchable.all(::isAnime)
+
+    /** Asks for films and shows, without waiting for a search that's only for anime unless there's nothing else. */
     fun search(query: String): List<Meta> = searchCatalogs(query).let { (titles, failure) ->
         if (titles.isEmpty() && failure != null) throw failure
         titles
     }
 
-    internal fun searchCatalogs(query: String): Pair<List<Meta>, Throwable?> {
+    /** [anime]: the search that's only for anime ([searchesAnime]), which often takes longer. */
+    internal fun searchCatalogs(query: String, anime: Boolean = false): Pair<List<Meta>, Throwable?> {
         require(query.isNotBlank())
-        val catalogs = searchable
+        val catalogs = if (searchesAnime) searchable.filter { isAnime(it) == anime } else searchable
         val deadline = System.currentTimeMillis() + SEARCH_TIMEOUT_MS
         fun fetch(c: JSONObject): List<Meta> {
             val path = url(arrayOf("catalog", c.getString("type"), c.getString("id"))).removeSuffix(".json")
@@ -142,7 +154,10 @@ class Addon(val descriptor: JSONObject) {
             val answer = JSONObject(Http.get(searchUrl, timeoutMs = SEARCH_TIMEOUT_MS, strict = true))
             // Translation waits at most 1.5 s, and never past the search's own deadline: English results beat none.
             val budget = minOf(1_500L, deadline - System.currentTimeMillis() - 300).coerceAtLeast(0)
-            return answer.getJSONArray("metas").objects().inLanguage(budgetMs = budget).metas()
+            val titles = answer.getJSONArray("metas").objects()
+            // A title says itself whether it's a film or a show; when it only says "anime.movie", its kind is meant.
+            for (t in titles) (searchKind(t.optString("type")) ?: searchKind(c.getString("type")))?.let { t.put("type", it) }
+            return titles.inLanguage(budgetMs = budget).metas()
         }
         val completion = ExecutorCompletionService<Pair<Int, Result<List<Meta>>>>(catalogSearchPool)
         val pending = catalogs.mapIndexed { index, catalog -> completion.submit { index to runCatching { fetch(catalog) } } }
@@ -237,6 +252,9 @@ class Addon(val descriptor: JSONObject) {
         const val STREAM_WAIT = 45_000 // ms
     }
 }
+
+/** "movie" or "series", also for a type that only narrows one of them down ("anime.movie"); null for any other. */
+internal fun searchKind(type: String): String? = type.substringAfterLast('.').lowercase(Locale.ROOT).takeIf { it == "movie" || it == "series" }
 
 /**
  * A title's details from the first add-on, in the account's order, that has them, as Stremio's apps do: one that fails

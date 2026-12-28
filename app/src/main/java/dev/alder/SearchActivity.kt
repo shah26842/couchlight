@@ -695,8 +695,10 @@ class SearchActivity : Screen() {
                 FailureLog.record(FailureLog.Operation.SEARCH, failure)
                 return@background say(failureMessage(R.string.search_unavailable, failure, source = "Stremio")) { search(query, by, failure) }
             }
-            val answers = arrayOfNulls<List<Meta>>(addons.size)
-            val failures = arrayOfNulls<Failure>(addons.size)
+            // A search for anime alone is a question of its own: the other titles don't wait for it.
+            val asks = addons.map { it to it.onlyAnime } + addons.filter { it.searchesAnime }.map { it to true }
+            val answers = arrayOfNulls<List<Meta>>(asks.size)
+            val failures = arrayOfNulls<Failure>(asks.size)
             var completed = 0
             var finished = false
             var patient = true
@@ -709,11 +711,12 @@ class SearchActivity : Screen() {
             var asking = false
             var waiting = false
             lateinit var update: () -> Unit
-            fun found() = (predicted + searchAnswersInAddonOrder(answers))
+            fun of(anime: Boolean) = searchAnswersInAddonOrder(Array(asks.size) { i -> answers[i].takeIf { asks[i].second == anime } })
+            fun found() = withAnime(query, predicted + of(anime = false), of(anime = true))
                 .filter { it.type == "movie" || it.type == "series" }
                 .filterNot { isAddonMessage(it.name) }
                 .distinctBy { it.type to it.id }
-            fun settled() = finished || completed == addons.size
+            fun settled() = finished || completed == asks.size
             // A description, not a name: Gemini knows what it means, or else what comes closest without it.
             fun describe() {
                 val found = found()
@@ -752,7 +755,7 @@ class SearchActivity : Screen() {
                 if (titles.isNotEmpty()) show(titles, endless)
                 finder.show(gemini = geminis && described.isNotEmpty())
                 if (!settled() || waiting) return@update
-                val failure = searchFailure(failures.filterNotNull(), completed, addons.size)
+                val failure = searchFailure(failures.filterNotNull(), completed, asks.size)
                 if (failure != null) FailureLog.record(FailureLog.Operation.SEARCH, failure)
                 else previous?.let { FailureLog.record(FailureLog.Operation.SEARCH, it, recovered = true) }
                 val gemini = trouble?.takeIf { it !is Tmdb.Unreachable }?.let { geminiFailure(it) + " " }.orEmpty()
@@ -786,9 +789,9 @@ class SearchActivity : Screen() {
             main.postDelayed({ if (!isDestroyed && token == request) { describe(); update() } }, DESCRIBE_AFTER)
             main.postDelayed({ if (!isDestroyed && token == request) { patient = false; update() } }, PATIENCE)
             val sofar = predicted.toMutableList()
-            addons.forEachIndexed { index, addon ->
+            asks.forEachIndexed { index, (addon, anime) ->
                 searchTasks += searchPool.submit {
-                    val answer = runCatching { addon.searchCatalogs(query) }
+                    val answer = runCatching { addon.searchCatalogs(query, anime) }
                     answer.getOrNull()?.let { (titles, _) ->
                         // Before they're shown, so the two rows don't change places later. The movie may come from one add-on, the show from another.
                         WellKnown.compare(query, synchronized(sofar) { sofar += titles.filter { it.type == "movie" || it.type == "series" }; sofar.toList() })

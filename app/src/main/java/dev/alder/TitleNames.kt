@@ -106,6 +106,13 @@ private fun postersFirst(query: String, titles: List<Meta>, hasPoster: (Meta) ->
 
 private fun sharesWord(query: String, title: String) = searchWords(query).filter { it.length > 2 }.toSet().let { words -> searchWords(title).any { it in words } }
 
+/**
+ * What was [found], and behind it what a search for [anime] brought. That one always answers with something: once a title
+ * carries the name, only the anime that carry it too are meant.
+ */
+internal fun withAnime(query: String, found: List<Meta>, anime: List<Meta>): List<Meta> =
+    found + if (carriesName(query, found)) anime.filter { carriesName(query, listOf(it)) } else anime
+
 /** Whether [query] is the name, or the start of the name, of a title that was found. */
 internal fun carriesName(query: String, found: List<Meta>) =
     found.any { namesTitle(query, it.name) } || predictTitles(query, found) { it.name }.isNotEmpty()
