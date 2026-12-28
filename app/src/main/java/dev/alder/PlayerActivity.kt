@@ -65,9 +65,8 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/** What the player says under a show's name: "S1 E3  ·  2019", the year this episode came out, when it's known. */
-internal fun episodeLine(video: Video): String = listOfNotNull("S${video.season} E${video.episode}",
-    video.released?.take(4)?.takeIf { it.matches(Regex("\\d{4}")) }).joinToString("  ·  ")
+/** The year this episode came out, when it's known. */
+internal fun episodeYear(video: Video): String? = video.released?.take(4)?.takeIf { it.matches(Regex("\\d{4}")) }
 
 internal fun lowerSourceHeight(height: Int): Int? = listOf(1080, 720, 480).firstOrNull { it < height }
 /** The episodes of the season that [videoId] is in, as far as they have aired; none when it isn't in [videos]. */
@@ -559,7 +558,7 @@ class PlayerActivity : Screen() {
         }
         skipNote = text("", BODY, bold = true).onArt().apply {
             setPadding(dp(22), dp(12), dp(22), dp(12))
-            background = glass(10)
+            background = face(false, 10) // as Skip intro
             visibility = View.GONE
         }
         if (!isTrailer) fetchSegments()
@@ -597,9 +596,12 @@ class PlayerActivity : Screen() {
                 if (episodic && nextVideo() == null) lookForNext()
             }
             val episode = if (isTrailer) null else m.videos.firstOrNull { it.id == videoId }
-            pauseTitle.text = episode?.title?.takeIf { it.isNotBlank() } ?: m.name
-            subtitle.text = if (isTrailer) getString(R.string.action_trailer) else episode?.let(::episodeLine) ?: m.year.orEmpty()
+            if (!isTrailer) nameEpisode(episode?.let { e -> e.title.ifBlank { getString(R.string.episode_number, e.episode) } })
+            subtitle.text = episode?.let { "S${it.season} E${it.episode}" }.orEmpty()
+            yearBadge.text = if (isTrailer) "" else (if (episode != null) episodeYear(episode) else m.year).orEmpty()
+            yearBadge.visibility = if (yearBadge.text.isEmpty()) View.GONE else View.VISIBLE
             if (!started) titleCard.load(m.logo ?: Images.logoFor(m.id))
+            loadLogo(m.logo ?: Images.logoFor(m.id))
             showNeighbours(m)
         }
 
@@ -1529,8 +1531,8 @@ class PlayerActivity : Screen() {
     }
 
     private fun showNeighbours(m: Meta) {
-        nextCell.visibility = if (isTrailer || nextVideo() == null) View.INVISIBLE else View.VISIBLE
-        episodesCell.visibility = if (isTrailer || seasonEpisodes(m.videos, videoId).size < 2) View.INVISIBLE else View.VISIBLE
+        nextCell.visibility = if (isTrailer || nextVideo() == null) View.GONE else View.VISIBLE
+        episodesCell.visibility = if (isTrailer || seasonEpisodes(m.videos, videoId).size < 2) View.GONE else View.VISIBLE
     }
 
     private fun stalled() {
@@ -1607,6 +1609,14 @@ class PlayerActivity : Screen() {
         finish()
     }
 
+    /** The next episode's window, from when the credits start. */
+    private fun offerNext() {
+        val duration = player.duration
+        val due = duration > 0 && player.currentPosition >= UpNext.at(duration, outroAt) && !upNextDismissed && options.visibility != View.VISIBLE
+        if (!due) withdraw(upNextPanel) // also when the viewer went back
+        else if (upNextPanel.visibility != View.VISIBLE && scrubTo < 0 && (shown || player.isPlaying)) showUpNext()
+    }
+
     private fun showUpNext() {
         if (episodic && !plausibleEpisode(player.duration)) return
         if (stopAfter || stillPanel.visibility == View.VISIBLE) return // Sleep: After this episode
@@ -1620,10 +1630,15 @@ class PlayerActivity : Screen() {
         }
         playNextButton = playNext
         val about = column(Gravity.START).apply {
-            addView(text(next.title.ifBlank { getString(R.string.episode_number, next.episode) }, SERIF_TITLE, serif = true).onArt()
+            addView(text(next.title.ifBlank { getString(R.string.episode_number, next.episode) }, SERIF_NAME, serif = true).onArt()
                 .apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END })
-            addView(text("S${next.season} E${next.episode}", SMALL, color = TEXT_2).onArt(), wrap().apply { topMargin = dp(5) })
+            addView(text("S${next.season} E${next.episode}", SMALL, color = TEXT_2).onArt(), wrap().apply { topMargin = dp(3) })
         }
+        val hide = pill(R.string.tab_hide).apply {
+            asOffer(BUTTON_H / 2)
+            setOnClickListener { dismissUpNext() }
+        }
+        hideNextButton = hide
         val still = ImageView(this).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
             background = rounded(GLASS, CARD_RADIUS)
@@ -1631,20 +1646,24 @@ class PlayerActivity : Screen() {
             clipToOutline = true
         }
         val content = column(Gravity.START).apply {
-            setPadding(dp(14), dp(14), dp(18), dp(14))
+            setPadding(dp(12), dp(12), dp(16), dp(12))
             // Video can't be frosted: a dark base under the glass keeps it readable over white end cards.
             background = videoGlass(14)
             addView(LinearLayout(context).apply {
                 gravity = Gravity.CENTER_VERTICAL
-                addView(still, LinearLayout.LayoutParams(dp(STILL_W), dp(STILL_W * 9 / 16)).apply { marginEnd = dp(14) })
+                addView(still, LinearLayout.LayoutParams(dp(NEXT_STILL_W), dp(NEXT_STILL_W * 9 / 16)).apply { marginEnd = dp(14) })
                 addView(about, LinearLayout.LayoutParams(0, -2, 1f))
             }, LinearLayout.LayoutParams(-1, -2))
-            addView(playNext, wrap().apply { topMargin = dp(14) })
+            addView(LinearLayout(context).apply {
+                addView(playNext, wrap())
+                addView(hide, wrap().apply { marginStart = dp(8) })
+            }, wrap().apply { topMargin = dp(12) })
         }
-        Images.load(next.thumbnail, still, dp(STILL_W), orElse = meta?.background, look = lookOf(next), failed = { still.visibility = View.GONE })
-        upNextPanel.addView(content, FrameLayout.LayoutParams(dp(360), -2, Gravity.BOTTOM or Gravity.END).apply {
+        Images.load(next.thumbnail, still, dp(NEXT_STILL_W), orElse = meta?.background, look = lookOf(next), failed = { still.visibility = View.GONE })
+        upNextPanel.addView(content, FrameLayout.LayoutParams(dp(310), -2, Gravity.BOTTOM or Gravity.END).apply {
             rightMargin = dp(PAD); bottomMargin = dp(if (shown) OFFER_RAISED else NEXT_LOW)
         })
+        content.alpha = 0f; content.enter(FOCUS_MS).alpha(1f).start()
         upNextPanel.visibility = View.VISIBLE
         offeredAt = android.os.SystemClock.uptimeMillis()
         if (!shown) playNext.requestFocus()
@@ -1653,6 +1672,7 @@ class PlayerActivity : Screen() {
     // Skip intro and the next episode are offers: in the corner, OK takes them. With the controls up they are two buttons
     // more, above the seek bar: OK stays with what the remote is on, and Up from the bar leads to them.
     private var playNextButton: TextView? = null
+    private var hideNextButton: TextView? = null
     private var offeredAt = 0L // since when OK takes the offer
 
     private fun offer(): View? = if (upNextPanel.visibility == View.VISIBLE) playNextButton else skip.takeIf { it.visibility == View.VISIBLE }
@@ -1671,7 +1691,11 @@ class PlayerActivity : Screen() {
         setOnFocusChangeListener { _, focused -> paint(focused) }
         setOnKeyListener { _, code, event ->
             if (!shown || code !in ARROWS) return@setOnKeyListener false
-            if (code == KeyEvent.KEYCODE_DPAD_DOWN && event.action == KeyEvent.ACTION_DOWN) bar.requestFocus()
+            if (event.action == KeyEvent.ACTION_DOWN) when (code) {
+                KeyEvent.KEYCODE_DPAD_DOWN -> bar.requestFocus()
+                KeyEvent.KEYCODE_DPAD_RIGHT -> if (this === playNextButton) hideNextButton?.requestFocus()
+                KeyEvent.KEYCODE_DPAD_LEFT -> if (this === hideNextButton) playNextButton?.requestFocus()
+            }
             true
         }
     }
@@ -1707,9 +1731,10 @@ class PlayerActivity : Screen() {
     private fun lookOf(video: Video) =
         if (Settings.blurThumbnails(this) && video.id !in Library.watched(item, meta?.videos.orEmpty())) Images.blurred else null
 
+    /** No next episode by itself any more. The controls still have their button for it. */
     private fun dismissUpNext() {
         upNextDismissed = true
-        upNextPanel.visibility = View.GONE
+        withdraw(upNextPanel)
     }
 
     /** This season's episodes in the shared glass list with their pictures, the one playing ticked and focused; picking
@@ -1881,12 +1906,11 @@ class PlayerActivity : Screen() {
             return super.dispatchKeyEvent(event)
         }
         val ok = event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER || event.keyCode == KeyEvent.KEYCODE_ENTER
+        // Back isn't for what's over the picture: it leaves the player, as always.
         if (upNextPanel.visibility == View.VISIBLE && !shown) {
-            if (event.keyCode == KeyEvent.KEYCODE_BACK) {
-                if (event.action == KeyEvent.ACTION_DOWN) {
-                    wakeKey = KeyEvent.KEYCODE_BACK
-                    dismissUpNext()
-                }
+            val hide = hideNextButton
+            if (hide != null && (event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT || event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT && hide.isFocused)) {
+                if (event.action == KeyEvent.ACTION_DOWN) (if (event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) hide else playNextButton)?.requestFocus()
                 return true
             }
             if (ok && !tooSoon(event)) return super.dispatchKeyEvent(event) // any other button brings up the controls
@@ -1925,7 +1949,7 @@ class PlayerActivity : Screen() {
             return true
         }
         // Undo, while the note says the intro was skipped: OK plays it after all.
-        if (skipNote.visibility == View.VISIBLE && !shown && down && ok) {
+        if (skipNote.visibility == View.VISIBLE && !shown && down && ok && !tooSoon(event)) {
             main.removeCallbacks(noteTask)
             skipNote.visibility = View.GONE
             player.seekTo(undoTo)
@@ -2079,11 +2103,9 @@ class PlayerActivity : Screen() {
         val offerAt = UpNext.at(player.duration, outroAt)
         if (player.duration > 0 && position >= offerAt - 60_000 && !stillFetched) nextVideo()?.let {
             stillFetched = true
-            Images.prefetch(it.thumbnail, dp(STILL_W), look = lookOf(it))
+            Images.prefetch(it.thumbnail, dp(NEXT_STILL_W), look = lookOf(it))
         }
-        val due = player.duration > 0 && position >= offerAt && !upNextDismissed && options.visibility != View.VISIBLE
-        if (!due) withdraw(upNextPanel) // also when the viewer went back
-        else if (upNextPanel.visibility != View.VISIBLE && scrubTo < 0 && (shown || player.isPlaying)) showUpNext()
+        offerNext()
         main.postDelayed(skipTask, 500)
     }
 
@@ -2121,6 +2143,7 @@ class PlayerActivity : Screen() {
         undoTo = from
         skipNote.text = getString(if (s.isRecap) R.string.recap_skipped else R.string.intro_skipped) + "   OK"
         skipNote.visibility = View.VISIBLE
+        offeredAt = android.os.SystemClock.uptimeMillis()
         main.removeCallbacks(noteTask)
         main.postDelayed(noteTask, NOTE_SHOWN)
     }
@@ -2134,6 +2157,8 @@ class PlayerActivity : Screen() {
     private lateinit var playPause: TextView
     private lateinit var audioButton: TextView
     private lateinit var trackStatus: TextView // "English  ·  Spanish subtitles", under the bar whenever the controls are up
+    private lateinit var logo: ImageView
+    private lateinit var logoWords: TextView
     private lateinit var nextCell: FrameLayout
     private lateinit var episodesCell: FrameLayout
     private lateinit var episodesButton: TextView
@@ -2141,9 +2166,9 @@ class PlayerActivity : Screen() {
     private lateinit var pauseTitle: TextView
     private lateinit var pauseInfo: LinearLayout
     private lateinit var pauseFacts: TextView
-    private lateinit var pauseDot: TextView
+    private lateinit var yearBadge: TextView // of a film or an episode, always in the same place
     private lateinit var pauseBadges: LinearLayout
-    private lateinit var subtitle: TextView // the year or S5 E2
+    private lateinit var subtitle: TextView // S5 E2
     private val buttonLabels = mutableMapOf<View, TextView>()
     private var shown = false
     private var wakeKey = 0
@@ -2175,25 +2200,41 @@ class PlayerActivity : Screen() {
         if (shown) updateProgress()
     }
 
+    /** What's playing below its show: [title], or nothing for a film, whose name is in the row of buttons already. */
+    private fun nameEpisode(title: String?) {
+        pauseTitle.text = title ?: intent.getStringExtra("name").orEmpty()
+        pauseTitle.visibility = if (title == null) View.GONE else View.VISIBLE
+    }
+
+    /** The logo at [url] in the row of buttons, as large as its shape allows there, or the name in words. */
+    private fun loadLogo(url: String?) {
+        if (logo.visibility == View.VISIBLE) return
+        Images.load(url, logo, SearchLook(this).of(SearchLook.LOGO_W), look = SearchLook.lightLogo, failed = { logoWords.visibility = View.VISIBLE }) {
+            val shape = logo.drawable?.let { it.intrinsicWidth / it.intrinsicHeight.toFloat() } ?: return@load
+            val width = minOf(LOGO_MOST.toFloat(), LOGO_H * shape)
+            logo.layoutParams = logo.layoutParams.apply { this.width = dp(width.roundToInt()); height = dp((width / shape).roundToInt()) }
+            logoWords.visibility = View.GONE
+            logo.visibility = View.VISIBLE
+        }
+    }
+
     private fun buildControls(): FrameLayout {
-        val name = intent.getStringExtra("name").orEmpty()
-        pauseTitle = text(intent.getStringExtra("episode")?.substringAfter("  ·  ", "")?.takeIf { it.isNotBlank() }
-            ?: name, SERIF_HERO, serif = true).onArt().apply {
+        pauseTitle = text("", SERIF_TITLE, serif = true).onArt().apply {
             maxLines = 1; ellipsize = TextUtils.TruncateAt.END
         }
-        subtitle = text(if (isTrailer) getString(R.string.action_trailer) else intent.getStringExtra("episode")?.substringBefore("  ·  ").orEmpty(), SMALL, color = TEXT_2).onArt()
+        nameEpisode(if (isTrailer) getString(R.string.action_trailer) else intent.getStringExtra("episode")?.substringAfter("  ·  ", "")?.takeIf { it.isNotBlank() })
+        subtitle = text(if (isTrailer) "" else intent.getStringExtra("episode")?.substringBefore("  ·  ").orEmpty(), SMALL, color = TEXT_2).onArt()
         pauseFacts = text(if (sources.isEmpty() && !isTrailer) getString(R.string.finding_sources) else "", SMALL, color = TEXT_2).onArt()
-        pauseDot = text(DOT, SMALL, color = TEXT_2).onArt().apply { visibility = View.GONE }
+        yearBadge = badgeView("").apply { visibility = View.GONE }
         pauseBadges = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         val pauseMetaRow = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            addView(pauseFacts, wrap())
-            addView(pauseDot, wrap())
+            addView(yearBadge, LinearLayout.LayoutParams(-2, dp(20)).apply { marginEnd = dp(6) })
             addView(pauseBadges, wrap())
         }
-        pauseInfo = column(Gravity.START).apply {
-            addView(pauseTitle, LinearLayout.LayoutParams(dp(640), -2))
-            addView(pauseMetaRow, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(6) })
+        pauseInfo = column(Gravity.START or Gravity.CENTER_VERTICAL).apply {
+            addView(pauseTitle, LinearLayout.LayoutParams(dp(640), -2).apply { bottomMargin = dp(2) })
+            addView(pauseFacts, wrap())
         }
         refreshBadges()
 
@@ -2214,6 +2255,7 @@ class PlayerActivity : Screen() {
             setOnFocusChangeListener { _, focused ->
                 if (!focused) setChapterSnapMode(false)
                 invalidate()
+                if (shown) updateProgress() // its chapter comes and goes with it, not half a second later
             }
             setOnClickListener {
                 if (chapterSnapMode) {
@@ -2294,7 +2336,8 @@ class PlayerActivity : Screen() {
         }
         val nextButton = button(getString(R.string.player_next_episode), R.drawable.ic_next_episode) { playNext() }
         episodesButton = button(getString(R.string.action_episodes), R.drawable.ic_episodes) { openEpisodes() }
-        // Like and Not for me: a filled thumb shows which one is set.
+        // Like and Not for me: a filled thumb shows which one is set. They say what they're about, for in an episode they
+        // could be taken for that episode's.
         val profile = Profiles.active(this)?.takeIf { it.authKey == authKey && (type == "movie" || type == "series") }
         val thumbs = mutableListOf<Pair<TextView, () -> Unit>>()
         fun thumb(like: Boolean, words: Int, undo: Int, icon: Int, iconOn: Int): TextView {
@@ -2318,12 +2361,13 @@ class PlayerActivity : Screen() {
             thumbs += button to ::paint
             return button
         }
-        val likeButton = thumb(true, R.string.action_like, R.string.action_undo_like, R.drawable.ic_like, R.drawable.ic_like_on)
-        val notForMeButton = thumb(false, R.string.action_not_for_me, R.string.action_undo_not_for_me, R.drawable.ic_not_for_me, R.drawable.ic_not_for_me_on)
-        // Only a show has these two, but they keep their places, so Play stays in the middle.
-        nextCell = buttonCell(nextButton).apply { visibility = View.INVISIBLE }
-        episodesCell = buttonCell(episodesButton).apply { visibility = View.INVISIBLE }
-        // Play is in the middle, between Episodes and Next; the thumbs line up with the right end of the timeline, the rest with its left end.
+        val film = type == "movie"
+        val likeButton = thumb(true, if (film) R.string.player_like_movie else R.string.player_like_show, R.string.action_undo_like, R.drawable.ic_like, R.drawable.ic_like_on)
+        val notForMeButton = thumb(false, if (film) R.string.player_movie_not_for_me else R.string.player_show_not_for_me, R.string.action_undo_not_for_me, R.drawable.ic_not_for_me, R.drawable.ic_not_for_me_on)
+        episodesCell = buttonCell(episodesButton).apply { visibility = View.GONE }
+        nextCell = buttonCell(nextButton).apply { visibility = View.GONE }
+        // Play is alone in the middle. At the left is the title, with the thumbs next to it, for they are about all of it.
+        // The rest is at the right, what's used most the nearest: one press from Play.
         fun side(edge: Int, vararg cells: View) = LinearLayout(this).apply {
             clipChildren = false // a focused button's label is wider than its cell
             clipToPadding = false
@@ -2331,34 +2375,41 @@ class PlayerActivity : Screen() {
             cells.forEach { addView(it) }
             layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
         }
+        logo = ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_CENTER; visibility = View.GONE }
+        logoWords = text(intent.getStringExtra("name").orEmpty(), SERIF_NAME, serif = true).onArt().apply {
+            maxLines = 2; ellipsize = TextUtils.TruncateAt.END; maxWidth = dp(LOGO_MOST); visibility = View.GONE
+        }
+        val title = FrameLayout(this).apply {
+            addView(logo, FrameLayout.LayoutParams(dp(LOGO_MOST), dp(LOGO_H), Gravity.CENTER_VERTICAL))
+            addView(logoWords, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER_VERTICAL))
+            layoutParams = LinearLayout.LayoutParams(-2, dp(50)).apply { marginStart = dp(CELL_SIDE); marginEnd = dp(22 - CELL_SIDE) }
+        }
+        val rated = !isTrailer && profile != null
         val buttons = LinearLayout(this).apply {
             clipChildren = false
             clipToPadding = false
             gravity = Gravity.CENTER_HORIZONTAL or Gravity.TOP
             val inset = dp(PAD - CELL_SIDE)
             setPadding(inset, 0, inset, 0)
-            if (!isTrailer) addView(side(Gravity.START, buttonCell(streamButton, edge = Gravity.START), buttonCell(audioButton)))
-            if (!isTrailer) addView(episodesCell)
+            addView(if (rated) side(Gravity.START, title, buttonCell(likeButton), buttonCell(notForMeButton)) else side(Gravity.START, title))
             addView(buttonCell(playPause, true))
-            if (!isTrailer) addView(nextCell)
-            if (!isTrailer) addView(if (profile == null) side(Gravity.END) else
-                side(Gravity.END, buttonCell(likeButton), buttonCell(notForMeButton, edge = Gravity.END)))
+            addView(if (isTrailer) side(Gravity.END) else side(Gravity.END, buttonCell(audioButton), episodesCell, nextCell, buttonCell(streamButton, edge = Gravity.END)))
         }
-        for (button in listOf(streamButton, audioButton, episodesButton, playPause, nextButton, likeButton, notForMeButton))
-            button.nextFocusUpId = bar.id
+        for (button in listOf(streamButton, audioButton, episodesButton, nextButton, playPause, likeButton, notForMeButton)) button.nextFocusUpId = bar.id
         playPause.id = View.generateViewId()
         bar.nextFocusDownId = playPause.id
+        loadLogo(intent.getStringExtra("logo") ?: Images.logoFor(metaId))
         return FrameLayout(this).apply {
             visibility = View.GONE
             alpha = 0f
             addView(View(context).apply {
                 background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                    intArrayOf(0x990E0C0A.toInt(), 0x000E0C0A))
-            }, FrameLayout.LayoutParams(-1, dp(120), Gravity.TOP))
+                    intArrayOf(0xBF0E0C0A.toInt(), 0x730E0C0A, 0x000E0C0A))
+            }, FrameLayout.LayoutParams(-1, dp(150), Gravity.TOP))
             addView(View(context).apply {
                 background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
                     intArrayOf(0xBF0E0C0A.toInt(), 0x590E0C0A, 0x000E0C0A))
-            }, FrameLayout.LayoutParams(-1, dp(220), Gravity.BOTTOM))
+            }, FrameLayout.LayoutParams(-1, dp(200), Gravity.BOTTOM))
             addView(TextClock(this@PlayerActivity).apply {
                 format12Hour = TIME; format24Hour = TIME
                 textSize = BODY; setTextColor(TEXT); typeface = text("", BODY).typeface
@@ -2370,8 +2421,12 @@ class PlayerActivity : Screen() {
             addView(endTime, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply {
                 topMargin = dp(54); rightMargin = dp(PAD)
             })
-            addView(pauseInfo, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.START).apply {
-                leftMargin = dp(PAD); bottomMargin = dp(178)
+            // Level with the middle of the clock and the end time, across from them.
+            addView(pauseInfo, FrameLayout.LayoutParams(-2, dp(64), Gravity.TOP or Gravity.START).apply {
+                leftMargin = dp(PAD); topMargin = dp(20)
+            })
+            addView(pauseMetaRow, FrameLayout.LayoutParams(-2, dp(20), Gravity.BOTTOM or Gravity.START).apply {
+                leftMargin = dp(PAD); bottomMargin = dp(OFFER_RAISED) // clear of the chapter's name
             })
             addView(chapterPill, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.START).apply {
                 leftMargin = dp(PAD); bottomMargin = dp(147)
@@ -2518,8 +2573,8 @@ class PlayerActivity : Screen() {
             placeSubtitles() // to the top, clear of the title, seek bar and buttons
             controls.visibility = View.VISIBLE
             controls.enter(FOCUS_MS).alpha(1f).start()
+            (focus ?: playPause).requestFocus() // first, for the bar gets it by itself and would flash its chapter
             updateProgress()
-            (focus ?: playPause).requestFocus()
         } else focus?.requestFocus()
         if (player.playWhenReady) main.postDelayed(hideTask, HIDE)
     }
@@ -2582,7 +2637,6 @@ class PlayerActivity : Screen() {
             pauseFacts.text = subtitle.text
             endTime.text = playerEndTime(end, isTrailer, live, getString(R.string.player_ends_at))
             pauseFacts.visibility = if (pauseFacts.text.isEmpty()) View.GONE else View.VISIBLE
-            pauseDot.visibility = if (pauseFacts.text.isEmpty() || pauseBadges.visibility != View.VISIBLE) View.GONE else View.VISIBLE
         }
         main.postDelayed(progressTask, 500)
     }
@@ -2680,7 +2734,7 @@ class PlayerActivity : Screen() {
 
         sheet.addView(text(R.string.player_audio_subtitles, SERIF_TITLE, serif = true), wrap())
         sheet.addView(text(listOfNotNull(pauseTitle.text.toString().takeIf { it.isNotBlank() },
-            subtitle.text.toString().takeIf { it.isNotBlank() }).joinToString(DOT),
+            subtitle.text.toString().takeIf { it.isNotBlank() }, yearBadge.text.toString().takeIf { it.isNotBlank() }).joinToString(DOT),
             SMALL, color = TEXT_2).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }, wrap().apply { topMargin = dp(4) })
 
         val tabsRow = LinearLayout(this).apply {
@@ -3600,6 +3654,9 @@ class PlayerActivity : Screen() {
         const val SKIP_LOW = PAD + 40
         const val NEXT_LOW = 68
         const val OFFER_RAISED = 178
+        const val NEXT_STILL_W = 104
+        const val LOGO_H = 44
+        const val LOGO_MOST = 150 // the widest: a wide one gets lower, so the thumbs stay clear of Play
         val ARROWS = setOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT)
         const val RESUME_SLACK = 10_000L // how far apart the saved and fresh resume points may be before it jumps
         const val SKIP = 10_000L // ms a Left/Right press on the bar moves
@@ -3607,7 +3664,7 @@ class PlayerActivity : Screen() {
         const val SKIP_SHOWN = 5_000L // ms the Skip intro pill stays for a guessed intro, whose end isn't known
         const val CELL_SIDE = 11 // dp, from the edge of its cell to a round button
         const val SUBTITLES_TOP = 84 // dp, just under the clock and the end time
-        const val NOTE_SHOWN = 7_000L // ms the "Intro skipped" note stays
+        const val NOTE_SHOWN = 3_000L // ms the "Intro skipped" note stays
         const val HIDE = 5_000L // ms the controls stay up while playing
         const val START_WAIT = 12_000L // ms for a source to show a picture before the next is tried (4K DV from debrid took 6 s)
         const val ADDON_SUB = "addon-subtitle" // the id an addon subtitle file is attached under

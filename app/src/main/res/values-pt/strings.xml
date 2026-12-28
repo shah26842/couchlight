@@ -194,6 +194,10 @@
     <string name="player_source_failed">A fonte falhou</string>
     <string name="player_try_another">Tente outra fonte</string>
     <string name="player_next_episode">Próximo episódio</string>
+    <string name="player_like_show">Gostei desta série</string>
+    <string name="player_like_movie">Gostei deste filme</string>
+    <string name="player_show_not_for_me">Esta série não é para mim</string>
+    <string name="player_movie_not_for_me">Este filme não é para mim</string>
     <string name="player_play_episode">Assistir T%1$d E%2$d</string>
     <string name="player_exit_home">Sair para o início</string>
     <string name="player_still_watching">Ainda está assistindo?</string>

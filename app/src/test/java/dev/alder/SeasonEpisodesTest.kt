@@ -1,6 +1,7 @@
 package dev.alder
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class SeasonEpisodesTest {
@@ -44,8 +45,8 @@ class SeasonEpisodesTest {
 
     @Test fun thePlayerNamesTheEpisodesYear() {
         fun video(released: String?) = Video("tt1:1:3", "Three", 1, 3, null, null, released)
-        assertEquals("S1 E3  ·  2019", episodeLine(video("2019-05-04T00:00:00.000Z")))
-        assertEquals("S1 E3", episodeLine(video(null)))
-        assertEquals("S1 E3", episodeLine(video("soon")))
+        assertEquals("2019", episodeYear(video("2019-05-04T00:00:00.000Z")))
+        assertNull(episodeYear(video(null)))
+        assertNull(episodeYear(video("soon")))
     }
 }

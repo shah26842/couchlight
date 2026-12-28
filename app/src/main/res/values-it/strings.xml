@@ -194,6 +194,10 @@
     <string name="player_source_failed">Fonte non riuscita</string>
     <string name="player_try_another">Prova un’altra fonte</string>
     <string name="player_next_episode">Episodio successivo</string>
+    <string name="player_like_show">Mi piace questa serie</string>
+    <string name="player_like_movie">Mi piace questo film</string>
+    <string name="player_show_not_for_me">Questa serie non fa per me</string>
+    <string name="player_movie_not_for_me">Questo film non fa per me</string>
     <string name="player_play_episode">Riproduci S%1$d E%2$d</string>
     <string name="player_exit_home">Torna alla Home</string>
     <string name="player_still_watching">Stai ancora guardando?</string>

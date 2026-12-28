@@ -187,6 +187,10 @@
     <string name="player_source_failed">स्रोत नहीं चला</string>
     <string name="player_try_another">कोई दूसरा स्रोत आज़माएँ</string>
     <string name="player_next_episode">अगला एपिसोड</string>
+    <string name="player_like_show">यह शो पसंद है</string>
+    <string name="player_like_movie">यह फ़िल्म पसंद है</string>
+    <string name="player_show_not_for_me">यह शो मेरे लिए नहीं</string>
+    <string name="player_movie_not_for_me">यह फ़िल्म मेरे लिए नहीं</string>
     <string name="player_play_episode">S%1$d E%2$d चलाएँ</string>
     <string name="player_exit_home">होम पर जाएँ</string>
     <string name="player_still_watching">अभी भी देख रहे हैं?</string>

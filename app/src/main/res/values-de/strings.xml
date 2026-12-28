@@ -187,6 +187,10 @@
     <string name="player_source_failed">Quelle fehlgeschlagen</string>
     <string name="player_try_another">Versuche eine andere Quelle</string>
     <string name="player_next_episode">Nächste Folge</string>
+    <string name="player_like_show">Diese Serie gefällt mir</string>
+    <string name="player_like_movie">Dieser Film gefällt mir</string>
+    <string name="player_show_not_for_me">Serie nichts für mich</string>
+    <string name="player_movie_not_for_me">Film nichts für mich</string>
     <string name="player_play_episode">S%1$d F%2$d abspielen</string>
     <string name="player_exit_home">Zur Startseite</string>
     <string name="player_still_watching">Schaust du noch?</string>

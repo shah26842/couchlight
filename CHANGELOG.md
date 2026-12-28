@@ -16,6 +16,21 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
+## 2.66
+
+### Easier to use
+
+- **A calmer player.** Play stands alone in the middle. The logo is on the left, and the other buttons are on the right, with the ones you use most first.
+- **Like the show, not the episode.** The thumbs are next to the logo now and say what they're for: **Like this show** or **Like this movie**.
+- **Hide the next episode.** The window near the end is smaller and has a **Hide** button. Press it, and nothing starts by itself. **Next episode** is always among the buttons.
+- **The name out of the way.** An episode's name is at the top left, across from the clock. The year is with the labels above the timeline, for movies and shows alike.
+- **Back always leaves.** Back takes you out of the player, also while **Skip intro** or the next episode is offered. Only the controls or an open list close first.
+- **A shorter Undo.** After an intro was skipped, **Undo** shows for 3 seconds instead of 7.
+
+### Fixes
+
+- **Small fixes in the player:** a chapter's name no longer flashes when the controls come up, and an OK pressed just as an intro is skipped no longer brings it back.
+
 ## 2.65
 
 ### Easier to use

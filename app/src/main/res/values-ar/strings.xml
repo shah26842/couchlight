@@ -216,6 +216,10 @@
     <string name="player_source_failed">تعذّر تشغيل المصدر</string>
     <string name="player_try_another">جرّب مصدرًا آخر</string>
     <string name="player_next_episode">الحلقة التالية</string>
+    <string name="player_like_show">أعجبني هذا المسلسل</string>
+    <string name="player_like_movie">أعجبني هذا الفيلم</string>
+    <string name="player_show_not_for_me">هذا المسلسل لا يناسبني</string>
+    <string name="player_movie_not_for_me">هذا الفيلم لا يناسبني</string>
     <string name="player_play_episode">تشغيل الموسم %1$d، الحلقة %2$d</string>
     <string name="player_exit_home">الخروج إلى الرئيسية</string>
     <string name="player_still_watching">هل ما زلت تشاهد؟</string>
