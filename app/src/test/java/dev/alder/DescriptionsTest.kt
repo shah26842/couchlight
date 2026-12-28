@@ -53,6 +53,12 @@ class DescriptionsTest {
         assertTrue(genresIn("the one with the red car", film).isEmpty())
     }
 
+    @Test fun aMovieIsNotTheGenreTvMovie() {
+        val genres = listOf(10770 to "TV Movie", 35 to "Comedy", 10767 to "Talk Show")
+        assertEquals(listOf(35), genresIn("a funny movie", genres))
+        assertEquals(listOf(35), genresIn("a funny show", genres))
+    }
+
     @Test fun whatIsntWantedIsNoGenre() {
         assertTrue(genresIn("a movie under two hours, nothing scary", film).isEmpty())
         assertEquals(listOf(35), genresIn("nothing scary, just something funny", film))

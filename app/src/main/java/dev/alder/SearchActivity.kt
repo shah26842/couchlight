@@ -79,7 +79,7 @@ class SearchActivity : Screen() {
 
     private val searchTasks = mutableListOf<Future<*>>()
     private var request = 0
-    private var popular = emptyList<Meta>()
+    @Volatile private var popular = emptyList<Meta>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -129,6 +129,8 @@ class SearchActivity : Screen() {
         // The posters of last time are there at once; today's are for the next time.
         wall.show(store.getString(wallKey(), "").orEmpty().split("\n").filter { it.isNotBlank() }.sortedByDescending { Images.copy(it) != null })
         loadPopular()
+        loadWatched()
+        WellKnown.prepare(sortNames)
         if (!canListen()) {
             switch.visibility = View.GONE // a TV without speech recognition only types
             open(Mode.TYPE)
@@ -170,7 +172,8 @@ class SearchActivity : Screen() {
     override fun onDestroy() {
         voice?.stop()
         stopSearch()
-        lookup?.cancel(true)
+        WellKnown.leave(sortNames)
+        stopLooking()
         super.onDestroy()
     }
 
@@ -243,7 +246,7 @@ class SearchActivity : Screen() {
     }
 
     private var prompt = ""
-    private var watched: List<Meta>? = null // the latest first
+    @Volatile private var watched: List<Meta>? = null // the latest first
 
     /**
      * Another question and other examples than last time. The question goes with the time of day, and one example is
@@ -277,18 +280,34 @@ class SearchActivity : Screen() {
         val general = if (Gemini.isReady) lines(R.array.speak_examples) else listOf(getString(R.string.speak_names))
         fun examples(titles: List<Meta>) = show(speakExamples(general, lines(R.array.speak_examples_like),
             titles.map { it.name }.filter { it.length <= LONGEST_TITLE }.distinct().take(WATCHED), shown, random).also(::keep))
-        watched?.let { return examples(it) }
         examples.removeAllViews()
-        val profile = Profiles.active(this) ?: return examples(emptyList())
+        watched?.let(::examples) ?: run { onWatched = ::examples }
+    }
+
+    private var onWatched: ((List<Meta>) -> Unit)? = null
+
+    /** What the viewer has watched, from the library that's saved on this TV: for the examples, and names to suggest. */
+    private fun loadWatched() {
+        val profile = Profiles.active(this)
         background({
+            profile ?: return@background emptyList<Meta>()
             val notForMe = Library.savedNotForMe(this, profile.id)
             Stremio.savedLibrary(profile.authKey).orEmpty()
                 .filter { (it.optString("type") == "movie" || it.optString("type") == "series") && it.optString("_id") !in notForMe }
                 .mapNotNull { item -> item.optJSONObject("state")?.text("lastWatched")?.let { it to item } }
                 .sortedByDescending { it.first }.mapNotNull { (_, item) ->
-                    item.text("name")?.let { Meta(org.json.JSONObject().put("id", item.optString("_id")).put("type", item.optString("type")).put("name", it)) }
-                }
-        }) { found -> examples(found.getOrDefault(emptyList()).also { watched = it }) }
+                    item.text("name")?.let {
+                        Meta(org.json.JSONObject().put("id", item.optString("_id")).put("type", item.optString("type")).put("name", it)
+                            .putOpt("poster", item.text("poster")).putOpt("releaseInfo", item.text("year")))
+                    }
+                }.also { watched = it; known.sort() }
+        }) { found ->
+            val titles = found.getOrDefault(emptyList())
+            watched = titles
+            onWatched?.invoke(titles)
+            onWatched = null
+            predict()
+        }
     }
 
     /** The words as they're heard, or the question, in the largest letters that leave room for what's below. */
@@ -407,10 +426,20 @@ class SearchActivity : Screen() {
     private lateinit var recentRow: LinearLayout
     private lateinit var recentHint: TextView
     private var typed = ""
-    private var known = emptyList<Meta>() // every title the predictions have seen, the latest answer first
+    private val known = Names(WellKnown::fame) { popular + WellKnown.titles + watched.orEmpty() } // the library often leaves the year out
+    private val sortNames = { known.sort(); main.post { if (!isDestroyed) predict() }; Unit } // for another thread
     private val answered = mutableSetOf<String>()
-    private var lookup: Future<*>? = null
+    private val lookups = mutableListOf<Future<*>>()
+    private var looking: Looking? = null
+    private var canSearch = true // whether there's an add-on that offers search
     private val ask = Runnable { lookUp(typed.trim()) }
+
+    /** What the add-ons say to the letters typed last: how many are still to answer, how many did, and what went wrong. */
+    private class Looking(val query: String) {
+        var open = 1
+        var answers = 0
+        var failure: Failure? = null
+    }
 
     private fun typePane() = FrameLayout(this).apply {
         line = TypedLine(look)
@@ -433,42 +462,66 @@ class SearchActivity : Screen() {
     private fun type(text: String) {
         typed = text.trimStart().replace(Regex(" {2,}"), " ").take(LONGEST)
         main.removeCallbacks(ask)
-        lookup?.cancel(true)
+        stopLooking()
         predict()
         if (typed.isNotBlank() && typed.trim() !in answered) main.postDelayed(ask, TYPING_PAUSE)
     }
 
-    /** Asks Stremio's own catalog, which finds a title from half its name, and in the viewer's language. */
+    /** What waits to be asked isn't any more. A question that's on its way may finish: its titles often fit the next letters too. */
+    private fun stopLooking() {
+        lookups.forEach { it.cancel(false) }
+        lookups.clear()
+        looking = null
+    }
+
+    /**
+     * Asks the add-ons that offer search, whichever are installed, except those that take too long for it ([Pace]). Each
+     * adds its titles as soon as it answers.
+     */
     private fun lookUp(query: String) {
-        lookup = searchPool.submit {
-            fun show(titles: List<Meta>, lead: String?, failure: Failure? = null) = main.post {
-                if (isDestroyed) return@post
-                if (failure == null) {
-                    answered += query
-                    known = (inTurn(titles, lead) + known).distinctBy { it.type to it.id }.take(KNOWN)
-                }
-                if (query == typed.trim() && !(lead != null && names.hasFocus())) predict(failure)
+        val now = Looking(query)
+        looking = now
+        lookups += searchPool.submit {
+            val loaded = runCatching { Stremio.savedAddons(authKey.orEmpty()) ?: Stremio.addons(authKey.orEmpty()) }
+            val able = loaded.getOrDefault(emptyList()).filter { it.searches }.associateBy { it.transportUrl }
+            val quick = Pace.ofAddons.toAsk(able.keys.toList())
+            main.post {
+                if (isDestroyed || looking !== now) return@post
+                canSearch = loaded.isFailure || able.isNotEmpty()
+                now.open += quick.size
+                for (url in quick) lookups += searchPool.submit { lookUp(now, able.getValue(url)) }
+                heard(now, answered = !canSearch, loaded.exceptionOrNull()?.let(::failureOf))
             }
-            runCatching {
-                val addons = Stremio.savedAddons(authKey.orEmpty()) ?: Stremio.addons(authKey.orEmpty())
-                val catalog = addons.firstOrNull { it.id == CINEMETA } ?: addons.first { it.official }
-                val titles = catalog.search(query).filterNot { isAddonMessage(it.name) }
-                show(titles, null) // at once; which of the movie and the show is better known takes another question
-                val lead = lead(query, titles, catalog)
-                if (lead != null && lead != titles.first().type) show(titles, lead)
-                Posters.check(titles) // known by the time OK shows the results
-            }.onFailure { show(emptyList(), null, failureOf(it)) }
         }
     }
 
     /** Blocks. */
-    private fun lead(query: String, titles: List<Meta>, catalog: Addon) =
-        betterKnown(query, titles) { runCatching { catalog.popularity(it.type, it.id) }.getOrDefault(0.0) }
+    private fun lookUp(now: Looking, addon: Addon) {
+        val answer = runCatching { Pace.ofAddons.timed(addon.transportUrl) { addon.search(now.query) }.filterNot { isAddonMessage(it.name) } }
+        answer.onSuccess { known.learn(inTurn(it)) }
+        main.post { if (!isDestroyed) heard(now, answer.isSuccess, answer.exceptionOrNull()?.let(::failureOf)) }
+        val titles = answer.getOrNull() ?: return
+        if (WellKnown.compare(now.query, titles)) sortNames()
+        Posters.check(titles) // known by the time OK shows the results
+    }
+
+    private fun heard(from: Looking, answered: Boolean, failure: Failure?) {
+        from.open--
+        if (answered) from.answers++
+        if (failure != null) from.failure = failure
+        if (from.open == 0 && from.answers > 0) this.answered += from.query
+        predict()
+        // Every add-on was busy with earlier letters: now one is free for these.
+        looking?.takeIf { it !== from && it.open == 0 && it.answers == 0 && it.failure == null }?.let { lookUp(it.query) }
+    }
 
     /** Shows what's known for the letters so far, at once; an answer on its way adds to it. */
-    private fun predict(failure: Failure? = null) {
+    private fun predict() {
         val empty = typed.isBlank()
-        val matches = predictTitles(typed, known) { it.name }
+        val failure = looking?.takeIf { it.open == 0 && it.answers == 0 }?.failure
+        // While the remote is on the cards they keep their places, and what's new comes after them.
+        val there = if (names.hasFocus()) names.titles.map { it.type to it.id } else emptyList()
+        val matches = known.matches(typed).sortedBy { m -> there.indexOf(m.item.type to m.item.id).let { if (it < 0) there.size else it } }
         val best = matches.firstOrNull()?.takeIf { !it.late }
         when {
             empty -> line.show("", getString(R.string.type_hint))
@@ -489,8 +542,8 @@ class SearchActivity : Screen() {
         if (none.visibility == View.VISIBLE) {
             none.removeAllViews()
             none.addView(look.words(if (failure == null) getString(R.string.type_none) else failureMessage(R.string.search_unavailable, failure), 20))
-            if (failure == null) none.addView(look.words(getString(if (Gemini.isReady) R.string.type_none_describe else R.string.type_none_add_ons), 16, SearchLook.SOFT, bold = false),
-                wrap().apply { topMargin = look.of(8) })
+            val hint = if (Gemini.isReady) R.string.type_none_describe else if (canSearch) R.string.type_none_add_ons else R.string.search_no_add_on
+            if (failure == null) none.addView(look.words(getString(hint), 16, SearchLook.SOFT, bold = false), wrap().apply { topMargin = look.of(8) })
         }
         if (mode == Mode.TYPE && !names.hasFocus()) shown.firstOrNull()?.let(::ambient)
     }
@@ -610,7 +663,7 @@ class SearchActivity : Screen() {
     }) { answer ->
         answer.onFailure { FailureLog.record(FailureLog.Operation.SEARCH, failureOf(it)) }
         popular = answer.getOrDefault(emptyList())
-        known = (known + popular).distinctBy { it.type to it.id }
+        searchPool.execute { sortNames() }
         val posters = popular.mapNotNull { it.poster }
         wall.show(posters.sortedByDescending { Images.copy(it) != null }) // first those that a page before has left in memory
         if (posters.isNotEmpty()) store.edit().putString(wallKey(), posters.take(WALL).joinToString("\n")).apply()
@@ -631,7 +684,7 @@ class SearchActivity : Screen() {
             return say(getString(R.string.search_popular_unavailable)) { loadPopular(); open(Mode.TYPE) }
         }
         // What the predictions found already is there at once; the other add-ons add to it.
-        val predicted = predictTitles(query, known) { it.name }.map { it.item }
+        val predicted = known.matches(query).map { it.item }
         if (by == Mode.TYPE) {
             if (predicted.isNotEmpty()) show(searchRows(query, predicted, emptyList())) else say(getString(R.string.speak_finding), busy = true)
         }
@@ -649,7 +702,6 @@ class SearchActivity : Screen() {
             var patient = true
             val own = watched.orEmpty()
             var described = emptyList<Meta>()
-            var lead: String? = null
             var trouble: Throwable? = null
             var byGemini = false // and it can find more of them
             var geminis = false // the described titles are Gemini's, also while it's still looking for others
@@ -674,7 +726,7 @@ class SearchActivity : Screen() {
                     geminis = gemini
                     update()
                 }
-                background({ Descriptions.answer(query, addons.firstOrNull { it.id == CINEMETA }, own, ::early) }) { answer ->
+                background({ Descriptions.answer(query, addons, own, ::early) }) { answer ->
                     if (token != request) return@background
                     waiting = false
                     described = answer.getOrNull()?.titles.orEmpty()
@@ -693,7 +745,7 @@ class SearchActivity : Screen() {
                     if (by == Mode.TYPE && rows.isEmpty && waiting && Gemini.isReady) say(getString(R.string.gemini_looking), busy = true)
                     return@update
                 }
-                val titles = searchRows(query, found, described, PER_TYPE, lead)
+                val titles = searchRows(query, found, described, PER_TYPE)
                     .map { (type, list) -> type to (list + extra[type].orEmpty()).distinctBy { it.id } }
                 val endless = if (!byGemini) emptySet() else
                     titles.filter { (type, list) -> list.size < LONGEST_ROW && described.any { it.type == type } }.map { it.first }.toSet()
@@ -706,12 +758,13 @@ class SearchActivity : Screen() {
                 val gemini = trouble?.takeIf { it !is Tmdb.Unreachable }?.let { geminiFailure(it) + " " }.orEmpty()
                 when {
                     titles.isNotEmpty() -> note.text = if (trouble != null) gemini + getString(R.string.search_closest)
-                        else failure?.let { failureMessage(R.string.search_incomplete, it) }.orEmpty()
+                        else failure?.let { failureMessage(R.string.search_incomplete, it, advice = false) }.orEmpty()
                     failure != null -> say(failureMessage(R.string.search_unavailable, failure)) { search(query, by, failure) }
                     popular.isNotEmpty() -> { // never an empty page
                         show(searchRows("", popular, emptyList()))
-                        note.text = gemini + getString(R.string.search_popular_instead)
+                        note.text = gemini + getString(if (addons.any { it.searches }) R.string.search_popular_instead else R.string.search_no_add_on)
                     }
+                    addons.none { it.searches } -> say(getString(R.string.search_no_add_on))
                     else -> say(getString(R.string.search_no_matches))
                 }
             }
@@ -732,15 +785,18 @@ class SearchActivity : Screen() {
             // A slow add-on shouldn't hold a description up, nor a slow answer to it what the add-ons found.
             main.postDelayed({ if (!isDestroyed && token == request) { describe(); update() } }, DESCRIBE_AFTER)
             main.postDelayed({ if (!isDestroyed && token == request) { patient = false; update() } }, PATIENCE)
+            val sofar = predicted.toMutableList()
             addons.forEachIndexed { index, addon ->
                 searchTasks += searchPool.submit {
                     val answer = runCatching { addon.searchCatalogs(query) }
-                    val kind = answer.getOrNull()?.takeIf { addon.id == CINEMETA }?.let { lead(query, it.first, addon) }
-                    answer.getOrNull()?.let { Posters.check(it.first) }
+                    answer.getOrNull()?.let { (titles, _) ->
+                        // Before they're shown, so the two rows don't change places later. The movie may come from one add-on, the show from another.
+                        WellKnown.compare(query, synchronized(sofar) { sofar += titles.filter { it.type == "movie" || it.type == "series" }; sofar.toList() })
+                        Posters.check(titles)
+                    }
                     main.post {
                         if (isDestroyed || token != request || finished) return@post
                         completed++
-                        kind?.let { lead = it }
                         answer.fold({ (titles, error) ->
                             answers[index] = titles
                             failures[index] = error?.let(::failureOf)
@@ -898,14 +954,12 @@ class SearchActivity : Screen() {
         private const val PER_TYPE = 20
         private const val LONGEST_ROW = 100
         private const val NAMES = 8
-        private const val KNOWN = 400
         private const val LONGEST = 80
         private const val TYPING_PAUSE = 150L
         private const val VOICE_REQUEST = 101
         private const val MIC_REQUEST = 102
         private const val DESCRIBE_AFTER = 1_500L
         private const val PATIENCE = 13_000L // the closest titles come before this, however slow Gemini is
-        private const val CINEMETA = "com.linvo.cinemeta"
         private val DIRECTIONS = setOf(KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN)
         private val searchPool = Images.newestFirst(8)
     }

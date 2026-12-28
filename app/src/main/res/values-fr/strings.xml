@@ -531,6 +531,7 @@
     <string name="search_popular_instead">Aucun résultat. Voici ce qui est populaire.</string>
     <string name="search_unavailable">La recherche est indisponible pour le moment.</string>
     <string name="search_no_matches">Aucun résultat · Essayez un titre plus court</string>
+    <string name="search_no_add_on">Aucune de vos extensions ne propose la recherche. Vous pouvez en ajouter une dans Mes extensions.</string>
 
     <!-- Sources -->
     <string name="streams_quality">Qualité</string>

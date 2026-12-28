@@ -525,6 +525,7 @@
     <string name="search_popular_instead">Kein Treffer. Das ist gerade beliebt.</string>
     <string name="search_unavailable">Die Suche ist gerade nicht verfügbar.</string>
     <string name="search_no_matches">Keine Treffer · Versuche einen kürzeren Titel</string>
+    <string name="search_no_add_on">Keines deiner Add-ons bietet eine Suche. Unter Meine Add-ons kannst du eins hinzufügen.</string>
 
     <!-- Sources -->
     <string name="streams_quality">Qualität</string>

@@ -149,11 +149,35 @@ object Tmdb {
     }
 
     /** The IMDb ids of films and shows ("movie" or "tv", and TMDB's id), in the same order. */
-    private fun imdbIds(titles: List<Pair<String, Int>>): List<String?> = pool.invokeAll(titles.map { (media, id) ->
-        java.util.concurrent.Callable {
-            runCatching { JSONObject(Http.get("$BASE/$media/$id/external_ids?api_key=$KEY", keep = true)).text("imdb_id") }.getOrNull()?.takeIf { it.startsWith("tt") }
+    internal fun imdbIds(titles: List<Pair<String, Int>>, keep: Boolean = true, atOnce: Int = Int.MAX_VALUE): List<String?> = titles.chunked(atOnce).flatMap { some ->
+        pool.invokeAll(some.map { (media, id) ->
+            java.util.concurrent.Callable {
+                runCatching { JSONObject(Http.get("$BASE/$media/$id/external_ids?api_key=$KEY", keep = keep)).text("imdb_id") }.getOrNull()?.takeIf { it.startsWith("tt") }
+            }
+        }).map { runCatching { it.get() }.getOrNull() }
+    }
+
+    /** The films and shows with the most votes and those that are popular now, so many pages of each. Blocks; all of them or an error. */
+    internal fun wellKnown(voted: Int, popular: Int): List<WellKnown.Found> {
+        val pages = listOf("vote_count" to voted, "popularity" to popular).flatMap { (order, count) ->
+            (1..count).flatMap { page -> listOf("movie", "tv").map { media -> media to "$BASE/discover/$media?api_key=$KEY&language=$language&sort_by=$order.desc&page=$page" } }
         }
-    }).map { runCatching { it.get() }.getOrNull() }
+        return pages.chunked(4).flatMap { some ->
+            pool.invokeAll(some.map { (media, url) -> java.util.concurrent.Callable { JSONObject(Http.get(url)).optJSONArray("results").objects().mapNotNull { wellKnownTitle(it, media == "movie") } } })
+                .flatMap { it.get() }
+        }.distinctBy { it.type to it.number }
+    }
+
+    /** How well known one title is, by its IMDb number or TMDB's own; 0 when TMDB doesn't know it or doesn't answer. Blocks. */
+    internal fun fame(id: String, type: String): Double = runCatching {
+        val movie = type == "movie"
+        fun ask(path: String) = JSONObject(Http.get("$BASE/$path", keep = true, timeoutMs = 2_000))
+        when {
+            id.startsWith("tt") -> ask("find/$id?api_key=$KEY&external_source=imdb_id").optJSONArray(if (movie) "movie_results" else "tv_results")?.optJSONObject(0)
+            id.startsWith("tmdb:") -> ask("${if (movie) "movie" else "tv"}/${id.substringAfter(':').toInt()}?api_key=$KEY")
+            else -> null
+        }?.let(::fameOf) ?: 0.0
+    }.getOrDefault(0.0)
 
     // ---------- Discover: every film and show, by TMDB's discover search ----------
 
@@ -252,20 +276,22 @@ object Tmdb {
      * Fallback recommendations from TMDB when installed Stremio add-ons do not advertise a `similar` catalog.
      */
     fun similar(imdbId: String, type: String): List<Meta> {
-        if (!imdbId.startsWith("tt")) return emptyList()
+        val number = if (imdbId.startsWith("tmdb:")) imdbId.substringAfter(':').toIntOrNull() else null // as some add-ons name a title
+        if (!imdbId.startsWith("tt") && number == null) return emptyList()
         val cacheKey = "${type}_$imdbId"
         similarCache[cacheKey]?.let { return it }
         return runCatching {
-            val findUrl = "$BASE/find/$imdbId?api_key=$KEY&external_source=imdb_id"
-            val findJson = JSONObject(Http.get(findUrl, keep = true))
             val isMovie = type != "series"
-            val primaryKey = if (isMovie) "movie_results" else "tv_results"
-            val fallbackKey = if (isMovie) "tv_results" else "movie_results"
-            val target = findJson.optJSONArray(primaryKey)?.optJSONObject(0)
-                ?: findJson.optJSONArray(fallbackKey)?.optJSONObject(0)
-                ?: return emptyList()
-            val tmdbId = target.optInt("id").takeIf { it > 0 } ?: return emptyList()
-            val media = if (target.has("title")) "movie" else "tv"
+            val (tmdbId, media) = if (number != null) number to (if (isMovie) "movie" else "tv") else {
+                val findUrl = "$BASE/find/$imdbId?api_key=$KEY&external_source=imdb_id"
+                val findJson = JSONObject(Http.get(findUrl, keep = true))
+                val primaryKey = if (isMovie) "movie_results" else "tv_results"
+                val fallbackKey = if (isMovie) "tv_results" else "movie_results"
+                val target = findJson.optJSONArray(primaryKey)?.optJSONObject(0)
+                    ?: findJson.optJSONArray(fallbackKey)?.optJSONObject(0)
+                    ?: return emptyList()
+                (target.optInt("id").takeIf { it > 0 } ?: return emptyList()) to (if (target.has("title")) "movie" else "tv")
+            }
             val recUrl = "$BASE/$media/$tmdbId/recommendations?api_key=$KEY&language=$language&page=1"
             val found = JSONObject(Http.get(recUrl, keep = true)).optJSONArray("results").objects().take(12)
             if (found.isEmpty()) return emptyList()

@@ -431,7 +431,8 @@ internal class NameCards(private val look: SearchLook, private val onFocus: (Met
     private val strip = FrameLayout(look.screen)
     private val step = look.of(W + GAP)
     private val cards = List(COUNT) { Card(it) }
-    private var titles = emptyList<Meta>()
+    var titles = emptyList<Meta>()
+        private set
     private val inset = look.left - look.peek
 
     init {

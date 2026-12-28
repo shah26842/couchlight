@@ -550,6 +550,7 @@
     <string name="search_popular_instead">لا نتائج لذلك. إليك الأكثر رواجًا.</string>
     <string name="search_unavailable">البحث غير متاح حاليًا.</string>
     <string name="search_no_matches">لا توجد نتائج مطابقة · جرّب عنوانًا أقصر</string>
+    <string name="search_no_add_on">لا توفّر أي من إضافاتك البحث. يمكنك إضافة واحدة في إضافاتي.</string>
 
     <!-- Sources -->
     <string name="streams_quality">الجودة</string>

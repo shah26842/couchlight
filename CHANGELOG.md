@@ -16,6 +16,19 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
+## 2.61
+
+### Easier to use
+
+- **Search works with any add-on.** The names you see while typing now come from every add-on that offers search, so **Search** keeps working when you remove Cinemeta.
+- **Titles from the first letter.** The best-known movies and shows appear at once while you type, even before your add-ons answer.
+
+### Fixes
+
+- **A movie like Fargo means the movie.** When several titles share a name, **Search** goes by the kind you ask for and the one that everybody knows.
+- **"Fast & Furious" can be typed with its "&".** **Search** no longer loses the title at that sign.
+- **A funny movie is a comedy.** Without Gemini, descriptions with the word "movie" no longer lead to TV movies.
+
 ## 2.60
 
 ### Easier to use

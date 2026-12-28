@@ -21,9 +21,10 @@ private fun reach(name: String, typed: String, from: Int): Int {
         if (c == ' ') { // a space stands for whatever is between two words: "spider man" is Spider-Man
             val word = at
             while (at < name.length && !name[at].isLetterOrDigit()) at++
-            if (at == word) return -1
+            if (at == word && name.getOrNull(at - 1)?.isLetterOrDigit() != false) return -1 // unless a mark brought us here: "fast & f"
             continue
         }
+        if (isMark(c) && name.getOrNull(at) != c) continue // the space before it went past it, or this name does without
         while (at < name.length && plain(name[at]) != c && isMark(name[at])) at++
         if (at >= name.length || plain(name[at]) != c) return -1
         at++
@@ -37,10 +38,11 @@ private val article = Regex("^(the|a|an) ", RegexOption.IGNORE_CASE)
  * The [items] whose name has what was [typed], likeliest first: the whole name, then names that start with it (a leading
  * "The" needn't be typed), then names with a later word that does. Within each, [items] keep their order, best known
  * first. So a whole name with two better known longer ones before it comes after those: "sever" is Severance, not "Sever".
+ * When some are [famous], one of those before it is enough, and a whole name that isn't famous itself never leads.
  */
-internal fun <T> predictTitles(typed: String, items: List<T>, name: (T) -> String): List<NameMatch<T>> {
+internal fun <T> predictTitles(typed: String, items: List<T>, famous: (T) -> Boolean = { true }, name: (T) -> String): List<NameMatch<T>> {
     val wanted = typed.trim().map(::plain).joinToString("").replace(Regex("\\s+"), " ")
-    if (wanted.isEmpty()) return emptyList()
+    if (wanted.none { it.isLetterOrDigit() }) return emptyList()
     val (later, first) = items.mapNotNull { item ->
         val words = name(item)
         val second = article.find(words)?.value?.length ?: 0
@@ -50,9 +52,11 @@ internal fun <T> predictTitles(typed: String, items: List<T>, name: (T) -> Strin
         }
     }.partition { it.late }
     val (longer, whole) = first.partition { it.end < it.name.length }
-    val ahead = longer.take(2)
-    val leads = if (ahead.size < 2) whole else first.subList(0, first.indexOf(ahead[1])) - longer.toSet()
-    return leads + ahead + (whole - leads.toSet()) + longer.drop(2) + later
+    val known = longer.filter { famous(it.item) }.take(2)
+    val ahead = known.ifEmpty { longer.take(2) }
+    val before = if (ahead.size < 2) whole else first.subList(0, first.indexOf(ahead[1])) - longer.toSet()
+    val leads = if (known.isEmpty()) before else before.filter { famous(it.item) }
+    return leads + ahead + (whole - leads.toSet()) + (longer - ahead.toSet()) + later
 }
 
 /** The letters that go on to one of the names found, for the keyboard to light up; ' ' when a word ends there. */
@@ -60,28 +64,25 @@ internal fun nextLetters(typed: String, matches: List<NameMatch<*>>): Set<Char> 
     match.rest(typed).trimStart { isMark(it) }.firstOrNull()?.let(::plain)
 }.toSet()
 
-/** Movies and shows in turn, each kind in its own order: two lists that are each best first make one. [lead] goes first. */
-internal fun inTurn(titles: List<Meta>, lead: String? = null): List<Meta> {
-    val kinds = titles.groupBy { it.type }.entries.sortedBy { if (it.key == lead) 0 else 1 }.map { it.value }
+/** Movies and shows in turn, each kind in its own order: two lists that are each best first make one. */
+internal fun inTurn(titles: List<Meta>): List<Meta> {
+    val kinds = titles.groupBy { it.type }.values.toList()
     return (0 until (kinds.maxOfOrNull { it.size } ?: 0)).flatMap { i -> kinds.mapNotNull { it.getOrNull(i) } }
 }
 
-/** The kind whose best match for [typed] is the better known one: for "sever" the show Severance, not the film. */
-internal fun betterKnown(typed: String, titles: List<Meta>, popularity: (Meta) -> Double): String? =
-    predictTitles(typed, inTurn(titles)) { it.name }.filterNot { it.late }.map { it.item }.distinctBy { it.type }
-        .takeIf { it.size > 1 }?.maxByOrNull(popularity)?.type
-
 /**
- * What a search shows: movies and shows apart, best first. The kind with the best match leads, and a kind without titles
- * is left out. For a description, the titles that fit it ([described]) lead. Add-ons add theirs behind them, never a row
- * of their own, and not the ones that only share a word with it ("Something Like Summer" for "something like Dune").
- * Once a title carries the name, it was a name after all, and it leads. Titles without a poster come last.
+ * What a search shows: movies and shows apart, best first. The kind with the best match leads, by its [fame]: for "sever"
+ * the show Severance, not the film. A kind without titles is left out. For a description, the titles that fit it
+ * ([described]) lead. Add-ons add theirs behind them, never a row of their own, and not the ones that only share a word
+ * with it ("Something Like Summer" for "something like Dune"). Once a title carries the name, it was a name after all,
+ * and it leads. Titles without a poster come last.
  */
 internal fun searchRows(
-    query: String, found: List<Meta>, described: List<Meta>, perType: Int = 20, lead: String? = null, hasPoster: (Meta) -> Boolean = Posters::has,
+    query: String, answers: List<Meta>, described: List<Meta>, perType: Int = 20, fame: (Meta) -> Double = WellKnown::fame, hasPoster: (Meta) -> Boolean = Posters::has,
 ): List<Pair<String, List<Meta>>> {
+    val found = withoutTwins(answers)
     // The names as the predictions have them, so the results start with the title that Type showed first.
-    val named = predictTitles(query, inTurn(found, lead)) { it.name }.filterNot { it.late }.map { it.item }
+    val named = predictTitles(query, bestKnownFirst(inTurn(found), fame), { isFamous(fame(it)) }) { it.name }.filterNot { it.late }.map { it.item }
     val ranked = (named + rankSearchTitles(found, query, rating = { it.rating?.toDoubleOrNull() }) { it.name }).distinctBy { it.type to it.id }
     val titles = when {
         described.isEmpty() -> ranked

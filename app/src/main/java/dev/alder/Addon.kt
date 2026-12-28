@@ -112,7 +112,21 @@ class Addon(val descriptor: JSONObject) {
         return path.removeSuffix(".json") + "/" + extras.entries.joinToString("&") { (k, v) -> "$k=${Uri.encode(v)}" } + ".json"
     }
 
-    /** Every search catalog the addon advertises, as Stremio's catalog protocol specifies. */
+    /** The catalogs that can be searched for a film or a show, as Stremio's catalog protocol specifies. */
+    private val searchable = manifest.optJSONArray("catalogs").objects()
+        .filter { c ->
+            c.optString("type") in listOf("movie", "series") &&
+                "search" in (c.optJSONArray("extraRequired").strings() + c.optJSONArray("extraSupported").strings() +
+                    c.optJSONArray("extra").objects().map { it.optString("name") }) &&
+                c.optJSONArray("extraRequired").strings().all { it == "search" } &&
+                c.optJSONArray("extra").objects().none { it.optBoolean("isRequired") && it.optString("name") != "search" }
+        }
+        .distinctBy { it.optString("type") to it.optString("id") }
+
+    /** Whether it can be asked for a title by its name. */
+    val searches get() = searchable.isNotEmpty()
+
+    /** Asks all of them. */
     fun search(query: String): List<Meta> = searchCatalogs(query).let { (titles, failure) ->
         if (titles.isEmpty() && failure != null) throw failure
         titles
@@ -120,15 +134,7 @@ class Addon(val descriptor: JSONObject) {
 
     internal fun searchCatalogs(query: String): Pair<List<Meta>, Throwable?> {
         require(query.isNotBlank())
-        val catalogs = manifest.optJSONArray("catalogs").objects()
-            .filter { c ->
-                c.optString("type") in listOf("movie", "series") &&
-                    "search" in (c.optJSONArray("extraRequired").strings() + c.optJSONArray("extraSupported").strings() +
-                        c.optJSONArray("extra").objects().map { it.optString("name") }) &&
-                    c.optJSONArray("extraRequired").strings().all { it == "search" } &&
-                    c.optJSONArray("extra").objects().none { it.optBoolean("isRequired") && it.optString("name") != "search" }
-            }
-            .distinctBy { it.optString("type") to it.optString("id") }
+        val catalogs = searchable
         val deadline = System.currentTimeMillis() + SEARCH_TIMEOUT_MS
         fun fetch(c: JSONObject): List<Meta> {
             val path = url(arrayOf("catalog", c.getString("type"), c.getString("id"))).removeSuffix(".json")
@@ -162,11 +168,6 @@ class Addon(val descriptor: JSONObject) {
 
     fun savedMeta(type: String, id: String, maxAgeMs: Long? = null, episodes: Boolean = false): Meta? =
         saved("meta", type, id, maxAgeMs = maxAgeMs)?.optJSONObject("meta")?.let { meta(it, id, episodes, offline = true) }
-
-    /** How well known a title is, as Cinemeta counts it; 0 when the add-on doesn't say. */
-    fun popularity(type: String, id: String): Double =
-        (saved("meta", type, id, maxAgeMs = 7 * 24 * 3600_000L) ?: get(true, "meta", type, id, strict = true))
-            .optJSONObject("meta")?.optDouble("popularity", 0.0) ?: 0.0
 
     /** Some add-ons leave the title's own id out of its details: it's the one asked for. */
     private fun meta(json: JSONObject, id: String, episodes: Boolean, offline: Boolean): Meta {
@@ -270,6 +271,8 @@ class Meta(json: JSONObject) {
     val id: String = json.getString("id")
     val type: String = json.optString("type")
     val name: String = json.optString("name")
+    /** The name to compare it by. */
+    internal val plainName by lazy(LazyThreadSafetyMode.PUBLICATION) { plainTitle(name) }
     init { Tmdb.learn(id, json.optInt("moviedb_id")) }
     val poster = json.text("poster")
     val background = json.text("background")

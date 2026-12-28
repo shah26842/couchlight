@@ -531,6 +531,7 @@
     <string name="search_popular_instead">No hay resultados. Esto es lo más popular.</string>
     <string name="search_unavailable">La búsqueda no está disponible ahora.</string>
     <string name="search_no_matches">Sin resultados · Prueba con un título más corto</string>
+    <string name="search_no_add_on">Ninguno de tus complementos ofrece búsqueda. Puedes añadir uno en Mis complementos.</string>
 
     <!-- Sources -->
     <string name="streams_quality">Calidad</string>

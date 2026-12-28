@@ -531,6 +531,7 @@
     <string name="search_popular_instead">Nada encontrado. Veja o que está em alta.</string>
     <string name="search_unavailable">A busca está indisponível no momento.</string>
     <string name="search_no_matches">Nenhum resultado · Tente um título mais curto</string>
+    <string name="search_no_add_on">Nenhum dos seus complementos oferece busca. Você pode adicionar um em Meus complementos.</string>
 
     <!-- Sources -->
     <string name="streams_quality">Qualidade</string>

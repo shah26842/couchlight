@@ -98,6 +98,7 @@ After that, Couchlight updates itself: **Settings › About › Updates**.
 
 - In Search, press OK and talk. It listens on the page itself, or in Google's own window if the TV doesn't allow that.
 - A switch at the top goes from speaking to typing. The keyboard fills in the title while you type and lights the letters that come next.
+- Search asks every add-on that offers search, and needs none in particular. Names appear from the first letter, helped by a list of about 1,100 well-known movies and shows from TMDB that the TV keeps and renews every week. An add-on that takes long is left out while you type and asked for the results.
 - Search shows a row of movies and a row of shows. Titles without a poster come last. A check mark is on the films you watched and the shows of which you watched every episode that is out.
 - Back from the results opens the menu and leaves them as they are.
 - With your own key, Gemini finds titles from a description. A coloured spark beside your words shows that it did; a magnifying glass is the normal search. The tile at the end of each row asks it for up to 20 more. Without it, Search shows titles like the one you name, or of the genre you ask for.

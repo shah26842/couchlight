@@ -525,6 +525,7 @@
     <string name="search_popular_instead">इसका कोई नतीजा नहीं। ये लोकप्रिय हैं।</string>
     <string name="search_unavailable">अभी खोज उपलब्ध नहीं है।</string>
     <string name="search_no_matches">कोई नतीजा नहीं · छोटा टाइटल आज़माएँ</string>
+    <string name="search_no_add_on">आपके किसी ऐड-ऑन में खोज नहीं है। मेरे ऐड-ऑन में एक जोड़ सकते हैं।</string>
 
     <!-- Sources -->
     <string name="streams_quality">क्वालिटी</string>

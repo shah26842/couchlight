@@ -535,6 +535,7 @@
     <string name="search_popular_instead">No match for that. Here’s what’s popular.</string>
     <string name="search_unavailable">Search is unavailable right now.</string>
     <string name="search_no_matches">No matches · Try a shorter title</string>
+    <string name="search_no_add_on">None of your add-ons offers search. You can add one in My add-ons.</string>
 
     <!-- Sources -->
     <string name="streams_quality">Quality</string>

@@ -2,7 +2,6 @@ package dev.alder
 
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -31,6 +30,17 @@ class TitleNamesTest {
         assertEquals("The Bear", found("bea").single().item)
         assertEquals("The Bear", found("the be").single().item)
         for (typed in listOf("spider man", "spiderman", "spider-man")) assertEquals(typed, "Spider-Man: No Way Home", found(typed).single().item)
+    }
+
+    @Test fun marksMayBeTypedToo() {
+        fun match(typed: String, name: String) = predictTitles(typed, listOf(name)) { it }.singleOrNull()?.let { name.substring(0, it.end) + "|" + it.rest(typed) }
+        assertEquals("Fast & |Furious", match("fast &", "Fast & Furious"))
+        assertEquals("Fast & F|urious", match("fast & f", "Fast & Furious"))
+        assertEquals("Fast & F|urious", match("fast f", "Fast & Furious"))
+        assertEquals("Dune: P|art Two", match("dune: p", "Dune: Part Two"))
+        assertEquals("Spiderm|an", match("spider-m", "Spiderman"))
+        assertEquals(null, match("fast & g", "Fast & Furious"))
+        assertEquals(null, match("&", "Fast & Furious"))
     }
 
     @Test fun theMiddleOfAWordIsNoMatch() {
@@ -122,12 +132,21 @@ class TitleNamesTest {
     }
 
     @Test fun theBetterKnownOfAMovieAndAShowLeads() {
-        fun title(type: String, name: String) = Meta(org.json.JSONObject().put("id", "$type-$name").put("type", type).put("name", name))
-        val titles = listOf(title("movie", "Severance"), title("movie", "Severed"), title("series", "Severance"))
-        val lead = betterKnown("sever", titles) { if (it.type == "series") 1.5 else .1 }
-        assertEquals("series", lead)
-        assertEquals(listOf("series", "movie", "movie"), inTurn(titles, lead).map { it.type })
-        assertEquals(listOf("series", "movie"), searchRows("sever", titles, emptyList(), lead = lead).map { it.first })
-        assertNull(betterKnown("severed", titles) { 1.0 })
+        val titles = listOf(title("Severance", "movie", "film"), title("Severed", "movie"), title("Severance", "series", "show"))
+        fun lead(fame: (Meta) -> Double) = searchRows("sever", titles, emptyList(), fame = fame).map { it.first }
+        assertEquals(listOf("series", "movie"), lead { if (it.id == "show") 1500.0 else 0.0 })
+        assertEquals(listOf("movie", "series"), lead { if (it.id == "film") 1500.0 else 0.0 })
+        // Neither is famous, but one is the better known.
+        assertEquals(listOf("series", "movie"), lead { if (it.id == "show") .9 else .1 })
+        // Nothing is known about them: the add-ons' order stays.
+        assertEquals(listOf("movie", "series"), lead { 0.0 })
+    }
+
+    @Test fun oneFamousTitleIsEnoughToLeadBeforeAnUnknownWholeName() {
+        fun names(typed: String, famous: Set<String>, vararg items: String) = predictTitles(typed, items.toList(), { it in famous }) { it }.map { it.item }
+        assertEquals(listOf("Severance", "Sever", "Severed"), names("sever", setOf("Severance"), "Severance", "Sever", "Severed"))
+        assertEquals(listOf("Up", "Upgrade"), names("up", setOf("Up", "Upgrade"), "Up", "Upgrade"))
+        assertEquals(listOf("Up", "Upgrade"), names("up", setOf("Up"), "Up", "Upgrade"))
+        assertEquals(listOf("Sever", "Severed"), names("sever", emptySet(), "Sever", "Severed")) // nobody is famous
     }
 }
