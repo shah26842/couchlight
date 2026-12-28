@@ -81,11 +81,7 @@ internal fun isCardVisibleInRail(
     cullLeft: Boolean,
 ): Boolean = !cullLeft || isFocused || (cardRightPx > scrollXPx && cardLeftPx - scrollXPx < scrollerWidthPx)
 
-internal fun cardBadgeLabel(grid: Boolean, finished: Boolean, newEpisodes: Int): String? = when {
-    newEpisodes > 0 -> "+$newEpisodes"
-    grid && finished -> "✓"
-    else -> null
-}
+internal fun cardBadgeLabel(newEpisodes: Int): String? = if (newEpisodes > 0) "+$newEpisodes" else null
 
 /**
  * Shared media card across Home, Movies, Shows, My Lists, Discover, Details, Search, and Live TV.
@@ -101,7 +97,6 @@ internal class MediaCardView(
     val grid: Boolean = false,
     val dimAlpha: Float = Screen.CARD_DIM,
     progress: Float = 0f,
-    private val finished: Boolean = false,
     newEpisodes: Int = 0,
     val live: Boolean = false,
     var settled: Boolean = true,
@@ -164,6 +159,8 @@ internal class MediaCardView(
     private var onFocusHandler: ((Boolean) -> Unit)? = null
     private var badgeView: TextView? = null
     private var shownNewEpisodes = newEpisodes
+    private var mark: View? = null // watched
+    private val share = progress
 
     init {
         setBackgroundColor(if (grid || !wide) Screen.CARD_PLACEHOLDER else Screen.BASE)
@@ -187,13 +184,7 @@ internal class MediaCardView(
         addView(shade, LayoutParams(-1, -1))
 
         isFocusable = true
-        contentDescription = listOfNotNull(
-            titleName,
-            screen.getString(R.string.card_watched).takeIf { finished },
-            screen.getString(R.string.card_progress, (progress.coerceIn(0f, 1f) * 100).toInt()).takeIf { progress > 0f && !finished },
-            screen.getString(R.string.player_live).takeIf { live },
-            note?.takeIf { it.isNotEmpty() },
-        ).joinToString(", ")
+        describe()
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
         face.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         setOnFocusChangeListener { _, has ->
@@ -219,8 +210,34 @@ internal class MediaCardView(
         renderBadge()
     }
 
+    /** Follows whether the title was watched, for the mark in the corner. */
+    fun follow(type: String, id: String) {
+        if (!live) WatchedTitles.follow(this, type, id) { on ->
+            mark?.let(::removeView)
+            mark = if (on) View(screen).apply { background = WatchedMark(screen, screen.dp(24)) } else null
+            mark?.let { addView(it, indexOfChild(shade), badgePlace(screen.dp(24))) }
+            renderBadge()
+            describe()
+        }
+    }
+
+    private fun describe() {
+        contentDescription = listOfNotNull(
+            titleName,
+            screen.getString(R.string.card_watched).takeIf { mark != null },
+            screen.getString(R.string.card_progress, (share.coerceIn(0f, 1f) * 100).toInt()).takeIf { share > 0f && mark == null },
+            screen.getString(R.string.player_live).takeIf { live },
+            note?.takeIf { it.isNotEmpty() },
+        ).joinToString(", ")
+    }
+
+    private fun badgePlace(width: Int) = LayoutParams(width, screen.dp(24), Gravity.TOP or Gravity.END).apply {
+        setMargins(0, screen.dp(if (wide) 10 else 6), screen.dp(if (wide) 10 else 6), 0)
+    }
+
     private fun renderBadge() {
-        val label = cardBadgeLabel(grid, finished, shownNewEpisodes)
+        mark?.visibility = if (shownNewEpisodes > 0) View.GONE else View.VISIBLE // there's more to see
+        val label = cardBadgeLabel(shownNewEpisodes)
         if (label == null) {
             badgeView?.let { removeView(it); badgeView = null }
             return
@@ -232,14 +249,11 @@ internal class MediaCardView(
         }.also {
             badgeView = it
             val shadeIndex = indexOfChild(shade).takeIf { i -> i >= 0 } ?: childCount
-            addView(it, shadeIndex, LayoutParams(-2, screen.dp(24), Gravity.TOP or Gravity.END).apply {
-                setMargins(0, screen.dp(if (wide) 10 else 6), screen.dp(if (wide) 10 else 6), 0)
-            })
+            addView(it, shadeIndex, badgePlace(-2))
         }
         view.text = label
         view.minWidth = screen.dp(24)
-        val hPad = if (shownNewEpisodes > 0) screen.dp(7) else 0
-        view.setPadding(hPad, 0, hPad, 0)
+        view.setPadding(screen.dp(7), 0, screen.dp(7), 0)
     }
 
     /** In view or slid into a margin; the row's slide supplies the motion. */

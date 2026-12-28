@@ -16,6 +16,18 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
+## 2.56
+
+### New
+
+- **Watched titles have a check mark everywhere.** On Home, Movies, Shows, Discover, My library, in Search, under More like this and on a person's page. A show gets it once you've seen every episode that's out.
+- **The info page makes an entrance.** The logo glides from where you just saw it to its place, and the buttons spread out from behind **Play**.
+
+### Easier to use
+
+- **More like this opens with its pictures.** The way there shows once the first titles are loaded, and the page takes the colours of the title you're on from the start.
+- **Pictures stand still a little longer.** On Home and on the info page, the picture behind now waits two seconds before it slowly begins to move.
+
 ## 2.55
 
 ### Easier to use

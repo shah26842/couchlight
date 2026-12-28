@@ -84,7 +84,7 @@ internal class SearchLook(val screen: Screen) {
         const val GLIDE_MS = 320L
         const val LOGO_W = 380 // units: every page has a title's logo made for this width, so the next one finds it in memory
         const val TURN_MS = 420L // from one page to the one above or below it
-        const val STANDS_MS = 1_500L // a picture stands still this long before it slowly begins to move
+        const val STANDS_MS = 2_000L // a picture stands still this long before it slowly begins to move
         const val BEHIND = 0.4f // how much of the way the picture of the page above goes along
         val GLIDE = PathInterpolator(0.2f, 0.75f, 0.2f, 1f)
 
@@ -141,14 +141,20 @@ internal fun Meta.widePicture() = background ?: Images.backgroundFor(id) ?: post
  */
 @SuppressLint("ViewConstructor")
 internal class LogoView(screen: Screen, private val middle: Boolean = false, private val centred: Boolean = false) : ImageView(screen) {
-    override fun onDraw(canvas: Canvas) {
-        val d = drawable?.takeIf { it.intrinsicWidth > 0 && it.intrinsicHeight > 0 } ?: return
+    /** Where the logo is drawn in the view; null without one. */
+    fun drawn(): RectF? {
+        val d = drawable?.takeIf { it.intrinsicWidth > 0 && it.intrinsicHeight > 0 } ?: return null
         val shape = d.intrinsicWidth / d.intrinsicHeight.toFloat()
         val w = minOf(width.toFloat(), height * shape)
         val foot = if (middle) (height + w / shape) / 2 else height.toFloat()
         val left = if (centred) (width - w) / 2 else 0f
-        d.setBounds(left.roundToInt(), (foot - w / shape).roundToInt(), (left + w).roundToInt(), foot.roundToInt())
-        d.draw(canvas)
+        return RectF(left, foot - w / shape, left + w, foot)
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val at = drawn() ?: return
+        drawable.setBounds(at.left.roundToInt(), at.top.roundToInt(), at.right.roundToInt(), at.bottom.roundToInt())
+        drawable.draw(canvas)
     }
 }
 
@@ -475,6 +481,7 @@ internal class NameCards(private val look: SearchLook, private val onFocus: (Met
         private var meta: Meta? = null
         private val ring = View(look.screen).apply { background = look.face(SearchLook.LIGHT, 12); visibility = INVISIBLE }
         private val picture = ImageView(look.screen).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
+        private val face = FrameLayout(look.screen)
         private val logo = LogoView(look.screen)
         private val name = look.oneLine("", 13.5)
         private val kind = look.oneLine("", 12, 0xCCFBF7F0.toInt(), bold = false)
@@ -485,7 +492,7 @@ internal class NameCards(private val look: SearchLook, private val onFocus: (Met
             clipChildren = false
             val r = look.of(2.5)
             addView(ring, LayoutParams(look.of(W) + 2 * r, look.of(H) + 2 * r).apply { leftMargin = -r; topMargin = look.of(ROOM) - r })
-            addView(FrameLayout(look.screen).apply {
+            addView(face.apply {
                 setBackgroundColor(SearchLook.EMPTY_CARD)
                 look.round(this, 10)
                 addView(picture, LayoutParams(-1, -1))
@@ -511,6 +518,7 @@ internal class NameCards(private val look: SearchLook, private val onFocus: (Met
             name.text = next.name
             kind.text = kindAndYear(look.screen, next)
             contentDescription = "${next.name}, ${kind.text}"
+            face.markWatched(look, next.type, next.id, 20, 8)
             Images.load(next.widePicture(), picture, look.of(W), orElse = next.poster)
             Images.load(next.logo ?: Images.logoFor(next.id), logo, look.of(107), look = SearchLook.lightLogo)
             if (isFocused) onFocus(next)
@@ -713,10 +721,6 @@ internal class TitleRows(
         strip.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ -> v.clipBounds = Rect(0, 0, v.width, v.height) }
     }
 
-    /** The titles that were watched, as "type:id": their cards have a check mark. */
-    var watched = emptySet<String>()
-        set(value) { if (value != field) { field = value; for (row in rows) for (card in row.cards) (card as? Card)?.check() } }
-
     /** Every title that's here. */
     val titles get() = rows.flatMap { row -> row.cards.mapNotNull { (it as? Card)?.meta } }
 
@@ -901,20 +905,17 @@ internal class TitleRows(
         init {
             addView(picture, LayoutParams(poster, tall))
             setOnClickListener { onOpen(meta) }
-            check()
+            WatchedTitles.follow(this, meta.type, meta.id, ::check)
+            check(false)
         }
 
         /** A check mark in the corner, as on the episodes, if the title was watched. */
-        fun check() {
-            val on = key in watched
+        private fun check(on: Boolean) {
             contentDescription = listOfNotNull(meta.name, kindAndYear(look.screen, meta), if (on) look.screen.getString(R.string.card_watched) else null).joinToString(", ")
             if (on == (mark != null)) return
             mark?.let(::removeView)
-            mark = if (!on) null else ImageView(look.screen).apply {
-                background = look.face(SearchLook.WARM, 12)
-                setImageResource(R.drawable.ic_check)
-                setColorFilter(SearchLook.INK)
-                look.of(4).let { setPadding(it, it, it, it) }
+            mark = if (!on) null else View(look.screen).apply {
+                background = WatchedMark(look.screen, look.of(24))
                 pivotX = look.of(24).toFloat(); pivotY = 0f
             }.also { this@Card.addView(it, LayoutParams(look.of(24), look.of(24)).apply { topMargin = look.of(10) }) }
             place()

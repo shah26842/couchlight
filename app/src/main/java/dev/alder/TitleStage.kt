@@ -66,7 +66,7 @@ internal abstract class Stage(protected val look: SearchLook) : FrameLayout(look
  * clock moves to its middle, at the right.
  */
 @SuppressLint("ViewConstructor")
-internal abstract class TitleStage(look: SearchLook, protected var art: String?, name: String? = null, logo: String? = null) : Stage(look) {
+internal abstract class TitleStage(look: SearchLook, private val art: String?, name: String? = null, logo: String? = null) : Stage(look) {
     override val firstLine = if (name == null) FIRST_LINE else HEAD / 2
     protected val inset = look.of(48)
     protected val head = look.of(HEAD)
@@ -100,6 +100,13 @@ internal abstract class TitleStage(look: SearchLook, protected var art: String?,
         alpha = 0f
     }
 
+    /** The soft picture that the page opens over: it's there from the first moment. */
+    fun behind(url: String?) {
+        removeCallbacks(change)
+        wanted = url ?: art
+        show(atOnce = true)
+    }
+
     /** The soft picture of what the remote is on, once it rests there a moment. */
     protected fun light(url: String?) {
         wanted = url ?: art
@@ -107,30 +114,26 @@ internal abstract class TitleStage(look: SearchLook, protected var art: String?,
         postDelayed(change, 120)
     }
 
-    /** The page opens over [url], the picture that the title's page shows: it's there from the first moment, out of focus. */
-    fun behind(url: String?) {
-        art = url ?: return
-        if (wanted != null && now.drawable != null && this !is SeasonRows) return // it shows what the remote is on
-        wanted = url
-        removeCallbacks(change)
-        change.run()
-        if (Images.cached(url, SceneArt.SOFT_W, Images.blurred)) { now.animate().cancel(); now.alpha = .5f; before.setImageDrawable(null) }
-    }
+    private val change = Runnable { show(atOnce = false) }
 
-    private val change: Runnable = Runnable {
-        val url = wanted ?: return@Runnable
-        if (url == now.tag) return@Runnable
+    private fun show(atOnce: Boolean) {
+        val url = wanted ?: return
+        if (url == now.tag) return
         now.animate().cancel()
-        if (now.drawable != null) { before.setImageDrawable(now.drawable); before.alpha = now.alpha }
-        now.alpha = 0f
-        Images.load(url, now, SceneArt.SOFT_W, orElse = art, look = Images.blurred) {
-            now.animate().alpha(.5f).setDuration(Screen.ART_MS).setInterpolator(Screen.EASE_OUT)
-                .withEndAction { before.setImageDrawable(null) }.start()
+        val there = atOnce && Images.cached(url, SceneArt.SOFT_W, Images.blurred)
+        before.animate().cancel()
+        before.setImageDrawable(now.drawable.takeUnless { there })
+        before.alpha = now.alpha
+        now.alpha = if (there) SOFT else 0f
+        Images.load(url, now, SceneArt.SOFT_W, orElse = art, urgent = true, look = Images.blurred) {
+            if (there) return@load
+            for ((view, to) in listOf(now to SOFT, before to 0f)) view.animate().alpha(to).setDuration(Screen.ART_MS).setInterpolator(Screen.EASE_OUT).start()
         }
     }
 
     companion object {
         const val HEAD = 60 // units
+        private const val SOFT = .5f
         private const val LOGO_H = 36
     }
 }
@@ -157,16 +160,22 @@ internal class TitlesStage(
         body.addView(picture, LayoutParams(look.of(ICON), look.of(ICON)).apply { leftMargin = inset; topMargin = look.of(CARDS - DROP + 12 - ICON / 2) })
         Images.load(icon, picture, look.of(ICON), orElse = art)
         rows.show(listOf("titles" to titles))
+        behind(titles.firstOrNull()?.widePicture()) // the one that the remote will be on
     }
 
     override fun focus() = rows.focus()
 
     override fun step(code: Int) = code != KeyEvent.KEYCODE_DPAD_DOWN && rows.step(code)
 
-    private companion object {
-        const val TALL = 330
-        const val CARDS = 131 // their top; as much stays free below them as above the heading
-        const val DROP = 51 // from the heading's top to theirs, with some air below the icon
-        const val ICON = 38
+    companion object {
+        /** The pictures of the first three titles, each with its width: the first one's wide picture too. With them the page can open; the others come by themselves. */
+        fun first(look: SearchLook, titles: List<Meta>): List<Pair<String, Int>> =
+            listOfNotNull(titles.firstOrNull()?.widePicture()?.let { it to look.of(TALL) * 16 / 9 }) +
+                titles.take(3).mapNotNull { largerPoster(it.poster) }.map { it to look.of(TALL) * 2 / 3 }
+
+        private const val TALL = 330
+        private const val CARDS = 131 // their top; as much stays free below them as above the heading
+        private const val DROP = 51 // from the heading's top to theirs, with some air below the icon
+        private const val ICON = 38
     }
 }

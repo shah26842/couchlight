@@ -959,10 +959,11 @@ abstract class Screen : Activity() {
             shownRatings(Settings.ratings(this), meta.rating, null).map { (source, value) -> "$source $value" }).joinToString(DOT) { "\u2068$it\u2069" }, this) // each stays whole in Arabic
     }
 
-    /** Opens a title's page. With its [picture] in memory that's there at once, so this page stays until the other has come in over it. */
-    protected fun openOver(page: android.content.Intent, picture: String?) {
+    /** Opens a title's page. With its [picture] in memory that's there at once, so this page stays until the other has come in over it; that's [quick] when only the picture and the logo are left here. */
+    protected fun openOver(page: android.content.Intent, picture: String?, quick: Boolean = false) {
         val there = picture?.let { Images.copy(it) } != null
-        startActivity(page, if (there) android.app.ActivityOptions.makeCustomAnimation(this, R.anim.scene_enter, R.anim.scene_hold).toBundle() else null)
+        if (there) logoOnScreen(window.decorView, page.getStringExtra("logo"))?.let { page.putExtra("logoAt", it).putExtra("quick", quick) }
+        startActivity(page, if (there) android.app.ActivityOptions.makeCustomAnimation(this, if (quick) R.anim.scene_take else R.anim.scene_enter, R.anim.scene_hold).toBundle() else null)
     }
 
     private val fullMetas = HashMap<String, Meta>()

@@ -10,6 +10,7 @@ import android.graphics.drawable.ColorDrawable
 import android.graphics.Paint
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.KeyEvent
@@ -173,7 +174,7 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
         addView(dial, LayoutParams(-1, -1))
         dial.onChange = { if (wantsApps && dial.ready) { wantsApps = false; if (hasFocus()) goTo(Part.APPS) } else if (known && item == null) turn() else greet() }
         setOnClickListener {
-            when (part) {
+            if (!away) when (part) {
                 Part.APPS -> dial.open()
                 Part.CONTINUE -> item?.let(host::play)
                 Part.ROWS -> item?.let { if (it.live) host.play(it) else host.open(it) }
@@ -313,6 +314,7 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
 
     /** One step with the remote; false when there's nothing further that way. */
     fun step(code: Int, held: Boolean): Boolean {
+        if (away) return true
         this.held = held
         sheet.scene.wake()
         val list = rows
@@ -639,6 +641,41 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
         if (isFocused) sendAccessibilityEvent(AccessibilityEvent.TYPE_VIEW_FOCUSED)
     }
 
+    /** The page of the open title is in front, or on its way. */
+    var away = false
+        private set
+    private val notGone = Runnable { if (moving) back() } // the page didn't come
+
+    /**
+     * The page of the open title comes, by [then]: the tiles go off to the right, the words fade, and the picture takes the
+     * whole screen as it does on that page. Only the logo stays, which goes on from there. Continue Watching stays as it
+     * is; [then] is told whether there's room.
+     */
+    fun leave(then: (Boolean) -> Unit) {
+        if (away) return
+        if (!tall || going != null || !Entrance.moves()) return then(false)
+        away = true
+        val ms = 220L
+        sheet.scene.whole(ms)
+        sheet.strips?.run { animate().translationX(width.toFloat()).setStartDelay(0).setDuration(ms).setInterpolator(SearchLook.GLIDE).start() }
+        for (view in listOfNotNull(sheet.covers, names)) view.animate().alpha(0f).setStartDelay(0).setDuration(OUT_MS).start()
+        sheet.said?.only(logo = true)
+        postDelayed({ then(true) }, ms + 10)
+        postDelayed(notGone, 1_500)
+    }
+
+    /** Home is in front again. */
+    fun back() {
+        if (!away) return
+        away = false
+        removeCallbacks(notGone)
+        val ms = SearchLook.TURN_MS
+        sheet.scene.beside(ms)
+        sheet.strips?.run { animate().translationX(0f).setStartDelay(0).setDuration(ms).setInterpolator(SearchLook.GLIDE).start() }
+        for (view in listOfNotNull(sheet.covers, names)) view.animate().alpha(view.tag as? Float ?: 1f).setStartDelay(0).setDuration(ms).start()
+        sheet.said?.only(logo = false)
+    }
+
     /** The wide picture of [item] that's on the screen; null when it isn't there. */
     fun showing(item: Item): String? = sheet.scene.showing.takeIf { item === this.item && part != Part.APPS }
 
@@ -788,6 +825,9 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
                 }
                 clipToOutline = true
                 foreground = shade
+                WatchedTitles.follow(this, item.type, item.id) { on ->
+                    foreground = if (on) LayerDrawable(arrayOf(WatchedMark(look.screen, look.of(22), look.of(8)), shade)) else shade
+                }
                 var empty = false
                 Images.load(item.poster, this, look.of(COVER_W), urgent = true, failed = { lost(item) }) {
                     if (empty) ObjectAnimator.ofInt(this, "imageAlpha", 0, 255).setDuration(160).start()
@@ -819,6 +859,7 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
         }
         private var shown: String? = null
         private val room = View(look.screen) // of the poster
+        private var seen = false
 
         init {
             gravity = Gravity.BOTTOM
@@ -833,6 +874,7 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
             if (tall) text.addView(story, LayoutParams(-1, look.of(20 * STORY)).apply { topMargin = look.of(3) })
             addView(text, LayoutParams(look.of(if (tall) 440 else 550), -2))
             refresh()
+            if (tall && !item.live) WatchedTitles.follow(this, item.type, item.id) { seen = it; refresh() }
         }
 
         override fun hasOverlappingRendering() = false
@@ -840,11 +882,18 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
         fun refresh() {
             line.text = withTags(if (tall) host.facts(item) else host.line(item))
             if (tall) story.text = item.about
-            room.visibility = if (sheet.covers.has(item)) INVISIBLE else GONE
+            val cover = sheet.covers.has(item)
+            room.visibility = if (cover) INVISIBLE else GONE
+            line.leadWith(look, seen && !cover) // else the poster has the mark
             val url = item.logo ?: return
             if (url == shown) return
             shown = url
             Images.load(url, logo, look.of(SearchLook.LOGO_W), urgent = true, look = SearchLook.lightLogo) { name.visibility = GONE }
+        }
+
+        /** Shows the [logo] and nothing else, or all of it again. */
+        fun only(logo: Boolean) {
+            for (view in listOf(name, line, story)) view.animate().alpha(if (logo) 0f else 1f).setDuration(if (logo) OUT_MS else 300).start()
         }
 
         /** With its page, or on it after the words of another title have left. */
@@ -939,6 +988,7 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
             addView(window, LayoutParams(side, -1).apply { leftMargin = look.of(POSTER_W) })
             addView(name, LayoutParams(look.of(POSTER_W), -1))
             addView(poster, LayoutParams(look.of(POSTER_W), -1))
+            poster.markWatched(look, item.type, item.id, 18, 5)
             addView(small, LayoutParams(look.of(60), look.of(3), Gravity.BOTTOM).apply { leftMargin = look.of(6); bottomMargin = look.of(6) })
             addView(badge, LayoutParams(-2, look.of(18)).apply { gravity = Gravity.TOP or Gravity.START; leftMargin = look.of(5); topMargin = look.of(5) })
             go.setCompoundDrawablesRelative(icon, null, null, null)
@@ -1093,6 +1143,9 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
             face.setBackgroundColor(hsl(ownHue(item.id.hashCode(), 0), .3f, .12f))
             face.addView(picture, LayoutParams(-1, -1))
             val foot = LinearLayout(look.screen).apply { orientation = LinearLayout.VERTICAL }
+            val mark = View(look.screen).apply { background = WatchedMark(look.screen, look.of(20)); visibility = GONE }
+            foot.addView(mark, LinearLayout.LayoutParams(look.of(20), look.of(20)).apply { bottomMargin = look.of(8) })
+            if (!item.live) WatchedTitles.follow(this, item.type, item.id) { mark.visibility = if (it) VISIBLE else GONE }
             foot.addView(look.words(item.name, 14).apply { letterSpacing = -.018f; maxLines = 3; ellipsize = TextUtils.TruncateAt.END; setLineSpacing(look.of(17) - paint.getFontMetricsInt(null).toFloat(), 1f) })
             foot.addView(rating, LinearLayout.LayoutParams(-1, -2).apply { topMargin = look.of(4) })
             face.addView(foot, LayoutParams(look.of(SLICE - LINE_W - 2 * 11), -2, Gravity.BOTTOM).apply { leftMargin = look.of(11); bottomMargin = look.of(30) })

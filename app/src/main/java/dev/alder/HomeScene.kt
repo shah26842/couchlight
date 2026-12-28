@@ -167,6 +167,7 @@ internal class HomeScene(private val look: SearchLook, tall: Boolean, private va
         /** 0 when it shows, 1 while it's closed at the edge of its tile, -1 when it has gone to the left, under the next one. */
         val at = Slide()
         var edge = free
+        val shift = view.translationX // from the middle of the screen, so that the tiles hide less of it
         private val cut = Rect()
 
         init {
@@ -196,6 +197,19 @@ internal class HomeScene(private val look: SearchLook, tall: Boolean, private va
             start()
         }
     }
+
+    /** The open title's page comes: the picture goes to where that has it, over the whole screen. */
+    fun whole(ms: Long) {
+        removeCallbacks(drift)
+        picture.animate().cancel()
+        picture.alpha = 1f
+        settle(0f, ms).scaleX(1f).scaleY(1f).start()
+    }
+
+    /** And back beside the tiles. */
+    fun beside(ms: Long) = settle(open?.shift ?: 0f, ms).start()
+
+    private fun settle(x: Float, ms: Long) = picture.animate().translationX(x).setStartDelay(0).setDuration(ms).setInterpolator(SearchLook.GLIDE)
 
     // ---------- a picture that is left alone ----------
 

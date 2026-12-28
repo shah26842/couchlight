@@ -145,9 +145,10 @@ class DetailsActivity : Screen() {
         }
         setWindowed(root, heroArt, shaded = false)
         shown = intent.getStringExtra("shown")
-        // Ready for the pages above and below, which open over the same picture out of focus.
+        // Ready for the story and the episodes, which open over the same picture out of focus.
         scene.onStill = { url -> for (look in listOf(SceneArt.story, Images.blurred)) Images.prefetch(url, SceneArt.SOFT_W, look = look) }
         if (logo != null) front.title(name, logo, Images.logoFor(metaId))
+        if (savedInstanceState == null && Entrance.moves()) { marks.alpha = 0f; front.enter(intent.getFloatArrayExtra("logoAt"), quick = intent.getBooleanExtra("quick", false), ::cameIn) } else inPlace = true
         (initialArt ?: poster)?.let(::showArt)
 
         fun show(m: Meta) {
@@ -293,8 +294,25 @@ class DetailsActivity : Screen() {
         }
     }
 
+    private var inPlace = false // the page has come in
+    private val pending = LinkedHashMap<String, () -> Unit>()
+
+    /** What lies above and below the title's page is built once that has come in, so that nothing holds it up. */
+    private fun beside(what: String, build: () -> Unit) { if (inPlace) build() else pending[what] = build }
+
+    private fun cameIn() {
+        if (inPlace || isDestroyed) return
+        inPlace = true
+        if ("facts" in pending) pending.remove("story") // comes with them
+        val builds = pending.values.toList()
+        pending.clear()
+        builds.forEach { it() }
+    }
+
     /** Fills the title's page and the story above it. The remote stays where it is. */
     private fun showHero(m: Meta?, failure: Failure? = null) {
+        // What comes in while the page does is shown once that's over, all in one go: each time takes a moment, and the page would falter.
+        if (!inPlace && m != null && front.told) return beside("facts") { showHero(meta) }
         front.title(m?.name ?: name, titleLogo(m), m?.logo ?: Images.logoFor(metaId))
         if (hero.childCount > 1) hero.removeViewAt(1)
         if (m == null) {
@@ -309,6 +327,11 @@ class DetailsActivity : Screen() {
         val ratings = shownRatings(Settings.ratings(this), m.rating, letterboxdScore)
         front.facts(certificate, facts, m.genres.take(3), ratings)
         front.buttons(choices(m))
+        if (page == null && !filmographyOpen && !front.hasFocus()) front.dial.take()
+        beside("story") { tellStory(m, facts, ratings) }
+    }
+
+    private fun tellStory(m: Meta, facts: List<String>, ratings: List<Pair<String, String>>) {
         val people = peopleInOrder(richCast.ifEmpty { m.directors.map { CastMember(it, role = "director") } + m.castMembers })
         val directors = people.filter { it.isDirector }.map { it.name }
         val creators = extras?.creators.orEmpty().take(2)
@@ -327,7 +350,6 @@ class DetailsActivity : Screen() {
                     won.nominations.takeIf { it > 0 }?.let { plural(R.plurals.award_nominations, it) }).joinToString(DOT).ifEmpty { null }
             }, people = people))
         mark()
-        if (page == null && !filmographyOpen && !front.hasFocus()) front.dial.take()
     }
 
     /** What the page's buttons are now, from left to right. */
@@ -544,6 +566,7 @@ class DetailsActivity : Screen() {
 
     /** To the page above this one, with [way] -1, or below it, if there is one. */
     private fun turn(way: Int) {
+        cameIn() // the remote is faster than the page
         val pages = pages()
         val to = pages.indexOf(page) + way
         if (!filmographyOpen && to in pages.indices) turnTo(pages[to])
@@ -574,7 +597,7 @@ class DetailsActivity : Screen() {
         } else {
             when (next) {
                 is StoryPage -> next.light(behind())
-                is TitleStage -> next.behind(behind())
+                is SeasonRows -> next.behind(behind())
             }
             next.animate().cancel()
             next.visibility = View.VISIBLE
@@ -590,7 +613,7 @@ class DetailsActivity : Screen() {
         mark()
     }
 
-    /** The picture that the pages above and below open over. */
+    /** The picture that the story and the episodes open over. Titles like this one have their own. */
     private fun behind() = scene.showing ?: meta?.background ?: initialArt ?: poster
 
     private fun titleLogo(m: Meta?) = logo ?: m?.logo ?: Images.logoFor(metaId)
@@ -635,7 +658,7 @@ class DetailsActivity : Screen() {
     /** Everything on the page and below it, after the title or what's watched of it changed. */
     private fun refresh(move: Boolean = true) {
         val m = meta ?: return
-        if (episodic && m.videos.isNotEmpty()) buildGuide(m.videos, move)
+        if (episodic && m.videos.isNotEmpty()) beside("episodes") { buildGuide(m.videos, move) }
         showHero(m)
     }
 
@@ -734,17 +757,20 @@ class DetailsActivity : Screen() {
                     .distinctBy { it.id }.take(20).toList().takeIf { it.isNotEmpty() }
                     ?.let { list ->
                         val name = meta?.name?.ifBlank { null } ?: name.ifBlank { null }
-                        showSimilar(name?.let { getString(R.string.details_more_like, it) } ?: getString(R.string.details_more_like_this), list)
+                        // The way there shows once there's something to see: the page never opens with empty cards.
+                        Images.gather(TitlesStage.first(SearchLook(this), list)) {
+                            if (!isDestroyed) showSimilar(name?.let { getString(R.string.details_more_like, it) } ?: getString(R.string.details_more_like_this), list)
+                        }
                     }
             }
         }
     }
 
-    private fun showSimilar(heading: String, titles: List<Meta>) {
+    private fun showSimilar(heading: String, titles: List<Meta>) = beside("similar") {
         if (::similar.isInitialized) root.removeView(similar)
         similar = underneath(TitlesStage(SearchLook(this),
             meta?.background ?: initialArt ?: poster, meta?.poster ?: poster, heading, titles, ::openTitle))
-        showHero(meta)
+        mark()
     }
 
     private fun loadRichCast() = background({ Tmdb.cast(metaId, type) }) { result ->

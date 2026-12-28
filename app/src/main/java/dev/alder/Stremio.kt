@@ -62,7 +62,7 @@ object Stremio {
 
     /** Library items (watch history included): the given ids, or every item when [ids] is empty. */
     fun library(authKey: String, ids: List<String> = emptyList()): List<JSONObject> {
-        return newest(authKey, ids, readLibrary(authKey, ids))
+        return newest(authKey, ids, readLibrary(authKey, ids)).also { WatchedTitles.learn(authKey, it, whole = ids.isEmpty()) }
     }
 
     private fun readLibrary(authKey: String, ids: List<String>): List<JSONObject> {
@@ -145,6 +145,7 @@ object Stremio {
             throw error
         }
         OwnDatabase.save(authKey, items)
+        WatchedTitles.learn(authKey, items, whole = false)
         val now = System.currentTimeMillis()
         items.forEachIndexed { i, item -> if (saving[keys[i]] === item) savedAt[keys[i]] = now }
     }

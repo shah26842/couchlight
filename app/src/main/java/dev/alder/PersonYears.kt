@@ -80,6 +80,8 @@ internal class PersonYears(look: SearchLook, private val person: CastMember, yea
     private fun shade(from: GradientDrawable.Orientation, vararg colours: Int) = View(look.screen).apply { background = GradientDrawable(from, colours) }
     private fun picture() = ImageView(look.screen).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
 
+    private fun View.mark(film: Film, size: Int, inset: Int) = markWatched(look, film.credit.meta.type, film.credit.meta.id, size, inset)
+
     override fun focus() = open.requestFocus()
 
     /** Every arrow stays on this page, also where there's nothing further: Back leaves it. */
@@ -206,7 +208,7 @@ internal class PersonYears(look: SearchLook, private val person: CastMember, yea
 
         init {
             val high = tall / cells.size
-            cells.forEachIndexed { i, cell -> addView(cell, LayoutParams(-1, high - if (i < cells.size - 1) line else 0).apply { topMargin = i * high }) }
+            cells.forEachIndexed { i, cell -> cell.mark(year.films[i], 18, 6); addView(cell, LayoutParams(-1, high - if (i < cells.size - 1) line else 0).apply { topMargin = i * high }) }
             addView(shade(GradientDrawable.Orientation.BOTTOM_TOP, ink(.94f), ink(.78f), ink(0f)), LayoutParams(-1, look.of(165), Gravity.BOTTOM))
             addView(look.oneLine("${year.number}", 31).apply { letterSpacing = -.05f; gravity = Gravity.CENTER }, LayoutParams(-1, -2, Gravity.BOTTOM).apply { bottomMargin = look.of(28) })
         }
@@ -298,13 +300,15 @@ internal class PersonYears(look: SearchLook, private val person: CastMember, yea
     /** The number of the open year, what its title is, and at the right the posters of all its titles. */
     private inner class Label(private val year: Year) : FrameLayout(look.screen) {
         private val films = year.films
-        private var words = Words(films[year.at].credit, films[year.at].role)
+        private var words = Words(films[year.at].credit, films[year.at].role).also { if (films.size == 1) it.mark() }
         private val rail = object : FrameLayout(look.screen) { override fun hasOverlappingRendering() = false }
         private val posters = films.map { film ->
             picture().apply {
                 setBackgroundColor(SearchLook.EMPTY_CARD)
                 look.round(this, 8)
-                if (films.size > 1) Images.load(film.credit.meta.poster, this, look.of(POSTER), orElse = film.credit.meta.background)
+                if (films.size == 1) return@apply
+                Images.load(film.credit.meta.poster, this, look.of(POSTER), orElse = film.credit.meta.background)
+                mark(film, 16, 4)
             }
         }
         private val places = films.map { Slide() }; private val seen = films.map { Slide() }
@@ -409,6 +413,9 @@ internal class PersonYears(look: SearchLook, private val person: CastMember, yea
             addView(facts, LayoutParams(-1, -2).apply { topMargin = look.of(8) })
             Images.load(meta.logo ?: Images.logoFor(meta.id), logo, look.of(300), urgent = true, look = SearchLook.lightLogo) { name.visibility = GONE }
         }
+
+        /** A title alone in its year has no poster that could have the mark of a watched one. */
+        fun mark() = WatchedTitles.follow(facts, meta.type, meta.id) { on -> facts.leadWith(look, on) }
 
         /** The rest of the facts, once the remote stays here a moment. */
         fun fill() {

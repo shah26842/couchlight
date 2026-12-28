@@ -36,7 +36,8 @@ After that, Couchlight updates itself: **Settings › About › Updates**.
 - A Home of its own. Continue Watching fills the screen with the picture of the title in use, over small posters. The one in use is a ticket in the colour of its poster, over the episode's own picture, or another one of the film's than the one that fills the screen. It says where you stopped, or how long the next episode is. The line at the top left changes each time.
 - The apps on the TV are circles beside the clock, five at a time, one Up from Continue Watching. While the remote is there, the rest of the page is darker, and the app in use has the colour of its icon.
 - Every other row on Home has the whole screen: one title large, with its poster and its story, and the next two beside it as tall slices, cut from a poster without words where a face is. The next picture opens from its tile and slides in with the others. A row ends at its last title, which takes the place of the slices. The poster of the title before comes out from behind the open one's. When the wide picture shows the same as the poster, another one of the title takes its place.
-- A page opens with the picture you were just looking at, from memory: the info page, the player and the list of sources never start black while theirs is on its way. The logo comes along, and the story and the episodes open over the same picture, out of focus.
+- A page opens with the picture you were just looking at, from memory: the info page, the player and the list of sources never start black while theirs is on its way. The logo glides from where it was to its place, the buttons spread out from behind Play, and the story and the episodes open over the same picture, out of focus. On Home, the tiles make room first.
+- A title you've watched has a check mark on every page: a film once, a show with every episode that's out.
 - Home's rows are pages, one below the other: Up and Down move the whole page, and the name of the next row goes from the foot of one to the top of the other.
 - **Classic** in **Settings › Profile › Home view** brings back the rows of posters. There, Continue Watching shows wide cards with the episode's own picture, or posters if you choose them.
 - Bigger posters, six across, on Shows, Movies and the classic Home.
@@ -65,7 +66,7 @@ After that, Couchlight updates itself: **Settings › About › Updates**.
 - One line says what the title is, with dots between: certificate, year, seasons, the length (a show's is its usual episode's), genres and the rating beside a star.
 - The story page has the whole story, the rating, what the title has won and the faces of the cast.
 - Watched episodes have a check mark, and each season shows how many are watched. Hold OK on an episode for the source and for marking it, the ones before it or its season as watched.
-- More like this is one row of large posters under the title's name. The one in use opens wide, with its logo, facts and story.
+- More like this is one row of large posters under the title's name. The one in use opens wide, with its logo, facts and story, over its own picture out of focus. The way there shows once the first three titles have their pictures.
 - OK on a face shows what they played in or directed, year by year. Each year is a picture from top to bottom. The open one stays in place and melts into the next, and only the years beside it move. Talk shows and appearances as themselves are left out, and a guest role counts from the year of the episode they are in.
 - A button to choose a source.
 - The selected button widens and shows its name.

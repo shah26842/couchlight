@@ -94,6 +94,13 @@ object Images {
         (if (urgent) urgentPool else aheadPool).execute { bitmap(url, widthPx, look) }
     }
 
+    /** Fetches [pictures], each in its width, and does [then] when all of them are there or can't be had. */
+    fun gather(pictures: List<Pair<String, Int>>, then: () -> Unit) {
+        if (pictures.isEmpty()) return then()
+        val left = java.util.concurrent.atomic.AtomicInteger(pictures.size)
+        for ((url, widthPx) in pictures) pool.execute { bitmap(url, widthPx); if (left.decrementAndGet() == 0) main.post(then) }
+    }
+
     /**
      * Something painted into a picture once, as it's decoded, instead of drawn over it every frame: [paint] gets the
      * picture as decoded (software, [widthPx] wide) and returns what to show. [name] keeps its copies apart from plain ones.

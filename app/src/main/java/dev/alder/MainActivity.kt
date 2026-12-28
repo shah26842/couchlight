@@ -869,7 +869,7 @@ class MainActivity : Screen() {
         Slices.ready()
         if (!::profile.isInitialized) return
         main.removeCallbacks(loadApps)
-        if (staged) home.move(true)
+        if (staged) { home.move(true); home.back() }
         if (appsUp) appsRow.load() else main.postDelayed(loadApps, APPS_WAIT) // after the rows, which come first
         val key = profile.authKey
         if (catalogsAt == 0L) catalogsAt = android.os.SystemClock.elapsedRealtime()
@@ -921,6 +921,7 @@ class MainActivity : Screen() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN && ::home.isInitialized && home.away) return true // a title is opening
         if (event.action == KeyEvent.ACTION_DOWN) {
             restoreCatalogFocus = null
             if (event.keyCode == KeyEvent.KEYCODE_BACK && resolvingStreams != null) {
@@ -3142,7 +3143,6 @@ class MainActivity : Screen() {
             grid = grid,
             dimAlpha = if (grid) GRID_DIM else if (continueRow || page.hasGenreShortcuts) CARD_CONTINUE_DIM else CARD_DIM,
             progress = item.progress,
-            finished = item.finished,
             newEpisodes = item.newEpisodeCount,
             live = item.live,
             settled = item.settled,
@@ -3152,6 +3152,7 @@ class MainActivity : Screen() {
             dim(true, animate = false)
             payload = item
             tag = "card:${item.id}"
+            follow(item.type, item.id)
             onRequestMeta = { fill(item) }
             item.onFill += {
                 setNewEpisodes(item.newEpisodeCount)
@@ -3429,9 +3430,10 @@ class MainActivity : Screen() {
 
     private fun openDetails(item: Item) {
         val shown = onScreen(item)
-        openOver(Intent(this, DetailsActivity::class.java)
+        val page = Intent(this, DetailsActivity::class.java)
             .putExtra("type", item.type).putExtra("id", item.id).putExtra("libraryId", item.id).putExtra("name", item.name).putExtra("logo", item.logo)
-            .putExtra("poster", item.poster).putExtra("background", item.art).putExtra("videoId", item.videoId).putExtra("shown", shown), shown ?: item.art)
+            .putExtra("poster", item.poster).putExtra("background", item.art).putExtra("videoId", item.videoId).putExtra("shown", shown)
+        if (shown != null) home.leave { room -> openOver(page, shown, quick = room) } else openOver(page, item.art)
     }
 
     // ---------- vertical movement ----------

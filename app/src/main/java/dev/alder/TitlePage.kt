@@ -315,23 +315,40 @@ internal class Dial(private val look: SearchLook) : FrameLayout(look.screen) {
     private var order = emptyList<Knob>()
     private var on: Knob? = null
     private var glide: ValueAnimator? = null
+    private var closed = false // the round buttons are still behind the main one
 
     init { clipChildren = false }
 
     val at: HeroControlFocus? get() = on?.choice?.control
 
-    /** Shows [choices]. A button that was there already stays, with the remote on it; when that's gone the remote goes to the main one. */
-    fun show(choices: List<Choice>) {
+    /**
+     * Shows [choices]. A button that was there already stays, with the remote on it; when that's gone the remote goes to the
+     * main one. The first ones may be [closed]: all behind the main one until they [spread].
+     */
+    fun show(choices: List<Choice>, closed: Boolean = false) {
         val before = order
         val had = hasFocus()
         order = choices.map { choice -> (knobs[choice.control] ?: Knob(choice).also { knobs[choice.control] = it }).also { it.set(choice) } }
-        order.filter { it.parent == null }.forEach { addView(it, it.layoutParams) }
+        order.filter { it.parent == null }.forEach { addView(it, if (it.main) -1 else 0, it.layoutParams) }
         val gone = before - order.toSet()
         if (on == null || on in gone) on = order.firstOrNull { it.choice.control == HeroControlFocus.PLAY } ?: order.firstOrNull()
         if (had && on?.isFocused != true) on?.requestFocus()
         gone.forEach { removeView(it); knobs.remove(it.choice.control) }
         aim(fresh = order - before.toSet(), first = before.isEmpty())
-        if (before.isEmpty() || !isShown) step(1f) else run()
+        if (closed && before.isEmpty()) {
+            this.closed = true
+            order.forEach { if (!it.main) it.left.aim((look.width - high) / 2f, true) }
+            step(0f)
+            aim()
+        } else if (before.isEmpty() || !isShown) step(1f) else run()
+    }
+
+    /** The round buttons come out from behind the main one, to both sides. */
+    fun spread(ms: Long) {
+        if (!closed) return
+        closed = false
+        aim()
+        run(ms)
     }
 
     /** Puts the remote on [control], or on the main button without it. */
@@ -358,10 +375,11 @@ internal class Dial(private val look: SearchLook) : FrameLayout(look.screen) {
         }
     }
 
-    private fun run() {
+    private fun run(ms: Long = SearchLook.GLIDE_MS) {
+        if (closed) return
         glide?.cancel()
         glide = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = SearchLook.GLIDE_MS
+            duration = ms
             interpolator = SearchLook.GLIDE
             addUpdateListener { step(it.animatedValue as Float) }
             start()
@@ -372,7 +390,7 @@ internal class Dial(private val look: SearchLook) : FrameLayout(look.screen) {
 
     private inner class Knob(var choice: Choice) : FrameLayout(look.screen) {
         val left = Slide(); val edge = Slide(); val lit = Slide(); val said = Slide(); val seen = Slide()
-        private val main = choice.control == HeroControlFocus.PLAY
+        val main = choice.control == HeroControlFocus.PLAY
         private val icon = ImageView(look.screen)
         private val label = look.oneLine("", if (main) 19 else 16).apply { letterSpacing = -.015f; gravity = Gravity.CENTER_VERTICAL }
         private val aside = look.oneLine("", 14).apply { gravity = Gravity.CENTER_VERTICAL; fontFeatureSettings = "tnum" } // as wide a minute later
@@ -536,24 +554,60 @@ internal class TitleFront(private val look: SearchLook, onUp: () -> Unit, onDown
 
     private var asked: String? = null
     private val missing = HashSet<String>()
+    private var entrance: Entrance? = null
+    private var bare = false // the page has come in without its logo
+
+    /**
+     * The page comes in: the logo from the place [from] where the page before showed it, or up into its own; then the facts
+     * and the buttons, once they're known. It's [quick] when the page before has already made room. [then] is for when all
+     * of it is there.
+     */
+    fun enter(from: FloatArray?, quick: Boolean, then: () -> Unit) {
+        val entrance = Entrance(this, if (quick) 90 else 170).also { entrance = it }
+        entrance.begin {
+            val at = logo.drawn()
+            if (at == null) { bare = true; if (name.visibility == VISIBLE) Entrance.rise(name, look.of(RISE)) }
+            else if (from == null) Entrance.rise(logo, look.of(RISE))
+            else logo.run {
+                pivotX = at.centerX(); pivotY = at.bottom
+                scaleX = from[2] / at.width(); scaleY = scaleX
+                translationX = from[0] - left - at.centerX(); translationY = from[1] - top - at.bottom
+                animate().translationX(0f).translationY(0f).scaleX(1f).scaleY(1f).setStartDelay(entrance.wait).setDuration(Entrance.FLIGHT_MS).setInterpolator(SearchLook.GLIDE).start()
+            }
+        }
+        entrance.at(Entrance.FACTS + 570, run = then)
+    }
+
+    /** Whether the facts and the buttons are there. */
+    val told get() = dial.childCount > 0
+
+    private fun titled(view: View, other: View) {
+        view.visibility = VISIBLE; other.visibility = INVISIBLE
+        if (bare) { bare = false; Entrance.rise(view, look.of(RISE)) }
+    }
 
     /** The logo is [picture], or [orElse] when that can't be had, or else the title in words. */
     fun title(title: String, picture: String?, orElse: String?) {
         name.text = title
         val url = listOfNotNull(picture, orElse).firstOrNull { it !in missing }
-        if (url == null) { asked = null; logo.tag = null; logo.setImageDrawable(null); name.visibility = VISIBLE; return }
+        if (url == null) { asked = null; logo.tag = null; logo.setImageDrawable(null); titled(name, logo); return }
         if (url == asked) return
         asked = url
-        Images.load(url, logo, look.of(SearchLook.LOGO_W), urgent = true, look = SearchLook.lightLogo, failed = { missing += url; title(title, picture, orElse) }) { name.visibility = INVISIBLE }
+        Images.load(url, logo, look.of(SearchLook.LOGO_W), urgent = true, look = SearchLook.lightLogo, failed = { missing += url; title(title, picture, orElse) }) { titled(logo, name) }
     }
 
     fun facts(certificate: String?, facts: List<String>, genres: List<String>, ratings: List<Pair<String, String>>) =
         this.facts.show(certificate, facts, genres, ratings, null, look.width - look.of(96))
 
-    /** The buttons. The first time they come up softly, together with the facts. */
+    /** The buttons. The first time they come up after the facts, and the round ones spread out from behind the main one. */
     fun buttons(choices: List<Choice>) {
-        if (dial.childCount == 0) for (view in listOf(facts, dial)) { view.alpha = 0f; view.animate().alpha(1f).setDuration(Screen.PAGE_MS).setInterpolator(Screen.EASE_OUT).start() }
-        dial.show(choices)
+        if (told) return dial.show(choices)
+        val entrance = entrance
+        dial.show(choices, closed = entrance != null)
+        if (entrance == null) return
+        for (view in listOf(facts, dial)) view.alpha = 0f
+        entrance.at(Entrance.FACTS) { Entrance.rise(facts, look.of(RISE)) }
+        entrance.at(Entrance.BUTTONS, late = 70) { Entrance.rise(dial, look.of(RISE)); dial.spread(Entrance.SPREAD_MS) }
     }
 
     /** The page's own colour, for what stands on its picture without being what it's about. */
@@ -564,12 +618,13 @@ internal class TitleFront(private val look: SearchLook, onUp: () -> Unit, onDown
 
     private companion object {
         const val LOGO_FOOT = 348 // units
+        const val RISE = 14
     }
 }
 
 /** An arrow with the name of the page above or below. */
 @SuppressLint("ViewConstructor")
-internal class PageHint(private val look: SearchLook, up: Boolean, open: () -> Unit) : LinearLayout(look.screen) {
+internal class PageHint(private val look: SearchLook, private val up: Boolean, open: () -> Unit) : LinearLayout(look.screen) {
     private val words = SoftWords(look, 12)
     private val arrow = ImageView(look.screen)
 
@@ -594,8 +649,13 @@ internal class PageHint(private val look: SearchLook, up: Boolean, open: () -> U
     var name: String? = null
         private set
 
-    /** Nothing at all without a [name]. */
-    fun say(name: String?) { this.name = name; words.text = name.orEmpty(); visibility = if (name == null) GONE else VISIBLE }
+    /** Nothing at all without a [name]. The first one comes in from the side where its page is. */
+    fun say(name: String?) {
+        if (this.name == null && name != null) Entrance.rise(this, look.of(if (up) -8 else 8))
+        this.name = name
+        words.text = name.orEmpty()
+        visibility = if (name == null) GONE else VISIBLE
+    }
 
     /** In the middle of the screen, with its own middle [at] units down. */
     fun place(at: Int) = FrameLayout.LayoutParams(-2, look.of(HIGH), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = look.of(at - HIGH / 2) }
