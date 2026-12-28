@@ -137,31 +137,7 @@ internal fun rowGlideDuration(held: Boolean, wide: Boolean, repeatDelay: Long): 
 internal fun artDelay(held: Boolean, cached: Boolean, ready: Boolean): Long =
     if (ready) 0L else if (held) 280L else if (cached) 0L else 120L
 
-internal fun libraryPosterWidth(width: Int, height: Int, gap: Int, topRoom: Int, peek: Int): Int =
-    minOf((width - gap * 5) / 6, (height - topRoom * 2 - gap * 2 - peek) / 3).coerceAtLeast(1)
-
-internal fun gridScrollTarget(scrollY: Int, viewportHeight: Int, rowTop: Int, rowHeight: Int): Int = when {
-    rowTop < scrollY -> rowTop
-    rowTop + rowHeight > scrollY + viewportHeight -> rowTop
-    else -> scrollY
-}.coerceAtLeast(0)
-
 internal fun nextCatalogSection(total: Int, loaded: Int) = minOf(total, loaded + 4)
-
-/**
- * The card Up or Down lands on in the next row: in My List's grid, the same column; in a row of titles, the card that
- * row had last (the first, if new). Each catalog is its own list, so the place in one says nothing about another.
- */
-internal fun landingCard(from: Int, nextSelected: Int, nextSize: Int, grid: Boolean) =
-    if (grid) minOf(from, nextSize - 1) else nextSelected
-
-/** Keep the same filter when a service list appears or disappears; otherwise use the active media type. */
-internal fun discoverChipIndex(keys: List<String>, remembered: String?, type: String): Int? =
-    keys.indexOf(remembered).takeIf { it >= 0 } ?: keys.indexOf(type).takeIf { it >= 0 } ?: keys.indices.firstOrNull()
-
-/** A horizontal strip only mirrors D-pad edges when the manifest enables RTL layout support. */
-internal fun isStripRtl(supportsRtl: Boolean, configLayoutDirection: Int): Boolean =
-    supportsRtl && configLayoutDirection == View.LAYOUT_DIRECTION_RTL
 
 internal fun homeSectionTitle(title: String, isMovie: Boolean): String {
     if (title.contains("movie", true) || title.contains("film", true) ||
@@ -234,21 +210,13 @@ class MainActivity : Screen() {
         }
     }
     private enum class Mode { CINEMA, BROWSE }
-    private enum class ListFilter { ALL, MOVIES, SHOWS }
-    private enum class ListSort(val label: Int) {
-        RECENT(R.string.list_sort_recent), NAME(R.string.list_sort_name), UNWATCHED(R.string.list_sort_unwatched)
-    }
 
     private lateinit var profile: Profile
-    override val backdrop get() = if (staged) home.picture else art
+    override val backdrop get() = whole?.picture ?: art
     private lateinit var scroller: ScrollView
     private lateinit var content: LinearLayout
     private lateinit var header: SideMenu
     private var updateDot: View? = null
-    private lateinit var genreStrip: HorizontalScrollView
-    private val listFilterChips = mutableMapOf<ListFilter, TextView>()
-    private lateinit var listSortChip: TextView
-    private var lastListChip: TextView? = null
     private val navItems = mutableMapOf<Page, TextView>()
     private lateinit var searchItem: TextView
     private var page = Page.HOME
@@ -257,21 +225,23 @@ class MainActivity : Screen() {
     private val Page.polishedRail get() = this == Page.HOME || hasGenreShortcuts
 
     private val held get() = rows.any { it.rail.held }
-    /** One row of cards under the focused title's art: every page but My Alder's and Discover's grids. */
+    /** One row of cards under the focused title's art. */
     private val Page.isBrowse get() = this == Page.HOME || isCatalog || this == Page.LIVE
-    /** A grid of large posters under the focused title's art: My Alder and Discover. */
-    private val Page.isGrid get() = this == Page.LIBRARY || this == Page.DISCOVER
-    private var discover = DiscoverQuery()
-    private var forYouList: Addon.Catalog? = null // only when an add-on brings one
-    private var withoutForYou = false // Discover shows films only because no add-on has a For you list
-    private var discoverLoaded = false // the profile's saved choice has been read
-    private val discoverChips = mutableListOf<TextView>()
     private var pageWarning: View? = null
     private lateinit var warningHost: FrameLayout
     private lateinit var home: HomeStage // Home, unless Settings has the classic view
     private var classicHome = false
-    /** Home's own page is on: none of the rows, art and title block here show then. */
-    private val staged get() = page == Page.HOME && !classicHome && ::home.isInitialized
+    private lateinit var wall: WallPage // Discover
+    private lateinit var river: RiverPage // My library
+    /** The open page when it's one that shows itself: none of the rows, art and title block here show then. */
+    private val whole: OwnPage? get() = when {
+        !::river.isInitialized -> null
+        page == Page.HOME -> home.takeIf { !classicHome }
+        page == Page.DISCOVER -> wall
+        page == Page.LIBRARY -> river
+        else -> null
+    }
+    private val staged get() = page == Page.HOME && whole != null
     private var mode = Mode.BROWSE
     private var library: List<JSONObject> = emptyList()
         set(value) {
@@ -281,15 +251,6 @@ class MainActivity : Screen() {
     private var libraryIds: Set<String> = emptySet()
     // ponytail: row answers this session, including their catalogs; unbounded, but a few hundred titles per page.
     private val answers = java.util.concurrent.ConcurrentHashMap<String, List<Pair<List<Meta>, Boolean>>>()
-    private var listFilter = ListFilter.ALL
-    private var listSort = ListSort.RECENT
-    private var listGenre: String? = null // My Alder's Genre and Year chips; null is All
-    private var listDecade: Int? = null
-    private var listYear: Int? = null
-    private var librarySlot: FrameLayout? = null
-    private var listBuild = 0
-    private lateinit var listShade: View
-    private var listPosterWidth = 0
     private val rows = mutableListOf<Row>()
     private var focusedSomething = false
     private val fillingListDetails = mutableSetOf<String>()
@@ -336,30 +297,8 @@ class MainActivity : Screen() {
     private var heroTask: Runnable? = null
     private val artW by lazy { resources.displayMetrics.widthPixels }
 
-    /**
-     * The art cropped to the screen with its shades painted in, once per picture: the left darkening behind the words
-     * and the long one down to the cards. As views over the art they were two more layers the GPU blended every frame,
-     * a third of this TV's frame time.
-     */
-    private val shaded = Images.Look("shaded") { src ->
-        val w = artW
-        val h = resources.displayMetrics.heightPixels
-        val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(out)
-        val scale = maxOf(w / src.width.toFloat(), h / src.height.toFloat())
-        val dw = src.width * scale
-        val dh = src.height * scale
-        canvas.drawBitmap(src, null, RectF((w - dw) / 2, (h - dh) / 2, (w + dw) / 2, (h + dh) / 2), Paint(Paint.FILTER_BITMAP_FLAG))
-        val bright = samplePixels(src, 16, 24)?.let { brightLeft(it, 16) } ?: false
-        shade(canvas, w, h, bright)
-        src.recycle()
-        out.toGpu()
-    }
-
     /** Behind the rows of posters, which would hide half of a full-screen picture: the art smaller, in the top right corner. */
     private val cornered by lazy { SceneArt.corner(artW, resources.displayMetrics.heightPixels) }
-
-    private val artLook get() = if (page.isGrid) shaded else cornered
 
     /**
      * A live channel with no art of its own: the dark base with a soft glow of its logo's colour (the logo itself sits
@@ -436,7 +375,6 @@ class MainActivity : Screen() {
         val nextEpisodePending: Boolean = false,
         val finished: Boolean = false,
         var newEpisodeCount: Int = 0,
-        val addedAt: String? = null,
     ) {
         val live get() = isLiveType(type) // a channel or event: plays from its card, no title page
         var filled = false
@@ -482,6 +420,55 @@ class MainActivity : Screen() {
         override fun moved() { loadMoreSections?.invoke() }
     }
 
+    private abstract inner class Saying : SayingHost {
+        override fun fill(item: Item) = this@MainActivity.fill(item)
+        override fun facts(item: Item, genres: Int) = homeHost.facts(item, genres)
+        override fun open(item: Item) = openDetails(item)
+        override fun colour(value: Int) { header.clock.glow = value; refrost() }
+        override fun stays(item: Item) = ahead(item)
+    }
+
+    private val wallHost = object : Saying(), WallHost {
+        override fun hold(item: Item, row: String?) = rowMenu("", item)
+        override fun turn(word: String, to: Int) = discovery.turn(word, to)
+        override fun turned(back: Boolean) = discovery.turned(back)
+        override fun more() = discovery.more()
+    }
+
+    private val discovery by lazy {
+        Discovery(this, profile, wall, object : DiscoverHost {
+            override fun item(meta: Meta) = metaItem(meta).also { it.onFill += { wall.filled(it) } }
+            override fun ready() = enter.run()
+            override fun trouble(error: Throwable?, again: () -> Unit) {
+                if (page != Page.DISCOVER) return
+                val had = pageWarning?.isFocused == true
+                warningHost.removeAllViews()
+                pageWarning = null
+                if (error == null) { placeWarning(); if (had) wall.requestFocus(); return }
+                warn(failed(failureMessage(R.string.catalog_incomplete, failureOf(error)), again))
+                if (had) pageWarning?.requestFocus()
+            }
+        })
+    }
+
+    private val riverHost = object : Saying(), RiverHost {
+        override fun item(id: String) = shelves.item(id)
+        override fun hold(item: Item, row: String?) = listMenu(item)
+        override fun turn(word: String, to: Int) = shelves.turn(word, to)
+        override fun turned(back: Boolean) = shelves.turned(back)
+
+        override fun state(item: Item): String? {
+            val title = shelves.title(item.id) ?: return null
+            return when (title.stand) {
+                Stand.GOING -> listOfNotNull(episodeLabel(item), item.timeLeft ?: getString(R.string.player_next_episode)).joinToString(DOT)
+                Stand.NEW -> Library.firstLeft(title.entry, metas[item.id]?.videos.orEmpty(), ::isEpisodeAired)?.let { episodeNumber(it.season, it.episode) }?.let { getString(R.string.library_new_one, it) }
+                else -> episodeDate(title.added)?.let { getString(R.string.list_added_on, it) }
+            }
+        }
+    }
+
+    private val shelves by lazy { MyLibrary(this, river) { title -> libraryItem(title.entry).also { it.onFill += { river.filled(it) } } } }
+
     private fun yearOf(item: Item) = item.facts.firstOrNull { it.firstOrNull()?.isDigit() == true }
 
     /** From its details, or until they arrive from what the catalog sent. */
@@ -513,8 +500,8 @@ class MainActivity : Screen() {
         return endsIn(length - item.resumeAt)
     }
 
-    /** The new Home has more than one picture behind [card], so there it isn't of frosted glass. */
-    private fun plain(card: View) = card.apply { if (staged) background = android.graphics.drawable.LayerDrawable(arrayOf(rounded(BASE, 14), glass(14))) }
+    /** A page that shows itself has more than one picture behind [card], so there it isn't of frosted glass. */
+    private fun plain(card: View) = card.apply { if (whole != null) background = android.graphics.drawable.LayerDrawable(arrayOf(rounded(BASE, 14), glass(14))) }
 
     /** The line at the top of Home: another one than last time, which goes with the time of day or the weekend. */
     private fun greeting(): String {
@@ -535,13 +522,43 @@ class MainActivity : Screen() {
         return line
     }
 
-    /** Home's own page has something for the remote: it goes there, unless the viewer is in the menu. */
-    private val enterHome = Runnable {
-        if (!staged || focusedSomething || !home.filled || mode != Mode.BROWSE) return@Runnable
+    /** The page has something for the remote: it goes there, unless the viewer is in the menu. */
+    private val enter = Runnable {
+        val own = whole ?: return@Runnable
+        if (focusedSomething || !own.ready || mode != Mode.BROWSE) return@Runnable
         focusedSomething = true
         if (header.hasFocus() && !jump) return@Runnable
         jump = false
-        home.requestFocus()
+        own.requestFocus()
+    }
+
+    /** Says in [card] what couldn't be loaded, over a page that shows itself. */
+    private fun warn(card: LinearLayout) {
+        warningHost.addView(plain(card), FrameLayout.LayoutParams(dp(320), -2))
+        pageWarning = card.getChildAt(1)
+        placeWarning()
+    }
+
+    /**
+     * That card is where the titles would be when a page below a sentence has none, and beside the clock on the other pages.
+     * With the titles of the last time on the page, a short message is enough: the card would lie over them.
+     */
+    private fun placeWarning() {
+        val saying = whole as? SayingPage
+        val below = saying?.bare == true
+        if (saying != null && !below && pageWarning != null) {
+            if (warningHost.hasFocus()) saying.requestFocus()
+            warningHost.removeAllViews()
+            pageWarning = null
+            toast(R.string.library_load_failed)
+        }
+        saying?.troubled = pageWarning != null
+        val look = SearchLook(this)
+        warningHost.layoutParams = (warningHost.layoutParams as FrameLayout.LayoutParams).apply {
+            gravity = Gravity.TOP or if (below) Gravity.START else Gravity.END
+            topMargin = if (below) look.of(320) else dp(HEADER_H + 54)
+            leftMargin = if (below) look.left else 0
+        }
     }
 
     private var generation = 0 // which showPage answers belong to: late ones from an earlier page are dropped
@@ -589,7 +606,7 @@ class MainActivity : Screen() {
             override fun computeScrollDeltaToGetChildRectOnScreen(rect: Rect) = 0
 
             override fun requestChildRectangleOnScreen(child: View, rectangle: Rect, immediate: Boolean): Boolean =
-                if (page.isGrid) false else super.requestChildRectangleOnScreen(child, rectangle, immediate)
+                super.requestChildRectangleOnScreen(child, rectangle, immediate)
 
             // The remote moves focus, and focus moves the rows; this never scrolls on its own. Otherwise Down on the
             // last row scrolled it away into the empty space below.
@@ -619,12 +636,6 @@ class MainActivity : Screen() {
             addView(artBack, FrameLayout.LayoutParams(-1, -1))
             addView(art, FrameLayout.LayoutParams(-1, -1))
             addView(topShade, FrameLayout.LayoutParams(-1, dp(HEADER_H + 180)))
-            listShade = View(context).apply {
-                background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                    intArrayOf(0xDC2C211B.toInt(), 0xB3171412.toInt(), 0xE60E0C0A.toInt()))
-                visibility = View.GONE
-            }
-            addView(listShade, FrameLayout.LayoutParams(-1, -1))
             appsArt = ImageView(context)
             appsArtBack = ImageView(context)
             appsArtHost = FrameLayout(context).apply { visibility = View.GONE; addView(appsArtBack, FrameLayout.LayoutParams(-1, -1)); addView(appsArt, FrameLayout.LayoutParams(-1, -1)) }
@@ -657,8 +668,10 @@ class MainActivity : Screen() {
                 rightMargin = dp(PAD); bottomMargin = dp(CAPTION_BOTTOM + 5)
             })
             val menu = header().apply { alpha = 0f } // fades in if the page wants it
-            home = HomeStage(SearchLook(this@MainActivity), homeHost, header.clock).apply { visibility = View.GONE }
-            addView(home, FrameLayout.LayoutParams(-1, -1))
+            home = HomeStage(SearchLook(this@MainActivity), homeHost, header.clock)
+            wall = WallPage(SearchLook(this@MainActivity), wallHost, header.clock)
+            river = RiverPage(SearchLook(this@MainActivity), riverHost, header.clock)
+            for (own in listOf(home, wall, river)) addView(own.apply { visibility = View.GONE }, FrameLayout.LayoutParams(-1, -1))
             warningHost = FrameLayout(context).apply { clipChildren = false; clipToPadding = false }
             addView(warningHost, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply {
                 topMargin = dp(HEADER_H + 54); rightMargin = dp(PAD)
@@ -671,13 +684,6 @@ class MainActivity : Screen() {
                 leftMargin = dp(EDGE - FOCUS_ROOM); bottomMargin = heroBottom
             })
             addView(stage(), FrameLayout.LayoutParams(-1, -1))
-            genreStrip = HorizontalScrollView(context).apply {
-                isHorizontalScrollBarEnabled = false
-                visibility = View.GONE
-            }
-            addView(genreStrip, FrameLayout.LayoutParams(-1, dp(44), Gravity.TOP).apply {
-                topMargin = dp(HEADER_H + 6); leftMargin = dp(EDGE - CARD_ROOM) // chips that scroll away stop short of the menu
-            })
             addView(menu, FrameLayout.LayoutParams(-1, -1))
             val (loading, loadingText) = loadingOverlay()
             loadingView = loading
@@ -789,14 +795,14 @@ class MainActivity : Screen() {
     }
 
     /**
-     * Shows' and Movies' rows read from disk into memory ahead, so the first switch to them builds at once too; and My
-     * List's first three rows of posters fetched, so its grid doesn't open dark on the left while they download.
+     * Shows' and Movies' rows read from disk into memory ahead, so the first switch to them builds at once too; and the
+     * posters of My library that were in use last fetched, so it doesn't open dark while they download.
      */
     private fun warmPages() = background({
         Stremio.savedLibrary(profile.authKey).orEmpty()
             .filter { !it.optBoolean("removed") && !isLiveType(it.optString("type")) }
-            .sortedByDescending { it.optString("_ctime") }.take(LIST_COLUMNS * 3)
-            .forEach { it.text("poster")?.let { url -> Images.prefetch(url, (libraryPosterWidth() * CARD_GROW).toInt()) } }
+            .sortedByDescending { it.state.text("lastWatched") ?: it.optString("_ctime") }.take(WARM_POSTERS)
+            .forEach { it.text("poster")?.let { url -> Images.prefetch(url, SearchLook(this).of(WARM_POSTER_W)) } }
         val catalogs = Stremio.savedAddons(profile.authKey).orEmpty().flatMap { it.catalogs }
         for (p in listOf(Page.SHOWS, Page.MOVIES)) {
             val shelves = catalogs.mapNotNull { c -> shelf(c)?.takeIf { it.page == p }?.let { c to it } }.sortedBy { it.second.rank }
@@ -873,7 +879,7 @@ class MainActivity : Screen() {
         Slices.ready()
         if (!::profile.isInitialized) return
         main.removeCallbacks(loadApps)
-        if (staged) { home.move(true); home.back() }
+        if (staged) { home.move(true); home.returned() }
         if (SearchActivity.left) { SearchActivity.left = false; if (!comes) arrive() } // else it comes in with its rows
         if (appsUp) appsRow.load() else main.postDelayed(loadApps, APPS_WAIT) // after the rows, which come first
         val key = profile.authKey
@@ -958,44 +964,39 @@ class MainActivity : Screen() {
             }
             if (!ok) return true
         }
-        // Back from the rows goes up, not out: to the chips on a page that has them (a genre jump left you deep in
-        // the page), else to the open page's name. For Back from there, see [onBackPressed].
+        // Back from the rows goes up, not out: to the open page's name. For Back from there, see [onBackPressed].
         if (event.keyCode == KeyEvent.KEYCODE_BACK && mode == Mode.BROWSE && scroller.hasFocus()) {
             if (event.action == KeyEvent.ACTION_UP) {
-                val chip = pageChip()
                 menuFrom = currentFocus
-                if (chip?.isShown != true || !chip.requestFocus()) navItems[page]?.requestFocus()
+                navItems[page]?.requestFocus()
             }
             return true
         }
-        if (staged && mode == Mode.BROWSE && event.action == KeyEvent.ACTION_DOWN) {
+        val own = whole
+        if (own != null && mode == Mode.BROWSE && event.action == KeyEvent.ACTION_DOWN) {
             val arrow = event.keyCode in KeyEvent.KEYCODE_DPAD_UP..KeyEvent.KEYCODE_DPAD_RIGHT
-            if (arrow && warningHost.hasFocus() && event.keyCode != KeyEvent.KEYCODE_DPAD_UP) return home.requestFocus()
-            if (arrow && home.hasFocus()) {
-                if (home.step(event.keyCode, held = event.repeatCount > 0)) return true
-                if (event.keyCode == KeyEvent.KEYCODE_DPAD_UP) warning()?.requestFocus()
+            val below = (own as? SayingPage)?.bare == true // the card that says what couldn't be loaded
+            if (arrow && warningHost.hasFocus()) when {
+                below && event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT -> { menuFrom = own; navItems[page]?.requestFocus(); return true }
+                below && event.keyCode != KeyEvent.KEYCODE_DPAD_UP -> return true
+                below || event.keyCode != KeyEvent.KEYCODE_DPAD_UP -> return own.requestFocus()
+            }
+            if (arrow && own.hasFocus()) {
+                if (own.step(event.keyCode, held = event.repeatCount > 0)) return true
+                if (event.keyCode == if (below) KeyEvent.KEYCODE_DPAD_DOWN else KeyEvent.KEYCODE_DPAD_UP) warning()?.requestFocus()
                 // A held Left stops at the first title; the menu takes a press of its own.
-                else if (event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT && event.repeatCount == 0) { menuFrom = home; navItems[page]?.requestFocus() }
+                else if (event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT && event.repeatCount == 0) { menuFrom = own; navItems[page]?.requestFocus() }
                 return true
             }
         }
-        if (event.action == KeyEvent.ACTION_DOWN && (page.isCatalog || page.isGrid) && mode == Mode.BROWSE) {
-            if (event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN && genreStrip.hasFocus()) {
-                (last?.takeIf { it.isAttachedToWindow && it.isShown } ?: firstRow()?.cards?.firstOrNull()
-                    ?: librarySlot?.findViewWithTag<View>("clear_filters"))
-                    ?.requestFocus()?.let { if (it) return true }
-            }
+        if (event.action == KeyEvent.ACTION_DOWN && page.isCatalog && mode == Mode.BROWSE) {
             if (event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN && heroResume.isFocused) {
                 if (firstRow()?.focusFirst() == true) return true
-            }
-            if (event.keyCode == KeyEvent.KEYCODE_DPAD_UP && heroResume.isFocused) {
-                pageChip()?.requestFocus()?.let { if (it) return true }
             }
             if (event.keyCode == KeyEvent.KEYCODE_DPAD_UP && currentFocus?.let { focused ->
                     firstRow()?.view?.let { isInside(focused, it) }
                 } == true) {
                 if (heroActions.visibility == View.VISIBLE && heroResume.requestFocus()) return true
-                pageChip()?.requestFocus()?.let { if (it) return true }
             }
         }
         // Up from Home's first row; a held Up stops there.
@@ -1023,8 +1024,8 @@ class MainActivity : Screen() {
                 val next = ordered.getOrNull(at + if (event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN) 1 else -1)
                 if (next != null) {
                     next.view.visibility = View.VISIBLE
-                    val to = landingCard(ordered[at].selected, next.selected, next.cards.size, next.grid)
-                    if (next.cards.getOrNull(to)?.requestFocus() == true) return true
+                    // The card that row had last: each catalog is its own list, so the place in one says nothing about another.
+                    if (next.cards.getOrNull(next.selected)?.requestFocus() == true) return true
                 }
             }
         }
@@ -1097,6 +1098,7 @@ class MainActivity : Screen() {
     override fun onBackPressed() {
         if (mode == Mode.BROWSE && header.shut) { jump = false; return header.reopen() }
         if (mode == Mode.BROWSE && !header.hasFocus()) {
+            if (whole?.run { hasFocus() && back() } == true) return
             menuFrom = currentFocus
             if (navItems[page]?.requestFocus() == true) return
         }
@@ -1106,7 +1108,7 @@ class MainActivity : Screen() {
     }
 
     private fun dimHome(on: Boolean) {
-        if ((!page.isBrowse && !page.isGrid) || mode != Mode.BROWSE || homeDimmed == on) return
+        if (!page.isBrowse || mode != Mode.BROWSE || homeDimmed == on) return
         homeDimmed = on
         val alpha = if (on) 0.3f else 1f
         header.animate().alpha(alpha).setDuration(IDLE_MS).start()
@@ -1114,7 +1116,6 @@ class MainActivity : Screen() {
         browseInfo.animate().alpha(if (heroItem == null) 0f else alpha).setDuration(IDLE_MS).start()
         cardCaption.animate().alpha(alpha).setDuration(IDLE_MS).start()
         nextRowHint.animate().alpha(alpha).setDuration(IDLE_MS).start()
-        genreStrip.animate().alpha(alpha).setDuration(IDLE_MS).start()
     }
 
     private fun switchProfile() {
@@ -1152,7 +1153,6 @@ class MainActivity : Screen() {
         val atEdge = when {
             row != null -> row.selected == 0
             appsRow.hasFocus() -> true // it keeps Left to itself until its first circle
-            isInside(from, genreStrip) -> from === (genreStrip.getChildAt(0) as? android.view.ViewGroup)?.getChildAt(0)
             else -> from.focusSearch(View.FOCUS_LEFT).let { it == null || it === from || isInside(it, header) }
         }
         if (!atEdge) return false
@@ -1160,10 +1160,10 @@ class MainActivity : Screen() {
         return navItems[page]?.requestFocus() == true
     }
 
-    /** Right, from the menu: back to where the remote was, or on a page just opened to its chips or its first title. */
+    /** Right, from the menu: back to where the remote was, or on a page just opened to its first title. */
     private fun menuToPage() {
         val back = menuFrom?.takeIf(::onPage)
-        val to = back ?: warning() ?: home.takeIf { staged && it.filled } ?: pageChip() ?: last?.takeIf(::onPage)
+        val to = back ?: warning() ?: whole?.takeIf { it.ready } ?: last?.takeIf(::onPage)
         if (to?.requestFocus() != true) firstRow()?.focusFirst()
     }
 
@@ -1194,7 +1194,7 @@ class MainActivity : Screen() {
             when {
                 p != page -> return@setOnClickListener openPage(p)
                 p.isCatalog -> (warning() ?: firstRow()?.cards?.firstOrNull())?.requestFocus()
-                p.isGrid -> pageChip()?.requestFocus()
+                !staged && whole != null -> (warning() ?: whole)?.requestFocus()
                 else -> focusStart()
             }
             if (header.hasFocus()) header.shut()
@@ -1260,7 +1260,6 @@ class MainActivity : Screen() {
     private fun showArt(item: Item, ready: (() -> Unit)? = null) {
         main.removeCallbacks(artTask)
         val settledBrowse = page.polishedRail && mode == Mode.BROWSE
-        val libraryGrid = page.isGrid
         if (item.live && item.art == null && item.poster == null) return run { if (item.settled) clearArt(); ready?.invoke() }
         val (url, look) = backdropOf(item) ?: run { if (settledBrowse) resetArt(); return }
         if (url == art.tag) return run { ready?.invoke() }
@@ -1290,14 +1289,18 @@ class MainActivity : Screen() {
                 main.postDelayed(nextPage, 300)
             }
         }
-        val delay = if (settledBrowse || libraryGrid) 0L else artDelay(held, cached, ready != null)
+        val delay = if (settledBrowse) 0L else artDelay(held, cached, ready != null)
         if (delay == 0L) artTask.run() else main.postDelayed(artTask, delay)
     }
 
     /** The remote rests on a title: what its own page opens with is made ready, the whole picture and the logo in its size there. */
     private val nextPage = Runnable {
         val item = heroItem ?: return@Runnable
-        if (isDestroyed || item.live || item.art == null || item.art != art.tag) return@Runnable
+        if (!isDestroyed && item.art == art.tag) ahead(item)
+    }
+
+    private fun ahead(item: Item) {
+        if (item.live || item.art == null) return
         Images.prefetch(item.art, artW, look = SceneArt.plain)
         Images.prefetch(item.logo, SearchLook(this).of(SearchLook.LOGO_W), look = SearchLook.lightLogo)
     }
@@ -1306,8 +1309,8 @@ class MainActivity : Screen() {
      * What fills the screen behind [item]: its art; once it's certain there's none, a live channel's logo as a colour
      * wash, or else the poster (a poster cropped to the screen is blurry and half a face, so only as a last resort).
      */
-    private fun backdropOf(item: Item): Pair<String, Images.Look>? = item.art?.let { it to artLook }
-        ?: item.poster?.takeIf { item.settled }?.let { it to if (item.live) washed else artLook }
+    private fun backdropOf(item: Item): Pair<String, Images.Look>? = item.art?.let { it to cornered }
+        ?: item.poster?.takeIf { item.settled }?.let { it to if (item.live) washed else cornered }
 
     /** A live channel with no pictures at all: the plain dark base, rather than the last title's art staying on. */
     private fun clearArt() {
@@ -1332,7 +1335,7 @@ class MainActivity : Screen() {
         if (item.warming) return
         item.warming = true
         item.logo?.let { Images.prefetch(it, dp(LOGO_W)) }
-        if (item.art != null) return Images.prefetch(item.art, artW, look = artLook)
+        if (item.art != null) return Images.prefetch(item.art, artW, look = cornered)
         item.onFill += { backdropOf(item)?.let { (url, look) -> Images.prefetch(url, artW, look = look) }; item.logo?.let { Images.prefetch(it, dp(LOGO_W)) } }
         fill(item)
     }
@@ -1343,12 +1346,11 @@ class MainActivity : Screen() {
         val headerOn = !cinemaOn || header.hasFocus()
         header.animate().alpha(if (headerOn) 1f else 0f).setDuration(ENTER_MS).start()
         // The smaller art has its own light shade there, which leaves the picture clear.
-        topShade.animate().alpha(if (headerOn && (cinemaOn || page.isGrid)) 1f else 0f).setDuration(ENTER_MS).start()
+        topShade.animate().alpha(if (headerOn && cinemaOn) 1f else 0f).setDuration(ENTER_MS).start()
         // Lighter in the cinema (only its few words sit low on the left), full while browsing under the cards.
         browseInfo.animate().alpha(if (cinemaOn || heroItem == null) 0f else 1f).setDuration(ENTER_MS).start()
-        cardCaption.alpha = if (cinemaOn || page.isGrid) 0f else 1f
-        nextRowHint.alpha = if (cinemaOn || page.isGrid) 0f else 1f
-        genreStrip.alpha = if (cinemaOn) 0f else 1f
+        cardCaption.alpha = if (cinemaOn) 0f else 1f
+        nextRowHint.alpha = if (cinemaOn) 0f else 1f
         if (cinemaOn) {
             moreHint.exit(ENTER_MS).alpha(0f).start()
         }
@@ -1500,7 +1502,6 @@ class MainActivity : Screen() {
             // until the block clears the clock's line. showHero gives them back for
             // the next title.
             addOnLayoutChangeListener { _, _, top, _, _, _, _, _, _ ->
-                if (page.isGrid) return@addOnLayoutChangeListener
                 val minTop = dp(HEADER_H - 12)
                 nextHeroMaxLines(top, minTop, heroAbout.maxLines)?.let { next -> heroAbout.post { heroAbout.maxLines = next } }
             }
@@ -1513,26 +1514,6 @@ class MainActivity : Screen() {
         val changed = heroItem !== item
         val wait = if (heroItem == null) 0L else HOME_HERO_WAIT // the page's first title comes in with it
         heroItem = item
-        if (page.isGrid) {
-            // The year sits in the facts line below the title, with the genre, seasons and ratings.
-            showHeroTitle(item, item.name, null)
-            renderGridMetadata(item, requestLetterboxd = !changed && heroTask == null)
-            browseInfo.animate().alpha(1f).setDuration(FOCUS_MS).start()
-            main.post(::placeCaption)
-            if (changed) {
-                cancelBrowseHero()
-                if (art.drawable == null) art.tag = null
-                heroTask = Runnable {
-                    heroTask = null
-                    if (page.isGrid && heroItem === item && !isDestroyed) {
-                        if (item.settled) renderGridMetadata(item, requestLetterboxd = true)
-                        fill(item)
-                        if (item.settled) showLibraryArt(item)
-                    }
-                }.also { main.postDelayed(it, wait) }
-            } else if (heroTask == null) showLibraryArt(item)
-            return
-        }
         if (page.isBrowse) showCaption(item)
         if (page.polishedRail && changed) {
             main.removeCallbacks(artTask)
@@ -1541,25 +1522,6 @@ class MainActivity : Screen() {
             queueBrowseHero(item, wait)
         } else if (heroTask == null) {
             renderHero(item)
-        }
-    }
-
-    private fun showLibraryArt(item: Item) {
-        if (backdropOf(item) != null) showArt(item)
-        else if (item.settled) clearArt()
-    }
-
-    /** My library's and Discover's facts line: as on the title's page, with the ratings (and in My library, the date added). */
-    private fun renderGridMetadata(item: Item, requestLetterboxd: Boolean) {
-        val meta = metas[item.id]
-        heroFacts.fitGenres(dp(HERO_W)) { factsOf(item, it).joinToString(DOT) }
-        renderHeroRatings(item, meta?.rating ?: item.facts.firstOrNull { it.startsWith("IMDb") }?.removePrefix("IMDb "), requestLetterboxd)
-        episodeDate(item.addedAt)?.let { date ->
-            val gap = if (heroFacts.text.isNotEmpty() || heroRatings.childCount > 0) DOT else ""
-            heroRatings.addView(text(gap + getString(R.string.list_added_on, date), SMALL, color = TEXT_2).onArt().apply {
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
-            })
         }
     }
 
@@ -1593,7 +1555,7 @@ class MainActivity : Screen() {
     }
 
     private fun showHeroTitle(item: Item, title: CharSequence, logoYear: String? = null) {
-        val logo = item.logo.takeUnless { page.isGrid } // My library and Discover only write the name
+        val logo = item.logo
         val logoChanged = heroLogo.tag != logo
         heroName.text = title
         heroYear.text = logoYear.orEmpty()
@@ -1623,7 +1585,7 @@ class MainActivity : Screen() {
         else heroFacts.fitGenres(dp(HERO_W) - ratingsRoom) { factsOf(item, it, item.timeLeft).joinToString(DOT) }
         val rating = meta?.rating ?: item.facts.firstOrNull { it.startsWith("IMDb") }?.removePrefix("IMDb ")
         renderHeroRatings(item, rating)
-        val showResume = page != Page.HOME && !page.isGrid && item.resume
+        val showResume = page != Page.HOME && item.resume
         heroAbout.maxLines = 2 // all that fits above the tall posters
         val description = episode(item)?.overview?.takeIf { it.isNotBlank() } ?: item.about
         heroAbout.text = description
@@ -1638,7 +1600,7 @@ class MainActivity : Screen() {
         }
         heroActions.visibility = if (showResume) View.VISIBLE else View.GONE
         if (mode == Mode.BROWSE) browseInfo.enter(if (page.polishedRail) HOME_ART_MS else FOCUS_MS)
-            .alpha(if (homeDimmed && (page.isBrowse || page.isGrid)) 0.3f else 1f).start()
+            .alpha(if (homeDimmed && page.isBrowse) 0.3f else 1f).start()
     }
 
     private fun renderHeroRatings(item: Item, imdb: String?, requestLetterboxd: Boolean = true) {
@@ -1650,13 +1612,12 @@ class MainActivity : Screen() {
                 if (r.getOrNull() != null && heroItem === item && mode == Mode.BROWSE) showHero(item)
             }
         }
-        val gridPage = page.isGrid
-        val ratings = shownRatings(if (gridPage) "both" else Settings.ratings(this), imdb, score)
+        val ratings = shownRatings(Settings.ratings(this), imdb, score)
         heroRatings.removeAllViews()
         if (ratings.isNotEmpty() && heroFacts.text.isNotEmpty()) heroRatings.addView(text(DOT, SMALL, color = TEXT_2).onArt())
         addRatings(
             heroRatings, ratings,
-            tagSp = if (gridPage) 9.5f else SMALL,
+            tagSp = SMALL,
             firstGap = 0,
         )
     }
@@ -1687,11 +1648,6 @@ class MainActivity : Screen() {
         captionAnchor.set(0, 0, card.width, card.height)
         parent.offsetDescendantRectToMyCoords(card, captionAnchor)
         cardUnderline.visibility = View.INVISIBLE
-        if (page.isGrid && mode == Mode.BROWSE) {
-            cardUnderline.translationX = captionAnchor.exactCenterX() - cardUnderline.width / 2f
-            cardUnderline.translationY = captionAnchor.bottom + dp(6).toFloat()
-            cardUnderline.visibility = View.VISIBLE
-        }
         if (cardCaption.visibility != View.VISIBLE) return
         cardCaption.translationX = (captionAnchor.left - cardCaption.left)
             .coerceIn(0, (parent.width - dp(EDGE + PAD) - cardCaption.width).coerceAtLeast(0)).toFloat()
@@ -1734,25 +1690,29 @@ class MainActivity : Screen() {
     private fun arrive() {
         comes = false
         if (mode != Mode.BROWSE || !Entrance.moves()) return
-        if (staged) return home.arrive()
+        whole?.let { return it.arrive() }
         val by = SearchLook(this).of(Entrance.TAB)
         Entrance.rise(heroHost, by, fade = false) // the words in it fade in by themselves
-        Entrance.rise(scroller, by, after = if (page.isGrid) 160 else 50) // a grid still builds its other rows in the first moment
+        Entrance.rise(scroller, by, after = 50)
     }
 
     private fun showPage(p: Page) {
         val opened = android.os.SystemClock.uptimeMillis()
+        val before = backdrop.takeIf { whole?.filled ?: (it.alpha > 0f) }?.let { it.drawable to it.tag as? String }
+        val soft = whole is SayingPage
         cancelBrowseHero()
-        if (page.polishedRail || p.polishedRail || page.isGrid || p.isGrid) resetArt()
+        if (page.polishedRail || p.polishedRail || whole != null) resetArt()
         dimHome(false)
-        if (p != page) {
-            genreStrip.removeAllViews()
-        }
+        if (page == Page.DISCOVER) discovery.close()
+        if (page == Page.LIBRARY) shelves.close()
         page = p
         classicHome = Settings.classicHome(this)
-        home.clear()
-        home.visibility = if (staged) View.VISIBLE else View.GONE
-        home.move(staged)
+        for (own in listOf(home, wall, river)) {
+            own.clear()
+            own.visibility = if (own === whole) View.VISIBLE else View.GONE
+            own.move(own === whole)
+        }
+        before?.let { (picture, url) -> if (picture != null) (whole as? SayingPage)?.open(picture, url, soft) }
         if (staged) {
             home.greet(greeting())
             main.removeCallbacks(loadApps)
@@ -1768,39 +1728,8 @@ class MainActivity : Screen() {
         heroHost.alpha = 1f
         heroHost.translationY = 0f
         scroller.animate().cancel()
-        val grid = p.isGrid
-        val gridTop = GRID_TOP + 40
-        if (grid) listPosterWidth = libraryPosterWidth()
-        scroller.layoutParams = (scroller.layoutParams as FrameLayout.LayoutParams).apply {
-            topMargin = if (grid) dp(gridTop) else browseRowTop
-            height = if (grid) resources.displayMetrics.heightPixels - dp(gridTop) else browseRowH
-        }
-        browseInfo.layoutParams = (browseInfo.layoutParams as FrameLayout.LayoutParams).apply {
-            gravity = if (grid) Gravity.TOP else Gravity.BOTTOM
-            topMargin = if (grid) dp(GRID_HERO_TOP + 12) else 0
-            bottomMargin = if (grid) 0 else heroBottom
-            width = if (grid) artW - dp(EDGE + PAD - 2 * FOCUS_ROOM) else dp(HERO_W + 2 * FOCUS_ROOM)
-        }
-        val titleSize = if (grid) SERIF_TITLE else SERIF_HERO
-        heroName.textSize = titleSize
-        val heroLeading = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP,
-            LEADING.getValue(titleSize), resources.displayMetrics)
-        heroName.setLineSpacing(heroLeading - heroName.paint.getFontMetricsInt(null), 1f)
-        heroName.maxLines = 2
-        heroLogo.maxHeight = dp(if (grid) 46 else 55)
-        heroLogo.maxWidth = dp(if (grid) 280 else Int.MAX_VALUE)
-        browseInfo.getChildAt(0).layoutParams = LinearLayout.LayoutParams(if (grid) -1 else -2, -2)
-        browseInfo.getChildAt(1).marginTop(if (grid) 12 else 8)
-        for (i in 1 until browseInfo.childCount) {
-            browseInfo.getChildAt(i).visibility = if (!grid || i == 1) View.VISIBLE else View.GONE
-        }
         heroAbout.maxWidth = if (p == Page.HOME || p.hasGenreShortcuts) dp(HOME_SYNOPSIS_W) else Int.MAX_VALUE
         wideRow = false
-        librarySlot = null
-        listShade.visibility = if (grid) View.VISIBLE else View.GONE
-        // The focused title's art shows behind its name and details, then darkens fully before the posters start.
-        listShade.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(0x800E0C0A.toInt(), 0xD90E0C0A.toInt(), 0xF20E0C0A.toInt(), 0xF50E0C0A.toInt()))
         val g = ++generation
         loadMoreSections = null
         restoreCatalogFocus = null
@@ -1817,15 +1746,9 @@ class MainActivity : Screen() {
         content.removeAllViews()
         warningHost.removeAllViews()
         pageWarning = null
+        placeWarning()
         rows.forEach { r -> r.cards.forEach { it.unload() } }
         rows.clear()
-        genreStrip.animate().cancel()
-        genreStrip.alpha = 1f
-        genreStrip.isFillViewport = grid
-        genreStrip.visibility = if (grid) View.VISIBLE else View.GONE
-        if (p == Page.LIBRARY) { showListChips(); Entrance.rise(genreStrip, SearchLook(this).of(Entrance.TAB)) }
-        else if (p == Page.DISCOVER) { genreStrip.removeAllViews(); discoverChips.clear() }
-        else genreStrip.removeAllViews()
         cardCaption.visibility = View.GONE
         cardUnderline.visibility = View.INVISIBLE
         nextRowHint.visibility = View.GONE
@@ -1840,7 +1763,7 @@ class MainActivity : Screen() {
         scroller.scrollTo(0, 0)
         mode = Mode.BROWSE
         main.removeCallbacks(advance)
-        scroller.visibility = if (staged) View.GONE else View.VISIBLE
+        scroller.visibility = if (whole != null) View.GONE else View.VISIBLE
         scroller.translationY = 0f
         scroller.alpha = 1f
         stage.isFocusable = false
@@ -1854,28 +1777,26 @@ class MainActivity : Screen() {
         fun failedToLoad(error: Throwable) {
             forgetIfSessionGone(error)
             if (failure != null || isFinishing) return
-            val view = failed(failureMessage(if (p == Page.HOME || grid) R.string.library_load_failed else R.string.home_unreachable,
+            val view = failed(failureMessage(if (p == Page.HOME || p == Page.LIBRARY) R.string.library_load_failed else R.string.home_unreachable,
                 failureOf(error))) { showPage(page) }
             failure = view
-            if (staged) {
-                home.give()
+            whole?.let { own ->
+                if (staged) home.give()
                 if (pageWarning != null) return // it says so already, and trying again there gets everything
-                warningHost.addView(plain(view), FrameLayout.LayoutParams(dp(320), -2))
-                pageWarning = view.getChildAt(1)
-                view.post { if (!home.filled && !focusedSomething && (jump || !header.hasFocus())) { jump = false; pageWarning?.requestFocus() } }
+                warn(view)
+                view.post { if (!own.ready && !focusedSomething && (jump || !header.hasFocus())) { jump = false; pageWarning?.requestFocus() } }
                 return
             }
             content.addView(view, 0, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(EDGE) })
             view.post { if (view.isAttachedToWindow && !focusedSomething && (jump || !header.hasFocus())) { jump = false; view.getChildAt(1).requestFocus() } }
         }
         fun clearFailure() {
-            failure?.let { (it.parent as? android.view.ViewGroup)?.removeView(it); if (staged && pageWarning?.parent === it) pageWarning = null }
+            failure?.let { (it.parent as? android.view.ViewGroup)?.removeView(it); if (whole != null && pageWarning?.parent === it) { pageWarning = null; placeWarning() } }
             failure = null
         }
 
         if (p == Page.HOME || p == Page.LIBRARY) {
             val slot = slot()
-            if (grid) librarySlot = slot
             var shown: List<String>? = null // what's on screen, to tell whether the fresh library changed anything
             var drawn: HomeLibrary? = null
             var left = false // a title went from the row on screen, which the rest doesn't know yet
@@ -1901,10 +1822,10 @@ class MainActivity : Screen() {
                 // The remote was on one of these titles: it stays on that title wherever it moved (watched: to the front),
                 // or on the title that takes its place when it was removed.
                 val inSlot = currentFocus?.let { isInside(it, slot) } == true
-                val was = if (inSlot) currentFocus?.tag else null
                 val before = rows.firstOrNull { it.continueRow && it.view.hasFocus() }?.items.orEmpty().map { it.id }
                 val at = before.indexOf(((currentFocus as? MediaCardView)?.payload as? Item)?.id)
                 library = list
+                if (p == Page.LIBRARY) return readListDetails()
                 if (p == Page.HOME) Profiles.active(this)?.let { me ->
                     val syncGeneration = WatchNext.currentGeneration()
                     background({ WatchNext.sync(applicationContext, me.authKey, cw, me.pin != null, syncGeneration) }) {}
@@ -1914,14 +1835,14 @@ class MainActivity : Screen() {
                     val items = cw.map(::libraryItem)
                     home.show(items)
                     startCinema(items.take(CINEMA_MAX))
-                    if (toContinue) focusStart() else enterHome.run()
+                    if (toContinue) focusStart() else enter.run()
                     if (firstShow) android.util.Log.d("Alder", "page ${p.label}: Continue in ${android.os.SystemClock.uptimeMillis() - opened} ms")
                     return
                 }
                 rows.filter { isInside(it.view, slot) }.forEach { r -> r.cards.forEach { it.unload() }; rows.remove(r) }
                 slot.removeAllViews()
                 val place = placeInRedrawnRow(before, at, cw.map { it.optString("_id") })
-                if (p == Page.HOME) {
+                run {
                     val items = cw.map(::libraryItem)
                     // Enough cards for the one in use and a screenful after it.
                     if (items.isNotEmpty()) {
@@ -1934,34 +1855,32 @@ class MainActivity : Screen() {
                         browseInfo.alpha = 0f
                         resetArt()
                     }
-                } else {
-                    showLibrary(slot, was)
                 }
-                if (p == Page.HOME && toContinue) focusStart()
-                else if (inSlot && p == Page.HOME) {
+                if (toContinue) focusStart()
+                else if (inSlot) {
                     val cards = rows.firstOrNull { isInside(it.view, slot) }?.cards
                     val target = cards?.getOrNull(place) ?: cards?.firstOrNull()
                     if (target?.requestFocus() != true && firstRow()?.focusFirst() != true) navItems[page]?.requestFocus()
                 }
                 // Continue came in after a quicker row below took the first focus: the remote starts on Continue.
-                else if (p == Page.HOME && firstShow && !touched && focusedSomething && scroller.hasFocus())
+                else if (firstShow && !touched && focusedSomething && scroller.hasFocus())
                     rows.firstOrNull { isInside(it.view, slot) }?.focusFirst()
             }
             val remembered = library.takeIf { it.isNotEmpty() }
-            if (grid && remembered != null) show(HomeLibrary(remembered))
+            if (p == Page.LIBRARY && remembered != null) show(HomeLibrary(remembered))
             else {
-                val known = if (grid) emptyMap() else metas.toMap()
-                val knownFetchedAt = if (grid) emptyMap() else metaFetchedAt.toMap()
+                val known = if (p == Page.LIBRARY) emptyMap() else metas.toMap()
+                val knownFetchedAt = if (p == Page.LIBRARY) emptyMap() else metaFetchedAt.toMap()
                 background({
-                    (Stremio.savedLibrary(key) ?: remembered)?.let { prepareLibrary(it, known, knownFetchedAt, key, grid, offline = true) }
+                    (Stremio.savedLibrary(key) ?: remembered)?.let { prepareLibrary(it, known, knownFetchedAt, key, plain = p == Page.LIBRARY, offline = true) }
                 }, cacheReads) { r -> if (g == generation && !fresh) r.getOrNull()?.let { show(it) } }
             }
             var libraryRequest = 0
             fun ask() {
                 val request = ++libraryRequest
-                val known = if (grid) emptyMap() else metas.toMap()
-                val knownFetchedAt = if (grid) emptyMap() else metaFetchedAt.toMap()
-                background({ prepareLibrary(Stremio.library(key), known, knownFetchedAt, key, grid) }) { result ->
+                val known = if (p == Page.LIBRARY) emptyMap() else metas.toMap()
+                val knownFetchedAt = if (p == Page.LIBRARY) emptyMap() else metaFetchedAt.toMap()
+                background({ prepareLibrary(Stremio.library(key), known, knownFetchedAt, key, plain = p == Page.LIBRARY) }) { result ->
                     if (g != generation || request != libraryRequest) return@background
                     result.fold({
                         fresh = true
@@ -1978,7 +1897,7 @@ class MainActivity : Screen() {
             putBackContinue = { drawn?.let { shown = emptyList(); show(it, force = true) } }
         }
         if (p == Page.LIBRARY) return
-        if (p == Page.DISCOVER) return showDiscover(g)
+        if (p == Page.DISCOVER) return discovery.open()
 
         val catalogSlots = linkedMapOf<String, FrameLayout>()
         var catalogBuild = 0
@@ -2123,7 +2042,7 @@ class MainActivity : Screen() {
                     fun add() {
                         if (g != generation || build != catalogBuild || version != rowVersion) return
                         if (items.isEmpty()) { if (completed == rowCatalogs.size) main.post { loadMoreSections?.invoke() }; return }
-                        if (staged) { home.show(key, title, items, more); return enterHome.run() }
+                        if (staged) { home.show(key, title, items, more); return enter.run() }
                         val old = rows.firstOrNull { it.view.parent === slot }
                         val from = results.map { it.first }
                         if (old != null && old.pendingUpdate == null && slot.tag == notForMe && from == built) return
@@ -2309,380 +2228,76 @@ class MainActivity : Screen() {
 
     private class Shelf(val page: Page, val title: String, val rank: Int)
 
-    private fun buildGridChips(
-        tab: Page,
-        rememberedKey: String? = null,
-        fallbackKey: String? = null,
-        build: (add: (key: String, label: String, selected: Boolean, margin: Int, list: Boolean, click: () -> Unit) -> TextView) -> Unit,
-    ) {
-        genreStrip.removeAllViews()
-        val chips = mutableListOf<TextView>()
-        val line = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(CARD_ROOM), dp(2), dp(PAD), dp(2)) }
-        fun add(key: String, label: String, selected: Boolean, margin: Int = 6, list: Boolean = false, click: () -> Unit): TextView =
-            (if (list) dropdown(label) else chip(label, selected)).apply {
-                tag = key
-                id = View.generateViewId()
-                nextFocusUpId = id
-                setOnFocusChangeListener { v, has ->
-                    v.background = listChipBackground(has)
-                    v.grow(has, CHIP_GROW).start()
-                    setTextColor(if (has || v.isSelected || list) TEXT else TEXT_2)
-                    if (has) lastListChip = this
-                }
-                background = listChipBackground(false)
-                setOnClickListener { click() }
-                line.addView(this, LinearLayout.LayoutParams(-2, dp(CHIP_H)).apply { if (line.childCount > 0) marginStart = dp(margin) })
-                chips += this
-            }
-        build(::add)
-        val supportsRtl = (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_SUPPORTS_RTL) != 0
-        val rtl = isStripRtl(supportsRtl, resources.configuration.layoutDirection)
-        chips.firstOrNull()?.let { if (rtl) it.nextFocusRightId = it.id else it.nextFocusLeftId = it.id }
-        chips.lastOrNull()?.let { if (rtl) it.nextFocusLeftId = it.id else it.nextFocusRightId = it.id }
-        genreStrip.addView(line)
-        genreStrip.visibility = View.VISIBLE
-        if (rememberedKey != null) {
-            discoverChipIndex(chips.map { it.tag as String }, rememberedKey, fallbackKey.orEmpty())?.let { index ->
-                chips[index].let { lastListChip = it; it.requestFocus() }
-            }
-        }
-    }
-
-    private fun showListChips(focusKey: String? = null) {
-        val focused = focusKey ?: lastListChip?.takeIf { it.isAttachedToWindow && it.hasFocus() }?.tag as? String
-        listFilterChips.clear()
-        lastListChip = null
-        buildGridChips(Page.LIBRARY, focused) { add ->
-            listOf(
-                Triple("all", ListFilter.ALL, getString(R.string.filter_all)),
-                Triple("movie", ListFilter.MOVIES, getString(R.string.tab_movies)),
-                Triple("series", ListFilter.SHOWS, getString(R.string.tab_shows)),
-            ).forEach { (key, value, label) ->
-                listFilterChips[value] = add(key, label, value == listFilter, 6, false) {
-                    if (listFilter != value) { listFilter = value; styleListChips(); redrawLibrary() }
-                }
-            }
-            // Genre and Year come from each title's details (on disk after the first visit), read in the background.
-            fun pick(key: String, name: Int, allLabel: Int, value: Any?, options: () -> List<Pair<String, Any?>>, margin: Int, set: (Any?) -> Unit) {
-                val current = options().firstOrNull { it.second == value }?.first
-                val unset = value == null || value == (null to null) || current == null
-                add(key, if (unset) getString(allLabel) else "${getString(name)}: $current", false, margin, true) {
-                    val shown = options()
-                    choose(getString(name), shown.map { it.first }, checked = shown.indexOfFirst { it.second == value }.coerceAtLeast(0)) { i ->
-                        if (shown[i].second != value) {
-                            set(shown[i].second)
-                            showListChips(key)
-                            redrawLibrary()
-                        }
-                    }
-                }
-            }
-            val all = getString(R.string.filter_all)
-            pick("genre", R.string.discover_genre, R.string.discover_all_genres, listGenre, {
-                listOf(all to null) + listTitles().flatMap { metas[it.optString("_id")]?.genres.orEmpty() }
-                    .groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key to it.key }
-            }, margin = 24) { listGenre = it as String? }
-            pick("decade", R.string.discover_year, R.string.discover_all_decades, listDecade to listYear, ::decadeOptions, margin = 6) {
-                val choice = it as Pair<*, *>
-                listDecade = choice.first as Int?; listYear = choice.second as Int?
-            }
-            fillListDetails()
-            listSortChip = add("sort", listSortLabel(), false, 6, true) {
-                val options = ListSort.entries
-                choose(getString(R.string.list_sort), options.map { getString(it.label) }, checked = listSort.ordinal) { index ->
-                    val value = options[index]
-                    if (listSort != value) {
-                        listSort = value
-                        listSortChip.text = listSortLabel()
-                        redrawLibrary()
-                    }
-                }
-            }
-        }
-    }
-
-    /** Discover's and My Alder's Year choices: All, recent years, the 2020s back to the 1980s, then before 1980 (0). */
-    private fun decadeOptions(): List<Pair<String, Any?>> {
-        val currentYear = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
-        return listOf(getString(R.string.filter_all) to (null to null)) +
-            (currentYear downTo 2020).map { "$it" to (null to it) } +
-            listOf(2020, 2010, 2000, 1990, 1980).map { "${it}s" to (it to null) } +
-            (getString(R.string.discover_before_1980) to (0 to null))
-    }
-
     private fun listTitles() = library.filter { !it.optBoolean("removed") && !isLiveType(it.optString("type")) }
 
+    private var arranging = 0
+
+    /** Where the viewer is with each title takes a look into all of them, so that's done aside. */
+    private val arrange = Runnable {
+        if (page != Page.LIBRARY) return@Runnable
+        val mine = ++arranging
+        val titles = listTitles()
+        val known = metas.toMap()
+        val dates = Library.listDates(this, profile.id).all
+        background({
+            titles.map { entry ->
+                val id = entry.optString("_id")
+                val meta = known[id]
+                Kept(entry, Library.stand(entry, meta?.videos.orEmpty(), ::isEpisodeAired), dates[id] as? String ?: entry.optString("_ctime"), meta?.year, meta?.genres.orEmpty())
+            }
+        }, cacheReads) { r ->
+            if (mine != arranging || page != Page.LIBRARY) return@background
+            shelves.show(r.getOrThrow())
+            placeWarning()
+            enter.run()
+        }
+    }
+
     /**
-     * My List's titles' details for Genre and Year: from disk when Alder has seen the title, else from the add-ons.
+     * The details of My library's titles: from disk when the app has seen the title, else from the add-ons. The shows that
+     * were begun come first, and the page waits a moment for them: only their episodes tell where the viewer is.
      * ponytail: one title at a time on one thread; the first visit to a long list takes a while, later ones read disk.
      */
-    private fun fillListDetails() {
+    private fun readListDetails() {
+        main.removeCallbacks(arrange)
         val missing = listTitles().filter {
             val id = it.optString("_id")
-            val type = it.optString("type")
-            (id !in metas || isMetaExpired(type, metaFetchedAt[id], META_REFRESH_MS)) && id !in fillingListDetails
+            (id !in metas || isMetaExpired(it.optString("type"), metaFetchedAt[id], META_REFRESH_MS)) && id !in fillingListDetails
         }
+        val begun = missing.filter { it.optString("type") != "movie" && it.optString("_id") !in metas && (it.state.text("watched") != null || it.state.optInt("timesWatched") > 0) }
+        if (begun.isEmpty()) arrange.run() else main.postDelayed(arrange, DETAILS_WAIT)
         if (missing.isEmpty()) return
-        val ids = missing.map { it.optString("_id") }
-        fillingListDetails += ids
+        fillingListDetails += missing.map { it.optString("_id") }
         val key = profile.authKey
-        background({
+        fun learn(found: List<Pair<String, MetaResolution>>) {
+            val now = System.currentTimeMillis()
+            found.forEach { (id, resolved) -> cacheMeta(id, resolved.meta, preservedMetaTimestamp(resolved.fresh, metaFetchedAt[id], now)) }
+            main.removeCallbacks(arrange)
+            arrange.run()
+        }
+        if (begun.isNotEmpty()) background({
+            val saved = Stremio.savedAddons(key).orEmpty()
+            begun.mapNotNull { t -> t.optString("_id").let { id -> saved.savedMeta(t.optString("type"), id)?.let { id to MetaResolution(it, fresh = false) } } }
+        }, cacheReads) { r -> learn(r.getOrNull().orEmpty()) }
+        for (some in missing.chunked(DETAILS_AT_ONCE)) background({
             val saved by lazy { Stremio.savedAddons(key).orEmpty() }
             val remote by lazy { runCatching { Stremio.addons(key) } }
-            missing.mapNotNull { t ->
+            some.mapNotNull { t ->
                 val id = t.optString("_id"); val type = t.optString("type")
-                val ttl = if (type != "movie") META_REFRESH_MS else null
                 resolveMetaWithOfflineFallback(
-                    ttl = ttl,
+                    ttl = if (type != "movie") META_REFRESH_MS else null,
                     readSaved = { age -> saved.savedMeta(type, id, age) },
                     fetchRemote = { remote.getOrThrow().meta(type, id) },
                 )?.let { id to it }
             }
-        }, metaPool) { r ->
-            fillingListDetails -= ids
-            val now = System.currentTimeMillis()
-            r.getOrNull()?.forEach { (id, resolved) ->
-                cacheMeta(id, resolved.meta, preservedMetaTimestamp(resolved.fresh, metaFetchedAt[id], now))
-                heroItem?.takeIf { page == Page.LIBRARY && mode == Mode.BROWSE && it.id == id }?.let(::showHero)
-                val count = newEpisodeCount(id, resolved.meta)
-                rows.forEach { row ->
-                    row.cards.forEach { card ->
-                        val item = card.payload as? Item
-                        if (item?.id == id) {
-                            item.newEpisodeCount = count
-                            card.setNewEpisodes(count)
-                        }
-                    }
-                }
-            }
+        }, listDetails) { r ->
+            fillingListDetails -= some.map { it.optString("_id") }.toSet()
+            r.getOrNull()?.takeIf { it.isNotEmpty() }?.let(::learn)
         }
     }
 
     /** The open page's "Some catalogs couldn't load" Try again, while it shows: Right from the menu goes there. */
     private fun warning() = pageWarning?.takeIf { it.isAttachedToWindow && it.isShown }
-
-    /** Where Up from a page's first row, Right from the menu and Back from the rows go: the page's chips. */
-    private fun pageChip(): View? = when (page) {
-        Page.LIBRARY -> lastListChip ?: listFilterChips[listFilter]
-        Page.DISCOVER -> discoverChipIndex(discoverChips.map { it.tag as String },
-            lastListChip?.takeIf { it in discoverChips }?.tag as? String, discover.type)?.let(discoverChips::get)
-        else -> null // rows: straight to the first one
-    }
-
-    // ---------- Discover ----------
-
-    /** TMDB's genre, service and language lists, read once per type for this visit. */
-    private val discoverLists = java.util.concurrent.ConcurrentHashMap<String, Triple<List<Pair<Int, String>>, List<Pair<Int, String>>, List<Pair<String, String>>>>()
-
-    private fun discoverKey() = "discover:${profile.id}"
-
-    /**
-     * Discover: every film and show from TMDB, not only the add-ons' catalogs (Shows and Movies have those). Chips pick
-     * the type, genre, decade, streaming service, language and order; the choice is kept per profile. Cards carry IMDb ids, so
-     * they open, play and save like any other title.
-     */
-    private fun showDiscover(g: Int, asked: Boolean = false) {
-        if (g != generation) return
-        if (!discoverLoaded) {
-            discoverLoaded = true
-            getSharedPreferences("home", MODE_PRIVATE).getString(discoverKey(), null)?.let { saved ->
-                runCatching { JSONObject(saved) }.getOrNull()?.let { j ->
-                    discover = DiscoverQuery(j.optString("type").takeIf { it in setOf(FOR_YOU, "movie", "series", "anime") } ?: FOR_YOU, j.optInt("genre").takeIf { it > 0 },
-                        j.optInt("decade", -1).takeIf { it >= 0 }, j.optInt("service").takeIf { it > 0 }, j.optString("sort", "popular"),
-                        j.optInt("year").takeIf { it > 0 }, j.optString("language").takeIf { it.isNotBlank() })
-                }
-            }
-        }
-        val key = profile.authKey
-        val saved = Stremio.savedAddons(key)
-        // The first page after signing in: the add-ons aren't known yet, and they decide what Discover opens on.
-        if (saved == null && !asked) return background({ Stremio.addons(key) }) { showDiscover(g, asked = true) }
-        forYouList = saved?.forYouList()
-        if (forYouList == null && discover.type == FOR_YOU) {
-            discover = discover.copy(type = "movie")
-            withoutForYou = true
-        } else if (forYouList != null && withoutForYou) {
-            discover = discover.copy(type = FOR_YOU)
-            withoutForYou = false
-        }
-        rows.forEach { r -> r.cards.forEach { it.unload() } }
-        rows.clear()
-        content.removeAllViews()
-        if (discover.type == FOR_YOU) return discoverGrid(g, emptyList(), emptyList(), emptyList())
-        val media = discover.media
-        background({
-            discoverLists.getOrPut(media) {
-                Triple(Tmdb.genres(media), runCatching { Tmdb.services(media) }.getOrDefault(emptyList()),
-                    runCatching { Tmdb.languages() }.getOrDefault(emptyList()))
-            }
-        }) { r ->
-            if (g != generation) return@background
-            r.fold({ (genres, services, languages) -> discoverGrid(g, genres, services, languages) }) { e ->
-                FailureLog.record(FailureLog.Operation.CATALOG, failureOf(e))
-                content.removeAllViews()
-                val retry = failed(failureMessage(R.string.catalog_incomplete, failureOf(e))) { showDiscover(++generation) }
-                content.addView(retry, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(EDGE) })
-                retry.post { if (retry.isAttachedToWindow && currentFocus == null) retry.getChildAt(1).requestFocus() }
-            }
-        }
-    }
-
-    private fun chooseDiscover(query: DiscoverQuery) {
-        if (query == discover) return
-        discover = query
-        withoutForYou = false
-        getSharedPreferences("home", MODE_PRIVATE).edit().putString(discoverKey(), JSONObject()
-            .put("type", query.type).putOpt("genre", query.genre).putOpt("decade", query.decade)
-            .putOpt("year", query.year).putOpt("service", query.service).put("sort", query.sort)
-            .putOpt("language", query.language).toString()).apply()
-        showDiscover(++generation)
-    }
-
-    private fun showDiscoverChips(genres: List<Pair<Int, String>>, services: List<Pair<Int, String>>,
-                                  languages: List<Pair<String, String>>) {
-        val q = discover
-        val focused = lastListChip?.takeIf { it in discoverChips }?.tag as? String
-        discoverChips.clear()
-        buildGridChips(Page.DISCOVER, focused, q.type) { add ->
-            fun addChip(key: String, label: String, selected: Boolean, margin: Int = 6, list: Boolean = false, click: () -> Unit) {
-                discoverChips += add(key, label, selected, margin, list, click)
-            }
-            fun pick(name: Int, allLabel: Int, options: List<Pair<String, Any?>>, value: Any?, margin: Int = 6, set: (Any?) -> DiscoverQuery) {
-                val current = options.firstOrNull { it.second == value }?.first
-                val unset = value == null || value == (null to null) || current == null
-                addChip(resources.getResourceEntryName(name), if (unset) getString(allLabel) else "${getString(name)}: $current", false, margin, list = true) {
-                    choose(getString(name), options.map { it.first }, checked = options.indexOfFirst { it.second == value }.coerceAtLeast(0)) { i ->
-                        chooseDiscover(set(options[i].second))
-                    }
-                }
-            }
-            listOfNotNull(forYouList?.let { FOR_YOU to R.string.for_you }, "movie" to R.string.tab_movies, "series" to R.string.tab_shows, "anime" to R.string.tab_anime).forEach { (type, words) ->
-                addChip(type, getString(words), type == q.type) {
-                    if (type != q.type) chooseDiscover(q.copy(type = type, genre = null, service = null))
-                }
-            }
-            if (q.type == FOR_YOU) return@buildGridChips // a list of its own order: nothing to filter
-            val all = getString(R.string.filter_all)
-            val genreOptions = listOf(all to null) + genres.filter { q.type != "anime" || it.first != ANIMATION }.map { it.second to it.first }
-            pick(R.string.discover_genre, R.string.discover_all_genres, genreOptions, q.genre, margin = 24) { q.copy(genre = it as Int?) }
-            pick(R.string.discover_year, R.string.discover_all_decades, decadeOptions(), q.decade to q.year) {
-                val choice = it as Pair<*, *>
-                q.copy(decade = choice.first as Int?, year = choice.second as Int?)
-            }
-            if (services.isNotEmpty()) pick(R.string.discover_on, R.string.discover_all_services, listOf(all to null) + services.map { it.second to it.first }, q.service) {
-                q.copy(service = it as Int?)
-            }
-            if (languages.isNotEmpty()) pick(R.string.group_language, R.string.streams_all_languages, listOf(all to null) + languages.map { it.second to it.first }, q.language) {
-                q.copy(language = it as String?)
-            }
-            val sorts = listOf(getString(R.string.discover_sort_popular) to "popular", getString(R.string.discover_sort_top) to "top",
-                getString(R.string.discover_sort_new) to "new")
-            addChip("sort", "${getString(R.string.list_sort)}: ${sorts.first { it.second == q.sort }.first}", false, list = true) {
-                choose(getString(R.string.list_sort), sorts.map { it.first }, checked = sorts.indexOfFirst { it.second == q.sort }) { i ->
-                    chooseDiscover(q.copy(sort = sorts[i].second))
-                }
-            }
-        }
-    }
-
-    private fun List<Addon>.forYouList() = flatMap { it.catalogs }.firstOrNull { it.isForYou && it.required.isNotEmpty() }
-
-    /** An add-on's whole "For you" list in its own order: films and shows together. */
-    private fun forYou(key: String, notForMe: Set<String>): Tmdb.Page {
-        val list = Stremio.addons(key).forYouList()
-        val titles = list?.addon?.catalog(list, null as String?).orEmpty().filterNot { it.id in notForMe }
-        return Tmdb.Page(titles, titles.size, last = true)
-    }
-
-    /**
-     * The chosen titles, six to a row; TMDB's next page (20 titles) comes as the remote nears the last rows. A short last
-     * row waits for the next page, so rows stay full.
-     */
-    private fun discoverGrid(g: Int, genres: List<Pair<Int, String>>, services: List<Pair<Int, String>>,
-                             languages: List<Pair<String, String>>) {
-        if (g != generation) return
-        showDiscoverChips(genres, services, languages)
-        rows.forEach { r -> r.cards.forEach { it.unload() } }
-        rows.clear()
-        content.removeAllViews()
-        warningHost.removeAllViews()
-        pageWarning = null
-        scroller.scrollTo(0, 0)
-        last = null
-        cardUnderline.visibility = View.INVISIBLE
-        cancelBrowseHero()
-        heroItem = null
-        browseInfo.alpha = 0f
-        resetArt()
-        val build = ++listBuild
-        val query = discover
-        val names = genres.toMap()
-        val column = column(Gravity.START).apply { setPadding(0, 0, 0, dp(SAFE_BOTTOM)) }
-        content.addView(column)
-        val known = mutableSetOf<String>()
-        val waiting = mutableListOf<Item>() // a short last row, held for the next page
-        val ready = ArrayDeque<List<Item>>() // rows not built yet: only those the remote can reach soon are
-        fun build() {
-            val wanted = rows.indexOfFirst { it.view.hasFocus() }.coerceAtLeast(0) + GRID_AHEAD
-            while (rows.size < wanted && ready.isNotEmpty()) column.addView(row("", ready.removeFirst(), grid = true).view)
-        }
-        var next = 1
-        var loading = false
-        var done = false
-        fun current() = g == generation && build == listBuild && page == Page.DISCOVER
-        fun note(words: Int) = content.addView(text(words, BODY, color = TEXT_2).apply { setPadding(dp(EDGE), dp(30), dp(PAD), 0) })
-        fun more() {
-            if (loading || done || !current()) return
-            loading = true
-            val at = next
-            val key = profile.authKey
-            val notForMe = Library.savedNotForMe(this, profile.id)
-            background({ if (query.type == FOR_YOU) forYou(key, notForMe) else Tmdb.discover(query, at, names) }) { r ->
-                if (!current()) return@background
-                loading = false
-                r.fold({ answer ->
-                    next = at + 1
-                    done = answer.last
-                    val fresh = answer.titles.filter { known.add(it.id) }.map(::metaItem)
-                    val chunks = (waiting + fresh).chunked(LIST_COLUMNS).toMutableList()
-                    waiting.clear()
-                    if (!done && chunks.lastOrNull()?.let { it.size < LIST_COLUMNS } == true) waiting += chunks.removeAt(chunks.lastIndex)
-                    val first = rows.isEmpty()
-                    ready += chunks
-                    build()
-                    if (rows.isEmpty()) {
-                        if (done) note(R.string.discover_empty) else more() // a page of titles without IMDb ids
-                        return@fold
-                    }
-                    if (first) showHero(rows.first().items.first())
-                    main.post(::updateImages)
-                }) { e ->
-                    val reason = failureOf(e)
-                    FailureLog.record(FailureLog.Operation.CATALOG, reason)
-                    if (rows.isEmpty()) {
-                        content.removeAllViews()
-                        content.addView(failed(failureMessage(R.string.catalog_incomplete, reason)) { discoverGrid(g, genres, services, languages) },
-                            LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(EDGE) })
-                    }
-                }
-            }
-        }
-        // Row.focus calls this: two rows from the end, the next page comes.
-        loadMoreSections = {
-            val at = rows.indexOfFirst { it.view.hasFocus() }
-            if (at >= 0 && current()) build()
-            if (at >= 0 && at >= rows.size - 2) more()
-        }
-        more()
-    }
-
-    private fun styleListChips() {
-        listFilterChips.forEach { (value, view) -> view.select(getString(when (value) {
-            ListFilter.ALL -> R.string.filter_all; ListFilter.MOVIES -> R.string.tab_movies; ListFilter.SHOWS -> R.string.tab_shows
-        }), value == listFilter) }
-    }
-
-    private fun listSortLabel() = "${getString(R.string.list_sort)}: ${getString(listSort.label)}"
 
     /**
      * Where a catalog's row goes and what it's called, like Netflix: Home is what you're watching and what it led to
@@ -2736,108 +2351,6 @@ class MainActivity : Screen() {
 
     private fun slot() = FrameLayout(this).also { content.addView(it, LinearLayout.LayoutParams(-1, -2)) }
 
-    private fun redrawLibrary(removedIndex: Int? = null) {
-        val slot = librarySlot ?: return
-        val was = currentFocus?.takeIf { isInside(it, slot) }?.tag
-        rows.filter { isInside(it.view, slot) }.forEach { row -> row.cards.forEach { it.unload() }; rows.remove(row) }
-        slot.removeAllViews()
-        scroller.scrollTo(0, 0)
-        last = null
-        showLibrary(slot, was, removedIndex)
-    }
-
-    private fun showLibrary(slot: FrameLayout, focusTag: Any? = null, removedIndex: Int? = null) {
-        fillListDetails()
-        val dates = Library.listDates(this, profile.id)
-        val sortDates = HashMap<String, String>()
-        fun sortDate(title: JSONObject): String = title.optString("_id").let { id ->
-            sortDates.getOrPut(id) { dates.getString(id, null) ?: title.optString("_ctime") }
-        }
-        val all = listTitles()
-            .filter { listFilter == ListFilter.ALL || (it.optString("type") == "movie") == (listFilter == ListFilter.MOVIES) }
-            .filter { t -> listGenre == null || metas[t.optString("_id")]?.genres?.contains(listGenre) == true }
-            .filter { t ->
-                val y = metas[t.optString("_id")]?.year
-                (listYear == null || inYear(y, listYear!!)) && (listDecade == null || inDecade(y, listDecade!!))
-            }
-        val ordered = when (listSort) {
-            ListSort.RECENT -> all.sortedByDescending(::sortDate)
-            ListSort.NAME -> all.sortedBy { it.optString("name").lowercase() }
-            ListSort.UNWATCHED -> all.sortedWith(compareBy<JSONObject> { libraryFinished(it) }.thenByDescending(::sortDate))
-        }
-        val build = ++listBuild
-        loadMoreSections = null
-        if (ordered.isEmpty()) {
-            cancelBrowseHero()
-            heroItem = null
-            browseInfo.alpha = 0f
-            cardUnderline.visibility = View.INVISIBLE
-            resetArt()
-            val message = when {
-                listGenre != null || listDecade != null || listYear != null -> R.string.discover_empty
-                all.isEmpty() && listFilter == ListFilter.ALL -> R.string.list_empty
-                listFilter == ListFilter.MOVIES -> R.string.list_empty_movies
-                listFilter == ListFilter.SHOWS -> R.string.list_empty_shows
-                else -> R.string.list_empty_unwatched
-            }
-            val emptyBox = column(Gravity.START).apply { setPadding(dp(EDGE), dp(30), dp(PAD), 0) }
-            emptyBox.addView(text(message, BODY, color = TEXT_2))
-            if (listFilter != ListFilter.ALL || listGenre != null || listDecade != null || listYear != null) {
-                val clear = chip(getString(R.string.list_clear_filters), false).apply {
-                    tag = "clear_filters"
-                    background = listChipBackground(false)
-                    setTextColor(TEXT)
-                    nextFocusUpId = pageChip()?.id ?: View.NO_ID
-                    setOnFocusChangeListener { v, has ->
-                        v.background = listChipBackground(has)
-                        v.grow(has, CHIP_GROW).start()
-                    }
-                    setOnClickListener {
-                        listFilter = ListFilter.ALL
-                        listGenre = null
-                        listDecade = null
-                        listYear = null
-                        showListChips("all")
-                        redrawLibrary()
-                    }
-                }
-                emptyBox.addView(clear, LinearLayout.LayoutParams(-2, dp(CHIP_H)).apply { topMargin = dp(16) })
-                if (focusTag == "clear_filters") clear.requestFocus()
-            }
-            slot.addView(emptyBox)
-            if ((focusTag != null && focusTag != "clear_filters") || removedIndex != null) listFilterChips[listFilter]?.requestFocus()
-            return
-        }
-        val column = column(Gravity.START).apply { setPadding(0, 0, 0, dp(SAFE_BOTTOM)) }
-        slot.addView(column)
-        val restore = ordered.indexOfFirst { "card:${it.optString("_id")}" == focusTag }.takeIf { it >= 0 }
-            ?: removedIndex?.coerceIn(ordered.indices) ?: 0.takeIf { focusTag != null }
-        val previousFocus = currentFocus
-        // Hundreds of titles took seconds to build at once, on the thread that also draws: only the rows the remote can
-        // reach soon exist, and each step down adds the next.
-        val waiting = ArrayDeque(ordered.chunked(LIST_COLUMNS))
-        var built = 0
-        fun build(rowsWanted: Int) {
-            while (built < rowsWanted && waiting.isNotEmpty()) {
-                if (page != Page.LIBRARY || slot !== librarySlot || build != listBuild) return
-                val row = row("", waiting.removeFirst().map { libraryItem(it, dates.getString(it.optString("_id"), null)) }, grid = true)
-                column.addView(row.view)
-                if (restore == null && built == 0) showHero(row.items.first())
-                if (restore != null && built == restore / LIST_COLUMNS &&
-                    (currentFocus == null || currentFocus === previousFocus)) {
-                    row.cards[restore % LIST_COLUMNS].requestFocus()
-                }
-                built++
-            }
-        }
-        build((restore ?: 0) / LIST_COLUMNS + GRID_AHEAD)
-        loadMoreSections = {
-            val at = rows.indexOfFirst { it.view.hasFocus() }
-            if (at >= 0) build(at + GRID_AHEAD)
-        }
-        main.post(::updateImages)
-    }
-
     private fun libraryFinished(item: JSONObject): Boolean {
         val state = item.optJSONObject("state") ?: return false
         return state.optInt("timesWatched") > 0 && state.optLong("timeOffset") == 0L
@@ -2845,9 +2358,8 @@ class MainActivity : Screen() {
 
     private fun listMenu(item: Item) {
         val original = library.firstOrNull { it.optString("_id") == item.id } ?: return
-        val index = rows.firstOrNull { it.view.hasFocus() }?.let { rows.indexOf(it) * LIST_COLUMNS + it.selected }
         val removeLabel = getString(R.string.action_remove_from_list)
-        val options = (if (item.finished) emptyList() else listOf(getString(R.string.action_mark_watched))) + removeLabel
+        val options = (if (shelves.title(item.id)?.stand == Stand.WATCHED) emptyList() else listOf(getString(R.string.action_mark_watched))) + removeLabel
         fun save(remove: Boolean, previous: Failure? = null) {
             val key = profile.authKey
             val known = metas[item.id]
@@ -2864,10 +2376,7 @@ class MainActivity : Screen() {
                 result.fold({ updated ->
                     previous?.let { FailureLog.record(FailureLog.Operation.LIBRARY_EDIT, it, recovered = true) }
                     library = library.map { if (it.optString("_id") == item.id) updated else it }
-                    if (page == Page.LIBRARY) {
-                        val stillOnTitle = ((currentFocus as? MediaCardView)?.payload as? Item)?.id == item.id || currentFocus == null
-                        redrawLibrary(index.takeIf { remove && stillOnTitle })
-                    }
+                    arrange.run()
                 }) { error ->
                     forgetIfSessionGone(error)
                     val reason = failureOf(error)
@@ -2928,7 +2437,7 @@ class MainActivity : Screen() {
     private fun rowMenu(row: String, item: Item) {
         val source = getString(R.string.action_choose_source)
         val known = item.type == "movie" || item.type == "series"
-        val watched = getString(if (item.type == "movie") R.string.action_mark_watched else R.string.mark_show_watched).takeIf { known }
+        val watched = getString(if (item.type == "movie") R.string.action_mark_watched else R.string.mark_show_watched).takeIf { known && !WatchedTitles.knows(item.type, item.id) }
         val liked = item.id in Library.savedLiked(this, profile.id)
         val like = getString(if (liked) R.string.action_undo_like else R.string.action_like).takeIf { known }
         val notForMe = getString(R.string.action_not_for_me).takeIf { known }
@@ -2989,8 +2498,8 @@ class MainActivity : Screen() {
     private fun later(all: List<Item>): ((Int) -> List<Item>)? =
         if (all.size <= START) null else { from -> all.drop(from).take(PAGE) }
 
-    private fun row(title: String, items: List<Item>, more: ((Int) -> List<Item>)? = null, wide: Boolean = false, grid: Boolean = false,
-                    continueRow: Boolean = false, top: Boolean = false): Row = Row(title, items, more, wide, grid, continueRow).also {
+    private fun row(title: String, items: List<Item>, more: ((Int) -> List<Item>)? = null, wide: Boolean = false,
+                    continueRow: Boolean = false, top: Boolean = false): Row = Row(title, items, more, wide, continueRow).also {
         rows += it
         main.post(::updateImages)
         if (!focusedSomething && mode == Mode.BROWSE) {
@@ -3084,11 +2593,11 @@ class MainActivity : Screen() {
      * the card says how much is left, not the name: the title block above has that.
      */
     private inner class Row(val title: String, first: List<Item>, private var more: ((Int) -> List<Item>)?, val wide: Boolean = false,
-                            val grid: Boolean = false, val continueRow: Boolean = false) {
-        private val cardWidth = if (grid) listPosterWidth else dp(if (wide) WIDE_W else CARD_W)
-        private val cardHeight = if (grid) listPosterWidth * 3 / 2 else dp(if (wide) WIDE_H else CARD_H)
+                            val continueRow: Boolean = false) {
+        private val cardWidth = dp(if (wide) WIDE_W else CARD_W)
+        private val cardHeight = dp(if (wide) WIDE_H else CARD_H)
         private val polishedRail = page.polishedRail
-        private val gap = if (grid) LIST_GAP else if (polishedRail) CARD_GAP_RAIL else CARD_GAP
+        private val gap = if (polishedRail) CARD_GAP_RAIL else CARD_GAP
         val cardStep = cardWidth + dp(gap)
         val items = first.toMutableList()
         private var fetching = false
@@ -3099,16 +2608,16 @@ class MainActivity : Screen() {
 
         // A row starts just left of its first card: there the end of the previous card stays in view, short of the menu's
         // icons, so a row that has moved shows that there is more before it.
-        private val railStart = if (grid) 0 else dp(EDGE - gap - PEEK)
+        private val railStart = dp(EDGE - gap - PEEK)
         // What is left beside a screenful of whole cards, so the row's last ones also line up with its start.
         private val railEnd = artW - dp(EDGE) + dp(gap) - (artW - dp(EDGE + RAIL_END) + dp(gap)) / cardStep * cardStep
         val rail = HorizontalCardRail(
             screen = this@MainActivity,
             cardGapPx = dp(gap),
             paddingStartPx = dp(EDGE) - railStart,
-            paddingTopPx = dp(if (grid) LIST_TOP_ROOM else ROW_TOP_ROOM),
-            paddingEndPx = if (grid) artW - dp(EDGE) - cardWidth * LIST_COLUMNS - dp(gap) * (LIST_COLUMNS - 1) else railEnd,
-            paddingBottomPx = dp(if (grid) GRID_ROW_BOTTOM else ROW_BOTTOM_ROOM),
+            paddingTopPx = dp(ROW_TOP_ROOM),
+            paddingEndPx = railEnd,
+            paddingBottomPx = dp(ROW_BOTTOM_ROOM),
             wideMotion = wide,
         ).apply {
             onScroll = {
@@ -3116,7 +2625,7 @@ class MainActivity : Screen() {
                 loadRest(this@Row)
             }
             onHoldEnd = { sel ->
-                if (!grid && !polishedRail) items.getOrNull(sel)?.let(::showArt)
+                if (!polishedRail) items.getOrNull(sel)?.let(::showArt)
             }
         }
         val cards: MutableList<MediaCardView> get() = rail.cards
@@ -3131,14 +2640,13 @@ class MainActivity : Screen() {
             ellipsize = TextUtils.TruncateAt.END
             maxWidth = dp(EDGE + HERO_W) // a long "Because you watched…" stops at the hero's width
             alpha = QUIET
-            if (grid) visibility = View.GONE
         }
         val view: View = column(Gravity.START, heading, scroller).apply { if (wide) setPadding(0, dp(CARD_H - WIDE_H), 0, 0) }
 
         init {
             (scroller.layoutParams as LinearLayout.LayoutParams).marginStart = railStart
             scroller.outlineProvider = android.view.ViewOutlineProvider.BOUNDS
-            scroller.clipToOutline = !grid
+            scroller.clipToOutline = true
             items.forEach { rail.appendCard(makeCard(it)) }
         }
 
@@ -3150,8 +2658,7 @@ class MainActivity : Screen() {
             widthPx = cardWidth,
             heightPx = cardHeight,
             wide = wide,
-            grid = grid,
-            dimAlpha = if (grid) GRID_DIM else if (continueRow || page.hasGenreShortcuts) CARD_CONTINUE_DIM else CARD_DIM,
+            dimAlpha = if (continueRow || page.hasGenreShortcuts) CARD_CONTINUE_DIM else CARD_DIM,
             progress = item.progress,
             newEpisodes = item.newEpisodeCount,
             live = item.live,
@@ -3179,12 +2686,11 @@ class MainActivity : Screen() {
             // A channel has no title page to show: OK plays it, and holding OK lists its sources. Continue Watching goes
             // on where it was; its title page is under holding OK.
             setOnClickListener { if (item.live || continueRow) play(item) else openDetails(item) }
-            if (grid && page == Page.LIBRARY) setOnLongClickListener { listMenu(item); true }
-            else if (continueRow) setOnLongClickListener { continueMenu(item); true }
+            if (continueRow) setOnLongClickListener { continueMenu(item); true }
             else setOnLongClickListener { rowMenu(title, item); true }
         }
 
-        fun peek(show: Boolean) { if (!grid) heading.visibility = if (show) View.VISIBLE else View.INVISIBLE } // a grid row has no name
+        fun peek(show: Boolean) { heading.visibility = if (show) View.VISIBLE else View.INVISIBLE }
 
         /** In or out of this row: its title brightens or quiets, its cards come forward or settle back. */
         fun light(on: Boolean) {
@@ -3223,23 +2729,18 @@ class MainActivity : Screen() {
                 if (previous != index) { cards[previous].dim(true); cards[index].dim(false) }
             } else light(true)
             if (page.isBrowse) updateNextRow()
-            if (!grid) fill(items[index])
+            fill(items[index])
             cards[index].load()
             if (index >= items.size - AHEAD) fetchMore()
             // Racing past, the cards beside aren't where the remote will stop: fetching their art would only queue
             // full-screen downloads and decodes that compete with the row's own pictures.
-            if (!held && !grid) listOf(index - 1, index + 1).mapNotNull { items.getOrNull(it) }.forEach(::warm)
-            if (grid) {
-                cards[index].show(true)
-                moreHint.alpha = 0f
-                return
-            }
+            if (!held) listOf(index - 1, index + 1).mapNotNull { items.getOrNull(it) }.forEach(::warm)
             val targetScroll = rail.scrollToCard(index)
             loadRest(this@Row)
             val beyond = rail.hasCardsBeyond(targetScroll, dp(PAD) / 2)
             moreHint.animate().alpha(if (beyond && mode == Mode.BROWSE && !page.isBrowse) 0.9f else 0f).setDuration(FOCUS_MS).start()
             moreHint.translationY = if (wide) dp(CARD_H - WIDE_H + WIDE_H / 2 - CARD_H / 2).toFloat() else 0f
-            if (!grid && wideRow != wide) {
+            if (wideRow != wide) {
                 wideRow = wide
                 browseInfo.layoutParams = (browseInfo.layoutParams as FrameLayout.LayoutParams).apply {
                     bottomMargin = heroBottom - if (wide) dp(CARD_H - WIDE_H) else 0
@@ -3264,7 +2765,7 @@ class MainActivity : Screen() {
                     card.show(false) // shows once focus moves near, like the cards past the right margin
                 }
                 if (loaded) loadRest(this@Row)
-                if (active && !grid) rail.strip.post {
+                if (active) rail.strip.post {
                     if (active) {
                         placeCaption()
                         val beyond = rail.hasCardsBeyond(scroller.scrollX, dp(PAD) / 2)
@@ -3360,10 +2861,10 @@ class MainActivity : Screen() {
         known: Map<String, Meta>,
         knownFetchedAt: Map<String, Long>,
         key: String,
-        grid: Boolean,
+        plain: Boolean, // without what goes into Continue Watching
         offline: Boolean = false,
     ): HomeLibrary {
-        if (grid) return HomeLibrary(list)
+        if (plain) return HomeLibrary(list)
         val addons by lazy { Stremio.savedAddons(key).orEmpty() }
         val remote by lazy { runCatching { Stremio.addons(key) } }
         val fetch: ((String, String) -> Meta?)? = if (offline) null else { type, id -> remote.getOrThrow().meta(type, id) }
@@ -3384,7 +2885,7 @@ class MainActivity : Screen() {
         return HomeLibrary(list, continuing, found)
     }
 
-    private fun libraryItem(item: JSONObject, addedAt: String? = null): Item {
+    private fun libraryItem(item: JSONObject): Item {
         val s = item.optJSONObject("state") ?: JSONObject()
         val videoId = Library.savedVideoId(item)
         val duration = s.optLong("duration")
@@ -3400,7 +2901,6 @@ class MainActivity : Screen() {
             timeLeft = timeLeft(duration, offset), resumeAt = offset, nextEpisodePending = pending,
             finished = libraryFinished(item),
             newEpisodeCount = newEpisodeCount(id, metas[id], item),
-            addedAt = addedAt,
         )
     }
 
@@ -3452,12 +2952,8 @@ class MainActivity : Screen() {
     private fun snapTo(focused: View) {
         val rowView = rows.firstOrNull { isInside(focused, it.view) }?.view ?: return
         val top = offsetIn(rowView)
-        val viewportHeight = scroller.height - if (page.isGrid) dp(SAFE_BOTTOM) else 0
-        val target = if (page.isGrid) gridScrollTarget(scroller.scrollY, viewportHeight, top, rowView.height) else top.coerceAtLeast(0)
-        scroller.smoothScrollTo(0, target)
+        scroller.smoothScrollTo(0, top.coerceAtLeast(0))
     }
-
-    private fun libraryPosterWidth() = (artW - dp(EDGE + PAD + LIST_GAP * (LIST_COLUMNS - 1))) / LIST_COLUMNS
 
     // ---------- memory: pictures only near the screen ----------
 
@@ -3471,9 +2967,9 @@ class MainActivity : Screen() {
             val far = !r.view.hasFocus() && (y > top + height * 5 || y + r.view.height < top - height * 3)
             // Only the row on screen and its neighbours (where the remote can go next) stay in the drawing. The rest,
             // hundreds of cards, were walked by the RenderThread every frame though none of them shows.
-            r.view.visibility = if (r.view.hasFocus() || y < top + height * (if (page.isGrid) 3 else 2) && y + r.view.height > top - height) View.VISIBLE else View.INVISIBLE
+            r.view.visibility = if (r.view.hasFocus() || y < top + height * 2 && y + r.view.height > top - height) View.VISIBLE else View.INVISIBLE
             // An old row stays out of the title area after a genre jump; the focused row remains visible while it slides in.
-            r.view.alpha = if (!r.view.hasFocus() && !page.isGrid && y + r.view.height <= top + dp(2)) 0f else 1f
+            r.view.alpha = if (!r.view.hasFocus() && y + r.view.height <= top + dp(2)) 0f else 1f
             if (near && !r.loaded) {
                 r.loaded = true
                 loadRest(r)
@@ -3542,11 +3038,11 @@ class MainActivity : Screen() {
         val cacheReads = java.util.concurrent.Executors.newSingleThreadExecutor()
         // Title details, newest request first, so the cards on screen get theirs before the ones scrolled past.
         val metaPool = Images.newestFirst(6)
+        val listDetails = java.util.concurrent.Executors.newSingleThreadExecutor()
         const val META_REFRESH_MS = 6 * 60 * 60 * 1000L // 6h: pick up new seasons/episodes for library series
         const val HEADER_H = 76 // dp: the clock's line, above every page
         const val WHATS_NEW_WAIT = 1_500L // ms after Home opens: its first row draws before the pop-up covers it
         const val EDGE = SideMenu.EDGE
-        const val CARD_ROOM = 14 // dp left of the first chip, for its growth
         // 2:3 posters, six across (72 + 6 × 130 + 5 × 14 = 922 of 960 dp), then the first 24 dp of the next one.
         const val CARD_W = 130
         const val CARD_H = CARD_W * 3 / 2
@@ -3554,13 +3050,10 @@ class MainActivity : Screen() {
         const val WIDE_W = 200
         const val WIDE_H = WIDE_W * 9 / 16
         const val RAIL_END = 20 // dp that stay free right of a row's last card, at least
-        const val LIST_GAP = 12
-        const val LIST_COLUMNS = 6
-        const val GRID_AHEAD = 5 // rows of a grid that exist from the one in use on
-        const val LIST_TOP_ROOM = 8 // dp above a grid row for the focused poster's growth
-        const val GRID_HERO_TOP = HEADER_H + 46
-        const val GRID_TOP = GRID_HERO_TOP + 68
-        const val GRID_ROW_BOTTOM = 20
+        const val WARM_POSTERS = 18 // of My library that are fetched ahead
+        const val WARM_POSTER_W = 170 // in units
+        const val DETAILS_WAIT = 800L // ms that My library waits for the episodes of the shows in it
+        const val DETAILS_AT_ONCE = 100 // titles of My library whose details are looked up in one go
         const val INFO_W = 360 // the cinema's line
         const val WARM_AFTER = 3000L // ms after launch before other pages' posters are fetched ahead
         const val GREETINGS = 12 // the last lines at the top of Home: each has had its turn before one comes again
@@ -3595,7 +3088,6 @@ class MainActivity : Screen() {
         const val CINEMA_MAX = 8
         const val IDLE = 5 * 60_000L // ms without a key before the cinema takes over (the TV's own screensaver: 10 min)
         const val DIM_AFTER = 10_000L
-        const val ANIMATION = 16 // TMDB's Animation genre: every anime has it, so the anime genre list leaves it out
         const val GENRE_ROWS = 6 // genre rows at most on Shows and Movies
         const val CATALOG_WAIT = 6_000
         const val CATALOG_REFRESH = 15 * 60_000L // how old the add-ons' rows get before they're asked again
@@ -3646,10 +3138,10 @@ internal fun extraPageTypes(types: List<String>): List<String> =
 internal fun inYear(titleYear: String?, year: Int): Boolean =
     titleYear?.take(4)?.toIntOrNull() == year
 
-/** A title's [year] ("1999", "2019–2023") in [decade]: 2010 is 2010–2019, 0 is before 1980. No year is in none. */
+/** A title's [year] ("1999", "2019–2023") in [decade]: 2010 is 2010–2019, 0 is before 1970. No year is in none. */
 internal fun inDecade(year: String?, decade: Int): Boolean {
     val y = year?.take(4)?.toIntOrNull() ?: return false
-    return if (decade == 0) y < 1980 else y in decade..decade + 9
+    return if (decade == 0) y < 1970 else y in decade..decade + 9
 }
 
 internal fun nextHeroMaxLines(top: Int, minTop: Int, maxLines: Int): Int? =

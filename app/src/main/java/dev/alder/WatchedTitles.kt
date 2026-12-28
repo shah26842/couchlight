@@ -36,7 +36,7 @@ internal object WatchedTitles {
     private var begun: Map<String, JSONObject>? = null // what the viewer has watched something of, by id
     private var edition = 0 // of that: an answer from an older one doesn't count
     private val seen: MutableMap<String, Boolean> = ConcurrentHashMap() // whether that's all of it, by type and id
-    private val looking = ConcurrentHashMap.newKeySet<String>() // shows whose episodes are on their way
+    private val looking = java.util.Collections.newSetFromMap(ConcurrentHashMap<String, Boolean>()) // shows whose episodes are on their way
 
     private fun quietThread(name: String): ExecutorService =
         Executors.newSingleThreadExecutor { work -> Thread({ Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND); work.run() }, name) }
@@ -48,6 +48,9 @@ internal object WatchedTitles {
         if (!known) view.addOnAttachStateChangeListener(follower)
         if (view.isAttachedToWindow) follower.onViewAttachedToWindow(view)
     }
+
+    /** Whether the title was watched, as far as is known by now: what its mark says. */
+    fun knows(type: String, id: String): Boolean = seen["$type:$id"] == true
 
     private val follower = object : View.OnAttachStateChangeListener {
         override fun onViewAttachedToWindow(view: View) {

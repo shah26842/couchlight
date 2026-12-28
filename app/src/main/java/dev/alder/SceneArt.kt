@@ -86,6 +86,14 @@ internal object SceneArt {
         }
     }
 
+    const val HAZE_W = 240 // px
+    const val HAZE_INK = 0x940B0A09.toInt()
+
+    /** Behind a wall of pictures: a title's own, so far out of focus that only its colours are left, and dark. */
+    val haze = Images.Look("haze") { src ->
+        whole(Images.frost(src, 48).also { if (it !== src) src.recycle() }, HAZE_W, HAZE_W * 9 / 16) { listOf(LinearGradient(0f, 0f, 1f, 0f, HAZE_INK, HAZE_INK, Shader.TileMode.CLAMP)) }
+    }
+
     /** From the top of the screen to the bottom. */
     fun shade(h: Int, color: Int): LinearGradient {
         val stops = floatArrayOf(0f, .06f, .12f, .19f, .24f, .36f, .48f, .60f, .68f, 1f)

@@ -494,22 +494,6 @@ abstract class Screen : Activity() {
         setOnFocusChangeListener { v, has -> v.background = glass(CHIP_H / 2, has); v.grow(has, CHIP_GROW).start() }
     }
 
-    /** A chip that opens a list ([choose]): full-strength words, a chevron centred after them, solid glass. */
-    protected fun dropdown(label: String) = chip(label).apply {
-        setTextColor(TEXT)
-        setCompoundDrawablesRelative(null, null, getDrawable(R.drawable.ic_chevron_down)?.mutate()?.apply {
-            setTint(TEXT_2); setBounds(0, 0, dp(14), dp(14))
-        }, null)
-        compoundDrawablePadding = dp(4)
-        setPadding(dp(16), 0, dp(12), 0)
-    }
-
-    /** Solid smoked glass over posters; focus lights the face without an outline. */
-    protected fun listChipBackground(focused: Boolean) = GradientDrawable().apply {
-        cornerRadius = dp(CHIP_H / 2).toFloat()
-        setColor(if (focused) CHIP_FOCUSED else CHIP_REST)
-    }
-
     /** A [chip]'s open state: the tungsten dot and full-strength words. */
     protected fun TextView.select(label: String, selected: Boolean) {
         isSelected = selected
@@ -1306,7 +1290,6 @@ abstract class Screen : Activity() {
         const val BUTTON_H = 34
         const val CHIP_H = 24 // the mocks' 46–48 px chips
         const val CARD_GROW = 1.06f
-        const val GRID_GROW = 1.05f
         const val CHIP_GROW = 1.04f // a wide chip grown as much as a card filled the gap to its neighbour
         const val CARD_LIFT = 8
 
@@ -1357,7 +1340,6 @@ abstract class Screen : Activity() {
         const val BASE = 0xFF0E0C0A.toInt()
         const val CARD_PLACEHOLDER = 0xFF28221E.toInt()
         const val CARD_DIM = 0.45f
-        const val GRID_DIM = 0.25f
         const val CARD_CONTINUE_DIM = 0.45f
         const val TEXT = 0xFFF3EEE6.toInt()
         const val TEXT_2 = 0xB8F3EEE6.toInt()
@@ -1372,8 +1354,6 @@ abstract class Screen : Activity() {
         const val VIDEO_GLASS_BASE = 0xD90E0C0A.toInt()
         const val VIDEO_CONTROL_BASE = 0xA60E0C0A.toInt()
         const val ROW_FOCUSED = 0x29F3EEE6
-        const val CHIP_REST = 0xE6191512.toInt() // list chips over posters: near-solid smoked glass
-        const val CHIP_FOCUSED = 0xFF4C4136.toInt()
         const val PROGRESS_TRACK = 0x9938322C.toInt() // visible over both light and dark poster art without a scrim
         internal val pool = Executors.newFixedThreadPool(6)
     }

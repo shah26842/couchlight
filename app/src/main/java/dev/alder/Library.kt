@@ -126,6 +126,33 @@ object Library {
         return aired.isNotEmpty() && watched(item, videos).containsAll(aired.map { it.id })
     }
 
+    /**
+     * Where the viewer is with a title of the library. New episodes are those of a show that was up to date until they came
+     * out. While a show's [videos] aren't known, its history says as much as it can.
+     */
+    internal fun stand(item: JSONObject, videos: List<Video>, isAired: (String?) -> Boolean): Stand {
+        val begun = item.state.optInt("timesWatched") > 0 || item.state.text("watched") != null
+        if (resumeAt(item, savedVideoId(item)) > 0) return Stand.GOING
+        if (item.optString("type") == "movie") return if (begun) Stand.WATCHED else Stand.WAITING
+        val pending = nextEpisodePending(item)
+        if (!begun && !pending) return Stand.WAITING
+        val aired = airedEpisodes(videos, isAired)
+        if (aired.isEmpty()) return if (pending) Stand.GOING else Stand.WATCHED
+        val seen = watched(item, videos)
+        val left = aired.filter { it.id !in seen }
+        val last = item.state.text("lastWatched").orEmpty()
+        return when {
+            left.isEmpty() -> Stand.WATCHED
+            // Both are ISO 8601 in UTC, so text order is time order.
+            left.size < aired.size && last.isNotEmpty() && left.all { !it.released.isNullOrBlank() && it.released > last } -> Stand.NEW
+            else -> Stand.GOING
+        }
+    }
+
+    /** The first episode that's out and wasn't watched. */
+    fun firstLeft(item: JSONObject, videos: List<Video>, isAired: (String?) -> Boolean): Video? =
+        watched(item, videos).let { seen -> airedEpisodes(videos, isAired).firstOrNull { it.id !in seen } }
+
     /** Every episode that's out, specials aside. */
     fun airedEpisodes(videos: List<Video>, isAired: (String?) -> Boolean): List<Video> =
         videos.filter { it.season > 0 && isAired(it.released) }.sortedWith(compareBy({ it.season }, { it.episode }))

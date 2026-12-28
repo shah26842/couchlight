@@ -92,7 +92,7 @@ class CardSystemTest {
 
     @Test
     fun cardBadgeLabelShowsNewEpisodesOnContinueWatchingRowPosters() {
-        // Continue Watching cards pass grid = false, wide = false, and must still render +N badges.
+        // Continue Watching cards pass wide = false, and must still render +N badges.
         assertEquals("+2", cardBadgeLabel(newEpisodes = 2))
         assertNull(cardBadgeLabel(newEpisodes = 0))
     }

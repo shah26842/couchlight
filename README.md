@@ -45,6 +45,8 @@ After that, Couchlight updates itself: **Settings › About › Updates**.
 - The picture behind the rows sits at the top right and fades into a dark colour of its own.
 - The length, the seasons and the usual episode length are under the title, not under the posters.
 - No genre buttons above the rows. Genres are in Discover.
+- Discover is a wall of wide pictures with the titles' logos. The one in use opens larger, with its facts and story, and the others in its row make room. The line above it is a sentence that is the filter: Up makes it large, OK opens a word, and Up and Down turn it through its choices while the wall changes below.
+- My library runs from what's going on, over new episodes and what isn't started, to what is watched, in ever smaller posters. The line at the foot says where you are in the title. It has a sentence of its own for movies or shows, genre, year and order.
 - Rows refresh by themselves every 15 minutes.
 - Removing a title from Continue Watching keeps your place in the row.
 - Rows of posters show a strip of the previous title at the left and of the next one at the right.

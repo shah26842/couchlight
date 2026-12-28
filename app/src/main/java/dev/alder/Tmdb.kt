@@ -372,7 +372,7 @@ object Tmdb {
 /** Discover's list from an add-on, only there while such an add-on is installed ([Addon.Catalog.isForYou]). */
 const val FOR_YOU = "foryou"
 
-/** Discover's filters: [type] is [FOR_YOU] (an add-on's own list, so none of the filters apply), movie, series or anime; [decade] a year like 2010 (0: before 1980); [year] an exact year; [sort] popular, top or new; [language] an original language code; [alsoGenre] a second genre a title must have too. */
+/** Discover's filters: [type] is [FOR_YOU] (an add-on's own list, so none of the filters apply), movie, series or anime; [decade] a year like 2010 (0: before 1970); [year] an exact year; [sort] popular, top or new; [language] an original language code; [alsoGenre] a second genre a title must have too. */
 data class DiscoverQuery(val type: String = FOR_YOU, val genre: Int? = null, val decade: Int? = null,
                          val service: Int? = null, val sort: String = "popular", val year: Int? = null,
                          val language: String? = null, val alsoGenre: Int? = null) {
@@ -396,7 +396,7 @@ internal fun discoverUrl(q: DiscoverQuery, page: Int, region: String, language: 
     params["with_original_language"] = q.language ?: "ja".takeIf { q.type == "anime" }
     when {
         q.year != null -> { params["$date.gte"] = "${q.year}-01-01"; params["$date.lte"] = "${q.year}-12-31" }
-        q.decade == 0 -> params["$date.lte"] = "1979-12-31"
+        q.decade == 0 -> params["$date.lte"] = "1969-12-31"
         q.decade != null -> { params["$date.gte"] = "${q.decade}-01-01"; params["$date.lte"] = "${q.decade + 9}-12-31" }
     }
     if (q.service != null) { params["with_watch_providers"] = "${q.service}"; params["watch_region"] = region }

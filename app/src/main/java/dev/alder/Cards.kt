@@ -94,7 +94,6 @@ internal class MediaCardView(
     val widthPx: Int = screen.dp(Screen.POSTER_W),
     val heightPx: Int = screen.dp(Screen.POSTER_H),
     val wide: Boolean = false,
-    val grid: Boolean = false,
     val dimAlpha: Float = Screen.CARD_DIM,
     progress: Float = 0f,
     newEpisodes: Int = 0,
@@ -122,7 +121,7 @@ internal class MediaCardView(
     // art behind it show through and look like it was floating on the poster.
     private val shade = View(screen).apply { setBackgroundColor(Color.BLACK); alpha = 0f }
 
-    private val hasProgress = !grid && progress > 0f
+    private val hasProgress = progress > 0f
 
     private val titleShadeMade = lazy {
         View(screen).apply {
@@ -163,7 +162,7 @@ internal class MediaCardView(
     private val share = progress
 
     init {
-        setBackgroundColor(if (grid || !wide) Screen.CARD_PLACEHOLDER else Screen.BASE)
+        setBackgroundColor(if (!wide) Screen.CARD_PLACEHOLDER else Screen.BASE)
         outlineProvider = object : ViewOutlineProvider() {
             override fun getOutline(view: View, outline: Outline) =
                 outline.setRoundRect(0, 0, view.width, view.height, screen.dp(Screen.CARD_RADIUS).toFloat())
@@ -188,7 +187,7 @@ internal class MediaCardView(
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
         face.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         setOnFocusChangeListener { _, has ->
-            screen.run { lift(has, if (grid) Screen.GRID_GROW else Screen.CARD_GROW, shadow = liftShadow) }
+            screen.run { lift(has, Screen.CARD_GROW, shadow = liftShadow) }
             onFocusHandler?.invoke(has)
         }
     }
@@ -294,7 +293,7 @@ internal class MediaCardView(
         val imageWidth = (widthPx * Screen.CARD_GROW).toInt()
         image.animate().cancel()
         image.alpha = 1f
-        if (!Images.cached(url, imageWidth) && Images.copy(url) == null && (grid || live)) {
+        if (!Images.cached(url, imageWidth) && Images.copy(url) == null && live) {
             nameView.visibility = View.VISIBLE
             face.alpha = 1f
         }
@@ -325,7 +324,7 @@ internal class MediaCardView(
                 image.alpha = 0f
                 screen.run { image.enter(Screen.QUICK_MS) }.alpha(1f).start()
             }
-            if (isFocused) screen.run { lift(true, if (grid) Screen.GRID_GROW else Screen.CARD_GROW, shadow = liftShadow) }
+            if (isFocused) screen.run { lift(true, Screen.CARD_GROW, shadow = liftShadow) }
         }
         now = false
     }

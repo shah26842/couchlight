@@ -13,7 +13,28 @@ Write each entry the way you would advertise it to a viewer on the sofa:
   Use `<!-- Player: VLC whats-new/icon.webp -->` to show an example app for external playback.
   Put a bold settings path at the end of the entry to show it on its own line. Remove old pictures after a release.
 
-Put changes that are not released under `## 2.57
+Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
+each entry that does not follow these rules. Then rename that heading to the version number.
+
+## 2.58
+
+### New
+
+- **Discover is a wall of pictures.** Wide pictures from edge to edge, each with its title's logo. The one you're on opens larger and says what it is: year, seasons, length, genres, rating and story.
+- **Say what you're looking for.** The line above the wall is a sentence, like **Popular comedy shows from this year**. Press Up, choose a word, press OK and turn it: the wall changes with it. Your sentence is kept for the next time.
+- **My library, from now to then.** Large posters for what's going on, smaller ones for **New episodes** and **Not started yet**, and the smallest for **Watched**. The line at the bottom says where you are in the title. The same kind of sentence narrows it by genre and year, or sorts it by name.
+
+### Easier to use
+
+- **My kind of thing** is the new name in Discover for the personal list of an add-on.
+- Back in an open word brings back the titles you had before.
+- Hold OK no longer offers to mark a title as watched when it already has its check mark.
+
+### Fixes
+
+- The app no longer closes by itself on Android 6 when a page shows check marks.
+
+## 2.57
 
 ### New
 

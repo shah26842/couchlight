@@ -126,9 +126,9 @@ internal fun letterboxd(imdbId: String, apiKey: String, fresh: Boolean = false):
 
 internal const val GENRES = 3 // on a title's page, and wherever there's room for them
 
-/** Writes a line of facts with as many genres as fit into [room]: [line] makes it with so many. */
-internal fun android.widget.TextView.fitGenres(room: Int, line: (Int) -> CharSequence) {
-    for (genres in GENRES downTo 0) {
+/** Writes a line of facts with as many genres as fit into [room], up to [most]: [line] makes it with so many. */
+internal fun android.widget.TextView.fitGenres(room: Int, most: Int = GENRES, line: (Int) -> CharSequence) {
+    for (genres in most downTo 0) {
         text = line(genres)
         if (android.text.Layout.getDesiredWidth(text, paint) <= room) return
     }

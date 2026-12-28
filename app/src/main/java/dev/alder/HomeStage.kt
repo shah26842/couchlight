@@ -17,7 +17,6 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
-import android.view.accessibility.AccessibilityEvent
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -27,10 +26,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** What Home's page asks of the screen it is on. */
-internal interface HomeHost {
-    /** Gets the details that [item] doesn't have yet. */
-    fun fill(item: Item)
-
+internal interface HomeHost : PageHost {
     /** On the ticket: the episode and its name, or a film's year and length. */
     fun place(item: Item): String
 
@@ -43,20 +39,10 @@ internal interface HomeHost {
     /** Below the logo in Continue Watching: what it is, its ratings, and when it would end. With up to so many [genres]. */
     fun line(item: Item, genres: Int): String
 
-    /** Below the logo in the other rows. */
-    fun facts(item: Item, genres: Int): String
-
     /** The number alone, for the narrow slices: the first of those in [facts]. */
     fun rating(item: Item): String?
     fun stills(item: Item, done: (List<String>) -> Unit)
     fun play(item: Item)
-    fun open(item: Item)
-
-    /** OK is held on [item], in the row called [row] or in Continue Watching. */
-    fun hold(item: Item, row: String?)
-
-    /** The page's colour is another one now. */
-    fun colour(value: Int)
 
     /** The remote went to another row, or further along one. */
     fun moved()
@@ -103,7 +89,7 @@ internal fun nameAt(away: Float, top: Float, foot: Float, page: Float): Float = 
  * The remote is on the page as a whole. Up and Down go from part to part, Left and Right along it.
  */
 @SuppressLint("ViewConstructor")
-internal class HomeStage(private val look: SearchLook, private val host: HomeHost, clock: SoftClock) : FrameLayout(look.screen) {
+internal class HomeStage(look: SearchLook, private val host: HomeHost, clock: SoftClock) : OwnPage(look) {
     private enum class Part { APPS, CONTINUE, ROWS }
 
     private class Row(val key: String, val title: String, var items: List<Item>, var more: ((Int) -> List<Item>)?) {
@@ -112,11 +98,11 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
         var asking = false
     }
 
-    private val middle = look.screen.dp(Screen.CLOCK_TOP) + clock.paint.run { -fontMetrics.top - textSize * DIGITS / 2 }.roundToInt() // of the clock's digits, which the title and the apps share
+    private val middle = clockMiddle(look, clock) // of the clock's digits, which the title and the apps share
     private val pages = FrameLayout(look.screen)
     private val names = FrameLayout(look.screen)
     private val shelf = Shelf()
-    private val dial = AppDial(look, middle, look.width - look.screen.dp(Screen.PAD) - clock.paint.measureText("00:00").roundToInt())
+    private val dial = AppDial(look, middle, clockLeft(look, clock))
     private val title = look.oneLine("", TITLE).apply { letterSpacing = -.026f }
     private val ink = android.text.TextPaint(title.paint) // measures a line before it's there
     private var greeting: String? = null
@@ -154,16 +140,11 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
 
     private var later = emptyList<Item>() // further along the row: their slices are made before the remote gets there
 
-    /** There is something for the remote here. */
-    val filled get() = known && (items.isNotEmpty() || rows.isNotEmpty()) || part == Part.APPS
+    override val filled get() = known && (items.isNotEmpty() || rows.isNotEmpty()) || part == Part.APPS
 
-    /** The picture behind the page, for the glass of a menu over it. */
-    val picture get() = sheet.scene.picture
+    override val picture get() = sheet.scene.picture
 
     init {
-        setBackgroundColor(SearchLook.INK)
-        isFocusable = true
-        noHighlight()
         addView(pages, LayoutParams(-1, -1))
         pages.addView(front, LayoutParams(-1, -1))
         front.addView(shelf, LayoutParams(-1, look.of(SHELF_ROOM), Gravity.TOP).apply { leftMargin = look.left - look.peek; topMargin = look.of(SHELF_TOP) })
@@ -191,8 +172,7 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
 
     // ---------- what there is ----------
 
-    /** Starts anew, with nothing on the page. */
-    fun clear() {
+    override fun clear() {
         going?.cancel()
         going = null
         sheet = front
@@ -315,8 +295,7 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
         turn()
     }
 
-    /** One step with the remote; false when there's nothing further that way. */
-    fun step(code: Int, held: Boolean): Boolean {
+    override fun step(code: Int, held: Boolean): Boolean {
         if (away) return true
         this.held = held
         sheet.scene.wake()
@@ -631,7 +610,6 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
         }
     }
 
-    /** The remote stays on the same view, so what's new there is read out by itself. */
     private fun speak() {
         val item = item
         val words = when {
@@ -639,15 +617,13 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
             item == null -> greeting
             else -> listOf(item.name, if (tall) host.facts(item, GENRES) else host.place(item)).filter { it.isNotEmpty() }.joinToString(", ")
         }
-        if (words.contentEquals(contentDescription ?: "")) return
-        contentDescription = words
-        if (isFocused) sendAccessibilityEvent(AccessibilityEvent.TYPE_VIEW_FOCUSED)
+        speak(words.orEmpty())
     }
 
     /** The page of the open title is in front, or on its way. */
     var away = false
         private set
-    private val notGone = Runnable { if (moving) back() } // the page didn't come
+    private val notGone = Runnable { if (moving) returned() } // the page didn't come
 
     /**
      * The page of the open title comes, by [then]: the tiles go off to the right, the words fade, and the picture takes the
@@ -667,7 +643,7 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
     }
 
     /** Home opens: what's on its picture comes up into its place. */
-    fun arrive() {
+    override fun arrive() {
         val by = look.of(Entrance.TAB)
         // The words come with the rest, not after it.
         if (item != null && sheet.said == null) { removeCallbacks(tell); tell.run() }
@@ -678,7 +654,7 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
     }
 
     /** Home is in front again. */
-    fun back() {
+    fun returned() {
         if (!away) return
         away = false
         removeCallbacks(notGone)
@@ -694,8 +670,7 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
 
     fun load() = dial.load()
 
-    /** Whether the page is there to be seen. */
-    fun move(on: Boolean) {
+    override fun move(on: Boolean) {
         moving = on
         sheet.scene.move(on)
         removeCallbacks(minute)
@@ -1195,7 +1170,6 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
         private const val LINE_W = 2
         private const val FOOT = 210
         private const val TITLE = 23
-        private const val DIGITS = .727f // their height in Inter, of the size of the letters
         private const val LINE = 30
         private const val POSTER_W = 72
         private const val POSTER_H = 108
