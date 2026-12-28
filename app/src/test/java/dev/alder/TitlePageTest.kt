@@ -112,4 +112,13 @@ class TitlePageTest {
         assertFalse(alike(intArrayOf(), intArrayOf()))
         assertFalse(alike(IntArray(picture.size), IntArray(picture.size))) // nothing to see on either
     }
+
+    /** An add-on's number for a show may belong to another one: what TMDB says is only used when it's about this show. */
+    @Test
+    fun anAnswerHasToBeAboutTheTitleItself() {
+        assertTrue(isAbout(JSONObject("""{"id":1399,"external_ids":{"imdb_id":"tt0944947"}}"""), "tt0944947"))
+        assertFalse(isAbout(JSONObject("""{"id":1399,"external_ids":{"imdb_id":"tt0944947"}}"""), "tt0903747"))
+        assertFalse(isAbout(JSONObject("""{"id":1399,"external_ids":{"imdb_id":null}}"""), "tt0944947"))
+        assertFalse(isAbout(JSONObject("{}"), "tt0944947"))
+    }
 }

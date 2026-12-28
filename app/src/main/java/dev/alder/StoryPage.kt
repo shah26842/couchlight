@@ -142,6 +142,11 @@ internal class StoryPage(look: SearchLook, name: String, logo: String?, onUp: ()
 
     var onLight: (() -> Unit)? = null
 
+    /** The remote rests on someone, whose page may be next. */
+    var onRest: ((CastMember) -> Unit)? = null
+    private val rest = Runnable { if (hasFocus()) faces.getOrNull(at)?.let { onRest?.invoke(it.person) } }
+    private fun rests() { removeCallbacks(rest); postDelayed(rest, 500) }
+
     private fun faces(all: List<CastMember>) {
         val next = all.map { Triple(it.name, it.character, it.photo) }
         if (next == people) return
@@ -156,7 +161,7 @@ internal class StoryPage(look: SearchLook, name: String, logo: String?, onUp: ()
         if (had) focus()
     }
 
-    override fun focus() = faces.getOrNull(at)?.requestFocus() ?: requestFocus()
+    override fun focus() = (faces.getOrNull(at)?.requestFocus() ?: requestFocus()).also { rests() }
 
     override fun step(code: Int): Boolean {
         when (code) {
@@ -171,6 +176,7 @@ internal class StoryPage(look: SearchLook, name: String, logo: String?, onUp: ()
         if (to !in faces.indices) return
         at = to
         faces[to].requestFocus()
+        rests()
         aim()
         glide?.cancel()
         glide = ValueAnimator.ofFloat(0f, 1f).apply {
@@ -195,7 +201,7 @@ internal class StoryPage(look: SearchLook, name: String, logo: String?, onUp: ()
 
     private fun step(t: Float) = faces.forEach { it.step(t) }
 
-    private inner class Face(index: Int, private val person: CastMember) : FrameLayout(look.screen) {
+    private inner class Face(index: Int, val person: CastMember) : FrameLayout(look.screen) {
         val left = Slide(); val opened = Slide()
         private val wide = look.of(WIDE); private val slim = look.of(SLIM); private val tall = look.of(HIGH); private val said = look.of(SAID)
         private val photo = ImageView(look.screen).apply { scaleType = ImageView.ScaleType.CENTER_CROP }

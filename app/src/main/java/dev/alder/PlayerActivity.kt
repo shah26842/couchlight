@@ -586,7 +586,7 @@ class PlayerActivity : Screen() {
         setContentView(screen)
         showLoading(getString(if (sources.isEmpty() && !isTrailer) R.string.finding_sources else R.string.player_loading))
         background({
-            Stremio.addons(key).let { it.savedMeta(type, metaId) ?: it.meta(type, metaId) }
+            Stremio.savedAddons(key).orEmpty().savedMeta(type, metaId) ?: Stremio.addons(key).let { it.savedMeta(type, metaId) ?: it.meta(type, metaId) }
         }) { r ->
             meta = r.getOrNull()
             val m = meta ?: return@background
@@ -983,7 +983,7 @@ class PlayerActivity : Screen() {
         }
         val bg = intent.getStringExtra("background") ?: intent.getStringExtra("poster")
         if (!bg.isNullOrBlank()) {
-            Images.load(bg, art, resources.displayMetrics.widthPixels)
+            Images.load(bg, art, resources.displayMetrics.widthPixels, urgent = true)
         }
         val shade = FrameLayout(this).apply {
             addView(View(context).apply {

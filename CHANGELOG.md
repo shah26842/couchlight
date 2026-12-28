@@ -16,6 +16,18 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
+## 2.53
+
+### Easier to use
+
+- **Titles open with their picture.** The info page starts with the picture you were just looking at, not with a black screen. So do the player and the list of sources.
+- **Pages are there sooner.** A picture that's already on the TV in another size shows until the sharp one is in. A person's movies and shows are fetched while you rest on their face.
+- **Faster tiles on Home.** The first ones of a row are there sooner.
+
+### Fixes
+
+- **Posters no longer flash.** On Home, the next poster slides in over the one before, which moves back behind it.
+
 ## 2.52
 
 ### Easier to use

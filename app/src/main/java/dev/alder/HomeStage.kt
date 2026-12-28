@@ -1,14 +1,13 @@
 package dev.alder
 
+import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.ColorMatrix
-import android.graphics.ColorMatrixColorFilter
 import android.graphics.Outline
+import android.graphics.drawable.ColorDrawable
 import android.graphics.Paint
-import android.graphics.Rect
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.GradientDrawable
 import android.text.TextUtils
@@ -64,6 +63,18 @@ internal interface HomeHost {
 
 /** How far the shelf of [count] posters has moved to the left when the one at [at] is open, in units: until its end is in view. */
 internal fun shelfShift(at: Int, count: Int, step: Int, open: Int, room: Int): Int = minOf(at * step, open + (count - 1) * step - room).coerceAtLeast(0)
+
+/** What a poster on the pile does when another title opens: its [place], how much of it is [seen], its [layer] from below, and whether it [stays]. */
+internal class Dealt(val place: Float, val seen: Float, val layer: Int, val stays: Boolean)
+
+/** For the title at [index] in a row while the one at [at] opens; [top]: its poster was on top, or is still leaving from there. */
+internal fun dealt(index: Int, at: Int, top: Boolean) = when {
+    index == at -> Dealt(0f, 1f, 3, true)
+    index == at - 1 -> Dealt(1f, 1f, 1, true)
+    index < at -> Dealt(1f, 1f, 0, false) // the one that goes back covers it
+    top -> Dealt(-1f, 1f, 4, false)
+    else -> Dealt(1f, 0f, 2, false)
+}
 
 /** How many titles stand as slices after the one at [at] of [count]: fewer near the end of a row, and none after its last title. */
 internal fun slicesAfter(at: Int, count: Int): Int = (count - 1 - at).coerceIn(0, HomeStage.SLICES)
@@ -484,8 +495,12 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
         var strips: Strips? = null
             private set
         var said: Words? = null
+        val covers = Covers()
 
-        init { for (view in listOf(scene, slices, words)) addView(view, LayoutParams(-1, -1)) }
+        init {
+            for (view in listOf(scene, slices, words)) addView(view, LayoutParams(-1, -1))
+            if (key != null) words.addView(covers, LayoutParams(look.of(COVER_W), look.of(COVER_H), Gravity.BOTTOM).apply { leftMargin = look.left; bottomMargin = look.of(WORDS_UP) })
+        }
 
         /** The slices of [row], beside its open title. */
         fun strips(row: Row) {
@@ -502,6 +517,7 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
             scene.clear()
             if (this === front) return
             strips?.stop()
+            covers.stop()
             letGo(this)
         }
 
@@ -566,7 +582,7 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
         for (one in beside + near) host.fill(one)
         if (tall && at == 1) items.getOrNull(this.at)?.let { Images.prefetch(it.art, look.width, look = SceneArt.plain) }
         for (one in near + beside) ready(one)
-        if (tall) list.getOrNull(here - 2)?.let { Images.prefetch(it.poster, look.of(COVER_W)) } // behind the one before
+        if (tall) for (by in listOf(3, 2, -2)) list.getOrNull(here + by)?.let { Images.prefetch(it.poster, look.of(COVER_W)) } // the next ones on the pile
         // The slices have ratings, which not every list sends. The nearest one is asked for last: that's the first to come.
         later = if (tall) (here + 1..here + SLICES + AHEAD).mapNotNull(list::getOrNull).asReversed() else emptyList()
         for (one in later) { host.fill(one); slice(one) }
@@ -623,6 +639,9 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
         if (isFocused) sendAccessibilityEvent(AccessibilityEvent.TYPE_VIEW_FOCUSED)
     }
 
+    /** The wide picture of [item] that's on the screen; null when it isn't there. */
+    fun showing(item: Item): String? = sheet.scene.showing.takeIf { item === this.item && part != Part.APPS }
+
     fun load() = dial.load()
 
     /** Whether the page is there to be seen. */
@@ -661,7 +680,8 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
 
     private fun tell(item: Item?, tall: Boolean) {
         val old = sheet.said
-        if (old != null && old.item === item) { pile(); return old.refresh() }
+        if (tall && !held) deal() // racing along a row, the posters wait with the words
+        if (old != null && old.item === item) return old.refresh()
         old?.leave()
         sheet.said = null
         removeCallbacks(tell)
@@ -672,20 +692,122 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
     private val tell = Runnable {
         val item = item ?: return@Runnable
         val tall = sheet.key != null
+        if (tall) deal()
         sheet.said = Words(item, tall).also {
-            sheet.words.addView(it, LayoutParams(-2, -2, Gravity.BOTTOM).apply { leftMargin = look.left; bottomMargin = look.of(if (tall) 55 else 540 - 362) })
+            sheet.words.addView(it, LayoutParams(-2, -2, Gravity.BOTTOM).apply { leftMargin = look.left; bottomMargin = look.of(if (tall) WORDS_UP else 540 - 362) })
             it.arrive()
         }
-        pile()
     }
 
-    /** The title before is behind the poster of the open one. */
-    private fun pile() {
-        val row = row?.takeIf { sheet.key == it.key } ?: return
-        sheet.said?.takeIf { it.item === row.items.getOrNull(row.at) }?.pile(row.items.getOrNull(row.at - 1))
+    private fun deal() { row?.takeIf { sheet.key == it.key }?.let(sheet.covers::aim) }
+
+    /**
+     * The posters of a row, on a pile: the open title's is on top, and a little of the one before shows at its left. With the
+     * next title that one's poster comes in over the open one, which goes back to where the one before was. The other way
+     * round it leaves again. So none of them ever goes away only to come back.
+     */
+    private inner class Covers : FrameLayout(look.screen) {
+        private val cards = LinkedHashMap<String, Cover>() // by the id of the title
+        private val without = HashSet<String>() // whose poster can't be had
+        private var open: String? = null
+        private var last = 0
+        private var glide: ValueAnimator? = null
+
+        init { clipChildren = false }
+
+        /** Whether there's a poster of [item] here. */
+        fun has(item: Item) = !item.live && item.poster != null && item.id !in without
+
+        fun aim(row: Row) {
+            val fresh = open == null
+            val at = row.at
+            val title = row.items.getOrNull(at)
+            fade(title != null && has(title))
+            if (title?.id == open && title != null && (at == 0 || row.items[at - 1].id in cards || !has(row.items[at - 1]))) return
+            val forward = at >= last
+            val step = abs(at - last) <= 1
+            val was = open
+            open = title?.id
+            last = at
+            val before = row.items.getOrNull(at - 1)?.takeIf { it.id != title?.id }
+            val top = cards[was]?.place?.now ?: 0f
+            // Those that weren't here: the open one comes from the right, or was below all the time; the one before was there
+            // all the time too, unless the remote has jumped: then it takes the place of the last one on its way back.
+            if (title != null && has(title)) cards.getOrPut(title.id) { Cover(title).apply { place.aim(if (fresh || !forward) 0f else -1f, true); seen.aim(1f, true) } }
+            if (before != null && has(before)) cards.getOrPut(before.id) {
+                Cover(before).apply { place.aim(if (fresh || !forward) 1f else top.coerceIn(0f, 1f), true); seen.aim(if (fresh || !forward || step) 1f else 0f, true) }
+            }
+            val deals = cards.mapValues { (id, card) ->
+                val index = if (id == title?.id) at else if (id == before?.id) at - 1 else row.items.indexOfFirst { it.id == id }
+                dealt(index, at, id == was || card.place.aimed < 0f)
+            }
+            for ((id, deal) in deals.entries.sortedBy { it.value.layer }) cards.getValue(id).run {
+                if (parent == null) this@Covers.addView(this, LayoutParams(-1, -1)) else bringToFront()
+                place.aim(deal.place, fresh); seen.aim(deal.seen, fresh)
+                step(0f)
+            }
+            glide?.cancel()
+            if (fresh) return
+            glide = ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = SearchLook.GLIDE_MS
+                interpolator = SearchLook.GLIDE
+                addUpdateListener { a ->
+                    cards.values.forEach { it.step(a.animatedValue as Float) }
+                    if (a.animatedFraction >= 1f) for ((id, deal) in deals) if (!deal.stays) cards.remove(id)?.let { removeView(it); letGo(it) }
+                }
+                start()
+            }
+        }
+
+        fun stop() { glide?.cancel() }
+
+        private fun lost(item: Item) {
+            without += item.id
+            cards.remove(item.id)?.let { removeView(it); letGo(it) }
+            if (open == item.id) { fade(false); sheet.said?.refresh() }
+        }
+
+        private fun fade(on: Boolean) {
+            if (tag == null && on && going == null && isShown) alpha = 0f
+            fade(on, 300)
+        }
+
+        override fun hasOverlappingRendering() = false
+
+        /** One poster. Its place is 0 on top of the pile, 1 behind it, and -1 where it comes from and leaves to. */
+        private inner class Cover(item: Item) : ImageView(look.screen) {
+            val place = Slide()
+            val seen = Slide()
+            private val shade = ColorDrawable(Color.BLACK).apply { alpha = 0 }
+
+            init {
+                scaleType = ScaleType.CENTER_CROP
+                setBackgroundColor(SearchLook.EMPTY_CARD)
+                outlineProvider = object : ViewOutlineProvider() {
+                    override fun getOutline(view: View, outline: Outline) = outline.setRoundRect(0, 0, view.width, view.height, look.of(11).toFloat())
+                }
+                clipToOutline = true
+                foreground = shade
+                var empty = false
+                Images.load(item.poster, this, look.of(COVER_W), urgent = true, failed = { lost(item) }) {
+                    if (empty) ObjectAnimator.ofInt(this, "imageAlpha", 0, 255).setDuration(160).start()
+                }
+                empty = drawable == null
+            }
+
+            fun step(t: Float) {
+                place.step(t); seen.step(t)
+                val back = place.now.coerceAtLeast(0f)
+                val away = (-place.now).coerceAtLeast(0f)
+                translationX = look.of(COMES) * away - (look.of(PEEK) + look.of(COVER_W) * (1 - BEFORE) / 2) * back
+                scaleX = 1 - (1 - BEFORE) * back; scaleY = scaleX
+                shade.alpha = (255 * PAST * back).roundToInt()
+                alpha = seen.now * ((1 - away) * SOLID).coerceAtMost(1f)
+            }
+        }
     }
 
-    /** The logo of a title and a line about it; in a tall row also its story, and its poster beside them. */
+    /** The logo of a title and a line about it; in a tall row also its story, and room for its poster beside them. */
     private inner class Words(val item: Item, val tall: Boolean) : LinearLayout(look.screen) {
         private val logo = LogoView(look.screen)
         private val name = look.words(item.name, 38).apply { letterSpacing = -.03f; maxLines = 2; ellipsize = TextUtils.TruncateAt.END; gravity = Gravity.BOTTOM }
@@ -696,16 +818,11 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
             setLineSpacing(look.of(20) - paint.getFontMetricsInt(null).toFloat(), 1f)
         }
         private var shown: String? = null
-        private val covers = FrameLayout(look.screen).apply { clipChildren = false } // the one in front is the last
-        private var behind: Item? = null
+        private val room = View(look.screen) // of the poster
 
         init {
             gravity = Gravity.BOTTOM
-            clipChildren = false
-            if (tall && !item.live && item.poster != null) {
-                covers.addView(cover(item.poster) { covers.visibility = GONE })
-                addView(covers, LayoutParams(look.of(COVER_W), look.of(COVER_W * 3 / 2)).apply { marginEnd = look.of(COVER_GAP) })
-            }
+            if (tall) addView(room, LayoutParams(look.of(COVER_W), look.of(COVER_H)).apply { marginEnd = look.of(COVER_GAP) })
             val text = LinearLayout(look.screen).apply { orientation = VERTICAL }
             val top = FrameLayout(look.screen)
             top.addView(name, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
@@ -718,40 +835,12 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
             refresh()
         }
 
-        /** Puts the poster of the title [before] behind the one of this title: a little of it shows at the left. */
-        fun pile(before: Item?) {
-            if (before === behind || covers.parent == null) return
-            behind = before
-            while (covers.childCount > 1) covers.getChildAt(0).let { covers.removeView(it); letGo(it) }
-            val card = cover(before?.poster ?: return) { visibility = GONE }
-            card.colorFilter = PAST
-            card.scaleX = BEFORE; card.scaleY = BEFORE
-            covers.addView(card, 0)
-            val inset = look.of(COVER_W) * (1 - BEFORE) / 2
-            // Only what's beside the poster is drawn: the rest would shine through while the words come in.
-            fun clip() { card.clipBounds = Rect(0, 0, ((-card.translationX - inset) / BEFORE).roundToInt().coerceAtLeast(0) + look.of(2), look.of(COVER_W * 3 / 2)) }
-            // It goes there from behind the poster, unless the whole page is coming in.
-            if (going != null) card.translationX = -look.of(PEEK) - inset
-            else card.animate().translationX(-look.of(PEEK) - inset).setStartDelay(160).setDuration(420).setInterpolator(SearchLook.GLIDE).setUpdateListener { clip() }.start()
-            clip()
-        }
-
-        /** Without a poster to be had, the words take its place. */
-        private fun cover(url: String, without: ImageView.() -> Unit) = ImageView(look.screen).apply {
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            setBackgroundColor(SearchLook.EMPTY_CARD)
-            outlineProvider = object : ViewOutlineProvider() {
-                override fun getOutline(view: View, outline: Outline) = outline.setRoundRect(0, 0, view.width, view.height, look.of(11).toFloat())
-            }
-            clipToOutline = true
-            Images.load(url, this, look.of(COVER_W), urgent = true, failed = { without() })
-        }
-
         override fun hasOverlappingRendering() = false
 
         fun refresh() {
             line.text = withTags(if (tall) host.facts(item) else host.line(item))
             if (tall) story.text = item.about
+            room.visibility = if (sheet.covers.has(item)) INVISIBLE else GONE
             val url = item.logo ?: return
             if (url == shown) return
             shown = url
@@ -1029,13 +1118,17 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
         private const val AHEAD = 4 // more titles whose slices are made while the remote rests
         private const val SLICE = 136 // with the line at its left
         private const val COVER_W = 128
+        private const val COVER_H = 192
         private const val COVER_GAP = 24
         private const val PEEK = 19 // what shows of the poster behind it
         private const val BEFORE = .91f // its size
+        private const val PAST = .2f // how much darker it is
+        private const val COMES = 52 // how far from the right the next one comes
+        private const val SOLID = 1.8f // it stops being see-through long before it is there: else two posters show through each other
+        private const val WORDS_UP = 55 // from the foot of the page, in a tall row
         private const val STORY = 3 // lines
         private const val LINE_W = 2
         private const val FOOT = 210
-        private val PAST = ColorMatrixColorFilter(ColorMatrix().apply { setScale(.8f, .8f, .8f, 1f) })
         private const val TITLE = 23
         private const val DIGITS = .727f // their height in Inter, of the size of the letters
         private const val LINE = 30

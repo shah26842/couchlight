@@ -2,6 +2,7 @@ package dev.alder
 
 import android.content.Context
 import android.content.Intent
+import android.app.ActivityOptions
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.LinearGradient
@@ -866,6 +867,7 @@ class MainActivity : Screen() {
 
     override fun onResume() {
         super.onResume()
+        Slices.ready()
         if (!::profile.isInitialized) return
         main.removeCallbacks(loadApps)
         if (staged) home.move(true)
@@ -3397,7 +3399,7 @@ class MainActivity : Screen() {
         val intent = Intent(this, StreamsActivity::class.java)
             .putExtra("type", item.type).putExtra("id", item.id).putExtra("libraryId", item.id).putExtra("name", item.name).putExtra("poster", item.poster)
             .putExtra("videoId", videoId).putExtra("nextVideoId", next?.id).putExtra("pick", pick)
-            .putExtra("background", metas[item.id]?.background ?: item.art)
+            .putExtra("background", onScreen(item) ?: metas[item.id]?.background ?: item.art)
             .putExtra("logo", metas[item.id]?.logo ?: item.logo)
             .putExtra("still", videos.firstOrNull { it.id == videoId }?.thumbnail)
             .putExtra("runtime", metas[item.id]?.runtime)
@@ -3413,10 +3415,16 @@ class MainActivity : Screen() {
         startActivity(Intent(this, PlayerActivity::class.java).putExtras(intent))
     }
 
+    /** The wide picture of [item] that Home shows: the next page opens with it. */
+    private fun onScreen(item: Item) = if (::home.isInitialized && home.isShown) home.showing(item) else null
+
     private fun openDetails(item: Item) {
+        val shown = onScreen(item)
         startActivity(Intent(this, DetailsActivity::class.java)
             .putExtra("type", item.type).putExtra("id", item.id).putExtra("libraryId", item.id).putExtra("name", item.name)
-            .putExtra("poster", item.poster).putExtra("background", item.art).putExtra("videoId", item.videoId))
+            .putExtra("poster", item.poster).putExtra("background", item.art).putExtra("videoId", item.videoId).putExtra("shown", shown),
+            // The picture stays and only the words on it change.
+            if (shown != null) ActivityOptions.makeCustomAnimation(this, R.anim.scene_enter, R.anim.scene_hold).toBundle() else null)
     }
 
     // ---------- vertical movement ----------

@@ -82,6 +82,8 @@ class DetailsActivity : Screen() {
     private val name by lazy { intent.getStringExtra("name") ?: "" }
     private val poster by lazy { intent.getStringExtra("poster") }
     private val initialArt by lazy { intent.getStringExtra("background") }
+    private var shown: String? = null // the title's picture on the page before: this page opens with it
+    private var tone: Int? = null // the picture's dark colour
 
     private lateinit var key: String
     override val backdrop get() = heroArt
@@ -141,6 +143,7 @@ class DetailsActivity : Screen() {
             addView(loadingView, FrameLayout.LayoutParams(-1, -1))
         }
         setWindowed(root, heroArt, shaded = false)
+        shown = intent.getStringExtra("shown")
         (initialArt ?: poster)?.let(::showArt)
 
         fun show(m: Meta) {
@@ -238,21 +241,40 @@ class DetailsActivity : Screen() {
     // ---------- the title ----------
 
     /** The art arrives: a touch close, settling back as the page opens (a transform only, no redraw). Then it starts to glide. */
-    private fun showArt(url: String) {
+    private fun showArt(own: String) {
+        val url = shown ?: own
+        if (url != own) scene.add(listOf(own)) // the title's main picture comes right after the one from the page before
         if (heroArt.tag == url) return
         val first = heroArt.tag == null
         val metrics = resources.displayMetrics
-        heroArt.visibility = if (page == null) View.VISIBLE else View.INVISIBLE
-        Images.load(url, heroArt, metrics.widthPixels, urgent = true, look = SceneArt.front(metrics.widthPixels, metrics.heightPixels)) {
+        if (first) lend(url)
+        heroArt.visibility = if (page == null && !scene.covers) View.VISIBLE else View.INVISIBLE
+        Images.load(url, heroArt, metrics.widthPixels, urgent = true, look = SceneArt.front(metrics.widthPixels, metrics.heightPixels),
+            failed = { if (url == shown) { shown = null; showArt(own) } }) {
             val color = SceneArt.colorOf(heroArt) ?: BASE
-            front.dial.tint = lighter(color, .25f)
-            front.tint(color)
-            glow()
+            tint(color)
             refrost()
             heroArt.alpha = 1f
+            if (scene.covers) return@load scene.start(url, color)
             if (first) { heroArt.scaleX = ARRIVE; heroArt.scaleY = ARRIVE }
             heroArt.enter(ART_MS).scaleX(1f).scaleY(1f).withEndAction { scene.start(url, color) }.start()
         }
+    }
+
+    /** What the page before has left of the picture in memory is there from the first moment on, so nobody waits before a black page. */
+    private fun lend(url: String) {
+        val copy = Images.copy(url) ?: return
+        if (url == initialArt) shown = url // it stays, also when the details bring another main picture: that one comes next
+        fun put(color: Int) { if (!scene.covers && heroArt.drawable == null) { scene.lend(url, copy, color); tint(color) } }
+        SceneArt.colorOf(copy)?.let { return put(it) }
+        background({ SceneArt.findColor(copy) }) { r -> r.getOrNull()?.let(::put) }
+    }
+
+    private fun tint(color: Int) {
+        tone = color
+        front.dial.tint = lighter(color, .25f)
+        front.tint(color)
+        glow()
     }
 
     /** Stills for the living scene and for the page with the story, and who created a show. */
@@ -263,6 +285,7 @@ class DetailsActivity : Screen() {
             extras = found
             scene.add(found.stills)
             showHero(meta)
+            root.postDelayed({ if (!isDestroyed) for (url in listOf(behindStory(), meta?.background)) Images.warm(url, resources.displayMetrics.widthPixels) }, 600) // after what the page itself needs
         }
     }
 
@@ -288,6 +311,7 @@ class DetailsActivity : Screen() {
         if (!::story.isInitialized) {
             story = underneath(StoryPage(SearchLook(this), m.name, m.logo ?: Images.logoFor(metaId), onUp = { turn(-1) }, ::showFilmography))
             story.onLight = ::glow
+            story.onRest = { person -> background({ Tmdb.personTitles(person) }) {} } // kept, so that OK opens the page at once
         }
         story.show(Story(m.description, certificate, facts, m.genres.take(3),
             by = when {
@@ -489,7 +513,7 @@ class DetailsActivity : Screen() {
     private val stage: Stage? get() = if (filmographyOpen) filmography else page
 
     /** The page's colour around the clock's digits; none on the black bar of a stage. */
-    private fun glow() { clock.glow = stage.let { if (it == null) SceneArt.colorOf(heroArt) else it.glow } }
+    private fun glow() { clock.glow = stage.let { if (it == null) tone else it.glow } }
 
     /** The lines at the right edge, and what the arrows lead to. */
     private fun mark() {
@@ -544,7 +568,7 @@ class DetailsActivity : Screen() {
             hero.enter(SearchLook.TURN_MS).setInterpolator(SearchLook.GLIDE).translationY(0f).start()
             scene.enter(SearchLook.TURN_MS).setInterpolator(SearchLook.GLIDE).translationY(0f).withEndAction { if (page == null) scene.move(true) }.start()
         } else {
-            if (next is StoryPage) next.light(extras?.stills.orEmpty().let { it.getOrNull(2) ?: it.getOrNull(1) } ?: meta?.background ?: initialArt ?: poster) // the first still is often the page's own
+            if (next is StoryPage) next.light(behindStory())
             next.animate().cancel()
             next.visibility = View.VISIBLE
             next.alpha = 1f
@@ -558,6 +582,9 @@ class DetailsActivity : Screen() {
         placeClock()
         mark()
     }
+
+    /** The picture behind the story; the first still is often the page's own. */
+    private fun behindStory() = extras?.stills.orEmpty().let { it.getOrNull(2) ?: it.getOrNull(1) } ?: meta?.background ?: initialArt ?: poster
 
     private fun openTitle(title: Meta) = startActivity(Intent(this, DetailsActivity::class.java)
         .putExtra("type", title.type).putExtra("id", title.id).putExtra("name", title.name)
@@ -688,7 +715,7 @@ class DetailsActivity : Screen() {
 
     private fun loadSimilar() {
         background({
-            val fromAddons = Stremio.addons(key).firstNotNullOfOrNull { addon ->
+            val fromAddons = (Stremio.savedAddons(key) ?: Stremio.addons(key)).firstNotNullOfOrNull { addon ->
                 runCatching { addon.similar(type, metaId) }.getOrNull()?.takeIf { it.isNotEmpty() }
             }.orEmpty()
             fromAddons.ifEmpty { Tmdb.similar(metaId, type) }
@@ -723,8 +750,9 @@ class DetailsActivity : Screen() {
         var canceled = false
         resolvingStreams = object : Cancellable { override fun cancel() { canceled = true } }
         loadingStatus.text = getString(R.string.filmography_loading)
-        loadingView.visibility = View.VISIBLE
-        loadingView.bringToFront()
+        val mine = resolvingStreams
+        // Mostly it's there already: see [StoryPage.onRest].
+        root.postDelayed({ if (resolvingStreams === mine) { loadingView.visibility = View.VISIBLE; loadingView.bringToFront() } }, 200)
         background({
             Tmdb.personTitles(actor).ifEmpty {
                 // TMDB has nothing: what the add-ons find under the name.
@@ -855,7 +883,7 @@ class DetailsActivity : Screen() {
             .putExtra("videoId", "$metaId:trailer")
             .putExtra("name", m.name.ifBlank { name })
             .putExtra("poster", m.poster ?: poster)
-            .putExtra("background", m.background)
+            .putExtra("background", scene.showing ?: m.background)
             .putExtra("logo", m.logo)
             .putExtra("isTrailer", true)
             .putExtra("trailerYtId", m.trailerYtId)
@@ -882,7 +910,7 @@ class DetailsActivity : Screen() {
         val intent = Intent(this, StreamsActivity::class.java)
             .putExtra("type", type).putExtra("id", metaId).putExtra("libraryId", libraryId).putExtra("name", m?.name ?: name).putExtra("poster", m?.poster ?: poster)
             .putExtra("videoId", videoId).putExtra("nextVideoId", nextId).putExtra("startOver", startOver).putExtra("pick", pick)
-            .putExtra("background", m?.background)
+            .putExtra("background", scene.showing ?: m?.background)
             .putExtra("label", listOfNotNull(m?.name ?: name, short).joinToString("  ·  "))
             // For the sources page: the title's logo, the episode's still and "S1 E3 · OutKast".
             .putExtra("logo", m?.logo).putExtra("still", video?.thumbnail).putExtra("runtime", m?.runtime)

@@ -148,6 +148,16 @@ internal object Slices {
 
     fun known(id: String): Cut? = found[id]
 
+    private var readyAt = 0L
+
+    /** Home is there: the way to TMDB's pictures is opened, which else takes longer than the first slice itself. It stays open for minutes. */
+    fun ready() {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (readyAt != 0L && now - readyAt < 4 * 60_000L) return
+        readyAt = now
+        Tmdb.knock()
+    }
+
     /** [done] runs on the main thread; [wanted] is asked, off it, right before the work: the remote may be far away by then. */
     fun find(c: Context, id: String, type: String, wide: String?, poster: String?, wanted: () -> Boolean, done: (Cut) -> Unit) {
         found[id]?.let { return done(it) }

@@ -43,6 +43,10 @@ internal class HomeScene(private val look: SearchLook, tall: Boolean, private va
     private var moving = false
     private var usedAt = SystemClock.uptimeMillis()
 
+    /** Which picture shows. */
+    var showing: String? = null
+        private set
+
     /** The dark colour of the picture. */
     var colour = SearchLook.INK
         private set
@@ -66,6 +70,7 @@ internal class HomeScene(private val look: SearchLook, tall: Boolean, private va
         val url = art ?: orElse
         if (url == wanted) return
         wanted = url
+        showing = null
         stills = emptyList()
         removeCallbacks(next)
         load?.let(::removeCallbacks)
@@ -83,7 +88,7 @@ internal class HomeScene(private val look: SearchLook, tall: Boolean, private va
         val view = blank().apply { translationX = shift }
         coming = view
         Images.load(url, view, look.width, orElse = orElse, urgent = true, look = SceneArt.plain, failed = { if (wanted == url) put(view, null) }) {
-            if (wanted == url) put(view, SceneArt.colorOf(view), soft)
+            if (wanted == url) { put(view, SceneArt.colorOf(view), soft); showing = url }
         }
     }
 
@@ -172,6 +177,7 @@ internal class HomeScene(private val look: SearchLook, tall: Boolean, private va
                 seen[url] = new
                 at = stills.indexOf(url).coerceAtLeast(0)
                 put(view, SceneArt.colorOf(view))
+                this.showing = url
             }
         }
     }

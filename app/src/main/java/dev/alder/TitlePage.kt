@@ -2,6 +2,7 @@ package dev.alder
 
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Outline
 import android.graphics.Paint
@@ -90,10 +91,15 @@ internal class LivingScene(private val screen: Screen) : FrameLayout(screen) {
     private var moving = false
     private var usedAt = 0L
 
+    private var whole = false // whether the first picture is there in its full size
+
     /** The first picture is there and covers the page's still one. */
     var covers = false
         private set
     var onCover: (() -> Unit)? = null
+
+    /** Which picture shows. */
+    val showing get() = stills.getOrNull(at).takeIf { covers }
 
     init {
         for (view in listOf(lower, upper, shade)) addView(view, LayoutParams(-1, -1))
@@ -102,23 +108,53 @@ internal class LivingScene(private val screen: Screen) : FrameLayout(screen) {
 
     private fun picture() = ImageView(screen).apply { scaleType = ImageView.ScaleType.CENTER_CROP; alpha = 0f }
 
-    /** Starts with [art], which the page shows already, in its dark [color]. */
+    /** Opens with a [copy] of [art] that the page before left in memory. [start] brings the picture itself if that's sharper. */
+    fun lend(art: String, copy: Bitmap, color: Int) {
+        if (covers) return
+        whole = copy.width >= minOf(resources.displayMetrics.widthPixels, SHARP)
+        lower.setImageBitmap(copy)
+        begin(art, color)
+    }
+
+    /** Starts with [art], in its dark [color]. A picture that's there already stays until this one can melt in over it. */
     fun start(art: String, color: Int) {
-        if (art == first) return
+        if (art == first && whole) return
+        val before = first
+        whole = true
+        removeCallbacks(next)
+        val into = if (covers && !top) upper else lower
+        Images.load(art, into, resources.displayMetrics.widthPixels, urgent = true) {
+            if (!covers) return@load begin(art, color)
+            val old = shown()
+            stills = listOf(art) + stills.filter { it != before && it != art }
+            first = art
+            at = 0
+            shade.color = color
+            seen.keys.remove(art)
+            compare(art, into) {}
+            top = into === upper
+            if (art == before) { into.scaleX = old.scaleX; into.scaleY = old.scaleY; into.translationX = old.translationX; into.translationY = old.translationY }
+            if (!moving) return@load rest()
+            glide(into, fresh = art != before)
+            if (top) upper.animate().alpha(1f).setDuration(SHARPEN_MS).start()
+            else { lower.alpha = 1f; upper.animate().alpha(0f).setDuration(SHARPEN_MS).start() }
+            later()
+        }
+    }
+
+    /** [lower] has the first picture. */
+    private fun begin(art: String, color: Int) {
         stills = listOf(art) + stills.filter { it != first && it != art }
         first = art
         shade.color = color
-        removeCallbacks(next)
-        Images.load(art, lower, resources.displayMetrics.widthPixels, urgent = true) {
-            at = 0
-            rest()
-            top = false; lower.alpha = 1f; upper.alpha = 0f; alpha = 1f
-            covers = true
-            seen.keys.remove(art)
-            compare(art, lower) {}
-            onCover?.invoke()
-            if (moving) { glide(lower, fresh = true); later() }
-        }
+        at = 0
+        rest()
+        top = false; lower.alpha = 1f; upper.alpha = 0f; alpha = 1f
+        covers = true
+        seen.keys.remove(art)
+        compare(art, lower) {}
+        onCover?.invoke()
+        if (moving) { glide(lower, fresh = true); later() }
     }
 
     /** The other stills of the title, once they're known. */
@@ -207,6 +243,8 @@ internal class LivingScene(private val screen: Screen) : FrameLayout(screen) {
     private companion object {
         const val STAY_MS = 9_000L
         const val MELT_MS = 1_600L
+        const val SHARPEN_MS = 400L
+        const val SHARP = 1_280 // px wide: the largest that TMDB's are fetched in
         const val REST_MS = 4 * 60_000L
         const val NEAR = 1.12f
     }

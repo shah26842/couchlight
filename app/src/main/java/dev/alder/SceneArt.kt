@@ -28,7 +28,12 @@ internal object SceneArt {
     private val colors = java.util.WeakHashMap<Bitmap, Int>()
 
     /** The colour that [view]'s picture melts into, or null when it isn't one of these. */
-    fun colorOf(view: ImageView): Int? = (view.drawable as? BitmapDrawable)?.bitmap?.let { synchronized(colors) { colors[it] } }
+    fun colorOf(view: ImageView): Int? = (view.drawable as? BitmapDrawable)?.bitmap?.let(::colorOf)
+
+    fun colorOf(bitmap: Bitmap): Int? = synchronized(colors) { colors[bitmap] }
+
+    /** Of any picture; off the main thread. */
+    fun findColor(src: Bitmap): Int = samplePixels(src, 32, 18)?.let(::sceneColor) ?: Screen.BASE
 
     private fun Bitmap.melting(color: Int) = toGpu().also { synchronized(colors) { colors[it] = color } }
 
@@ -37,8 +42,7 @@ internal object SceneArt {
 
     /** A picture as it is, whose colour is known ([colorOf]): Home puts its own shades over it. */
     val plain = Images.Look("plain") { src ->
-        val color = samplePixels(src, 32, 18)?.let(::sceneColor) ?: Screen.BASE
-        src.melting(color)
+        src.melting(findColor(src))
     }
 
     /**

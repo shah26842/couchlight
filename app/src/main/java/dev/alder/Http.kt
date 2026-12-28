@@ -5,9 +5,36 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.FutureTask
 
 /** Plain HTTP for Stremio's API, addons and images. Every call blocks, so run them off the main thread. */
 object Http {
+    init {
+        // Android keeps five connections to a server open for the next request. Pictures come eight and more at a time, and
+        // setting up a new connection takes longer than most of them.
+        if (System.getProperty(KEPT_OPEN) == null) System.setProperty(KEPT_OPEN, "16")
+    }
+
+    private const val KEPT_OPEN = "http.maxConnections"
+    private val knocking = java.util.concurrent.Executors.newCachedThreadPool()
+
+    /** Opens [count] connections to the server of [url] ahead of the first pictures. */
+    fun knock(url: String, count: Int) = repeat(count) {
+        knocking.execute {
+            runCatching {
+                val c = URL(url).openConnection() as HttpURLConnection
+                c.requestMethod = "HEAD"
+                c.setRequestProperty("User-Agent", userAgent)
+                c.connectTimeout = 5_000
+                c.readTimeout = 5_000
+                c.responseCode
+                (if (c.responseCode < 400) c.inputStream else c.errorStream)?.close()
+            }
+        }
+    }
+
     /**
      * Answers kept on disk (title details, catalogs, the library, the addon list), so a screen can draw from last time
      * at once and refresh behind it, as Netflix and NuvioTV do. Set once at start; null keeps nothing.
@@ -41,9 +68,18 @@ object Http {
         return c.inputStream
     }
 
-    /** [strict]: an error answer throws [HttpError] instead of handing back its page. */
-    fun bytes(url: String, strict: Boolean = false): ByteArray = request(url, null, cache = true).let { (code, body) ->
-        if (strict && code >= 400) throw HttpError(code) else body
+    private val coming = ConcurrentHashMap<String, FutureTask<Pair<Int, ByteArray>>>()
+
+    /**
+     * A picture, or another small file. Whoever asks for one that's on its way waits for that, so it never comes twice.
+     * [strict]: an error answer throws [HttpError] instead of handing back its page.
+     */
+    fun bytes(url: String, strict: Boolean = false): ByteArray {
+        val mine = FutureTask { request(url, null, cache = true) }
+        val task = coming.putIfAbsent(url, mine) ?: mine
+        if (task === mine) try { mine.run() } finally { coming.remove(url) }
+        val (code, body) = try { task.get() } catch (e: ExecutionException) { throw e.cause ?: e }
+        return if (strict && code >= 400) throw HttpError(code) else body
     }
 
     /** Whether there's something at [url], without fetching it; null when that can't be told now. */

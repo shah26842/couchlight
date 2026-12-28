@@ -31,4 +31,15 @@ class ImageSizeTest {
         assertEquals("https://image.tmdb.org/t/p/w342/abc.jpg", smallImageUrl(original))
         assertEquals("https://example.com/a.jpg", smallImageUrl("https://example.com/a.jpg"))
     }
+
+    /** A picture is known by its smallest copy: another page's one can stand in for it, but never another picture. */
+    @Test
+    fun aCopyInAnotherSizeIsTheSamePicture() {
+        val hub = "https://images.metahub.space/background/"
+        val sizes = listOf(original, original.replace("original", "w1280"), original.replace("original", "w780")).map(::smallImageUrl)
+        assertEquals(1, sizes.distinct().size)
+        assertEquals(smallImageUrl("${hub}medium/tt0110912/img"), smallImageUrl("${hub}large/tt0110912/img"))
+        val others = listOf("${hub}medium/tt0110912/img", "${hub}medium/tt0903747/img", "https://images.metahub.space/poster/medium/tt0110912/img")
+        assertEquals(3, others.map(::smallImageUrl).distinct().size)
+    }
 }

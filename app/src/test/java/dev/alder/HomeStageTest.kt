@@ -95,4 +95,19 @@ class HomeStageTest {
         assertEquals(listOf("https://image.tmdb.org/t/p/original/plain.jpg"), postersIn(json))
         assertEquals(emptyList<String>(), postersIn(org.json.JSONObject("{}")))
     }
+
+    /** One step to the right: the open poster goes behind the next one and covers the one that was there. To the left it's the reverse. */
+    @Test
+    fun thePostersGoOnAPileAndComeBackFromIt() {
+        val on = (3..5).map { dealt(it, 5, top = it == 4) }
+        assertEquals(listOf(1f, 1f, 0f), on.map { it.place })
+        assertEquals(listOf(false, true, true), on.map { it.stays })
+        assertEquals(on, on.sortedBy { it.layer })
+        assertTrue(on.all { it.seen == 1f }) // nothing fades, so nothing flashes
+        val back = (3..5).map { dealt(it, 4, top = it == 5) }
+        assertEquals(listOf(1f, 0f, -1f), back.map { it.place })
+        assertEquals(listOf(true, true, false), back.map { it.stays })
+        assertEquals(back, back.sortedBy { it.layer })
+        assertEquals(0f, dealt(9, 4, top = false).seen) // far back at once: what was behind the open one goes
+    }
 }

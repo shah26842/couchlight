@@ -152,6 +152,7 @@ class StreamsActivity : Screen() {
             art.enter().alpha(1f).start()
             refrost()
         }
+        if (art.drawable != null) art.alpha = 1f // from memory: the page opens with it
         setContentView(FrameLayout(this).apply {
             setBackgroundColor(BASE)
             addView(art, FrameLayout.LayoutParams(-1, -1))

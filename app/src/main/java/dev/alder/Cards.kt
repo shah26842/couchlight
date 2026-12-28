@@ -280,7 +280,7 @@ internal class MediaCardView(
         val imageWidth = (widthPx * Screen.CARD_GROW).toInt()
         image.animate().cancel()
         image.alpha = 1f
-        if (!Images.cached(url, imageWidth) && (grid || live)) {
+        if (!Images.cached(url, imageWidth) && Images.copy(url) == null && (grid || live)) {
             nameView.visibility = View.VISIBLE
             face.alpha = 1f
         }

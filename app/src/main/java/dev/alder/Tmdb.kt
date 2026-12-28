@@ -3,6 +3,7 @@ package dev.alder
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.FutureTask
 
 /**
  * Enriches movie and series cast metadata with full cast lists, directors, character names, and headshot photos from TMDB.
@@ -10,6 +11,8 @@ import java.util.concurrent.ConcurrentHashMap
 object Tmdb {
     private const val KEY = "844dba0bfd8f3a4f3799f6130ef9e335"
     private const val BASE = "https://api.themoviedb.org/3"
+
+    fun knock() { Http.knock("https://image.tmdb.org/", 4); Http.knock(BASE, 2) }
     private val memoryCache = ConcurrentHashMap<String, List<CastMember>>()
     private val creditsCache = ConcurrentHashMap<String, Set<String>>()
     private val similarCache = ConcurrentHashMap<String, List<Meta>>()
@@ -124,6 +127,15 @@ object Tmdb {
         if (person.name.isBlank()) return emptyList()
         val cacheKey = "${person.tmdbId ?: person.name}_${person.isDirector}_$language".lowercase()
         titlesCache[cacheKey]?.let { return it }
+        val mine = FutureTask { findTitles(person, cacheKey) }
+        val task = titlesComing.putIfAbsent(cacheKey, mine) ?: mine // asked for ahead, and then by the viewer
+        if (task === mine) try { mine.run() } finally { titlesComing.remove(cacheKey) }
+        return task.get()
+    }
+
+    private val titlesComing = ConcurrentHashMap<String, FutureTask<List<Credit>>>()
+
+    private fun findTitles(person: CastMember, cacheKey: String): List<Credit> {
         return runCatching {
             val id = personId(person.tmdbId, person.name) ?: return emptyList()
             val found = creditsToShow(JSONObject(Http.get("$BASE/person/$id/combined_credits?api_key=$KEY&language=$language", keep = true)),
@@ -268,13 +280,20 @@ object Tmdb {
     /** The stills and [posters] of a title without any words in them, the best rated first ([more] are the next ones), and who created it (a show). */
     internal class Extras(val stills: List<String>, val creators: List<String>, val posters: List<String> = emptyList(), val more: List<String> = emptyList())
 
+    /** TMDB's own numbers of titles, by IMDb id, as add-ons send them: one question less for [extras]. */
+    private val numbers = ConcurrentHashMap<String, Int>()
+
+    internal fun learn(imdbId: String, number: Int) { if (number > 0 && imdbId.startsWith("tt")) numbers[imdbId] = number }
+
     internal fun extras(imdbId: String, type: String): Extras? {
         if (!imdbId.startsWith("tt")) return null
         val series = type == "series"
-        val id = answer("$BASE/find/$imdbId?api_key=$KEY&external_source=imdb_id", offline = false)
-            ?.optJSONArray(if (series) "tv_results" else "movie_results")?.optJSONObject(0)?.optInt("id")?.takeIf { it > 0 } ?: return null
-        val url = "$BASE/${if (series) "tv" else "movie"}/$id?api_key=$KEY&append_to_response=images&include_image_language=null"
-        return answer(url, offline = false)?.let { Extras(stillsIn(it), it.optJSONArray("created_by").objects().mapNotNull { c -> c.text("name") }, postersIn(it), stillsIn(it, STILLS)) }
+        fun about(id: Any) = answer("$BASE/${if (series) "tv" else "movie"}/$id?api_key=$KEY&append_to_response=images,external_ids&include_image_language=null", offline = false)
+        // A film can be asked for by its IMDb id. A number from an add-on may be wrong, so the answer has to be about this title.
+        val quick = if (series) numbers[imdbId]?.let(::about)?.takeIf { isAbout(it, imdbId) } else about(imdbId)
+        val all = quick ?: answer("$BASE/find/$imdbId?api_key=$KEY&external_source=imdb_id", offline = false)
+            ?.optJSONArray(if (series) "tv_results" else "movie_results")?.optJSONObject(0)?.optInt("id")?.takeIf { it > 0 }?.let(::about)
+        return all?.let { Extras(stillsIn(it), it.optJSONArray("created_by").objects().mapNotNull { c -> c.text("name") }, postersIn(it), stillsIn(it, STILLS)) }
     }
 
     // ---------- Titles in the viewer's language: Cinemeta speaks only English ----------
@@ -401,6 +420,9 @@ internal fun stillsIn(details: JSONObject, skip: Int = 0): List<String> =
     details.optJSONObject("images")?.optJSONArray("backdrops").objects()
         .filter { it.optInt("width") in 1280..3840 && it.text("iso_639_1") == null }
         .mapNotNull { it.text("file_path") }.drop(skip).take(STILLS).map { "https://image.tmdb.org/t/p/original$it" }
+
+/** Whether TMDB's answer is about the title with this IMDb id. */
+internal fun isAbout(details: JSONObject, imdbId: String): Boolean = details.optJSONObject("external_ids")?.text("imdb_id") == imdbId
 
 /** The posters without words. */
 internal fun postersIn(details: JSONObject): List<String> =

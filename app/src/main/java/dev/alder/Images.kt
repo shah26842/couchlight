@@ -8,6 +8,7 @@ import android.os.Looper
 import android.os.Process
 import android.util.LruCache
 import android.widget.ImageView
+import java.lang.ref.WeakReference
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.FutureTask
 import java.util.concurrent.LinkedBlockingDeque
@@ -53,7 +54,7 @@ object Images {
     /**
      * Shows [url] in [into]; [done] runs once it's showing (right away when cached), for fading it in. When [url] is
      * missing or won't load, [orElse] is shown instead (an episode without a working still gets the series' art), or
-     * else [failed] runs.
+     * else [failed] runs. Until then a copy in another size stands in for it, if there's one in memory.
      */
     fun load(
         url: String?, into: ImageView, widthPx: Int, orElse: String? = null, urgent: Boolean = false, look: Look? = null,
@@ -68,6 +69,7 @@ object Images {
         into.setImageDrawable(null)
         val key = key(url, widthPx, look)
         cache(widthPx).get(key)?.let { into.setImageBitmap(it); done?.invoke(); return }
+        if (look == null) copy(url)?.let(into::setImageBitmap) // from another page, in another size
         (if (urgent) urgentPool else pool).execute {
             if (into.tag != url) return@execute // the view moved on (scrolled away, another title) while this waited
             val bitmap = bitmap(url, widthPx, look)
@@ -108,7 +110,7 @@ object Images {
             runCatching {
                 val bytes = Http.bytes(sized(url, widthPx))
                 if (look == null) decode(bytes, widthPx) else decode(bytes, widthPx, Bitmap.Config.ARGB_8888)?.let(look.paint)
-            }.getOrNull()?.also { cache(widthPx).put(key, it) }
+            }.getOrNull()?.also { cache(widthPx).put(key, it); remember(url, look, it) }
         }
         val task = inFlight.putIfAbsent(key, mine) ?: mine
         if (task === mine) try { mine.run() } finally { inFlight.remove(key) }
@@ -125,10 +127,31 @@ object Images {
         keepOnDisk(c)
         cards.evictAll()
         screens.evictAll()
+        copies.clear()
     }
 
     /** Downloaded pictures (and anything else whose server allows it) stay on this TV. */
     fun keepOnDisk(c: Context) = android.net.http.HttpResponseCache.install(java.io.File(c.cacheDir, "http"), 250L * 1024 * 1024)
+
+    /**
+     * The largest copy of the picture at [url] that's in memory now, whatever page it was fetched for: something to show
+     * until the right one is there. Never one that something was painted into, or that was blurred for a reason.
+     */
+    fun copy(url: String): Bitmap? = copies[smallImageUrl(url)]?.get()
+
+    private val copies = ConcurrentHashMap<String, WeakReference<Bitmap>>() // by the address of the smallest one
+
+    private fun remember(url: String, look: Look?, bitmap: Bitmap) {
+        if (look != null && look.name != "plain") return
+        if (copies.size > 2_000) copies.values.removeAll { it.get() == null }
+        val name = smallImageUrl(url)
+        if ((copies[name]?.get()?.width ?: 0) < bitmap.width) copies[name] = WeakReference(bitmap)
+    }
+
+    /** Has [url] downloaded for a page that may come next, without the memory that a decoded picture takes. */
+    fun warm(url: String?, widthPx: Int) {
+        if (url != null && copies[smallImageUrl(url)]?.get()?.let { it.width >= widthPx } != true) aheadPool.execute { runCatching { Http.bytes(sized(url, widthPx)) } }
+    }
 
     fun cached(url: String, widthPx: Int, look: Look? = null) = cache(widthPx).get(key(url, widthPx, look)) != null
 

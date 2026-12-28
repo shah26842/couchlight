@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A title opens over the same picture: only what's on it changes (PAGE_MS, easing out). -->
+<alpha xmlns:android="http://schemas.android.com/apk/res/android"
+    android:duration="300" android:interpolator="@android:interpolator/decelerate_cubic"
+    android:fromAlpha="0" android:toAlpha="1" />
