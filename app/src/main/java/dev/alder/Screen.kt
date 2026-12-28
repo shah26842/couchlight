@@ -861,10 +861,10 @@ abstract class Screen : Activity() {
 
     /**
      * A short list to pick from (a menu, a genre, a yes or no), on glass with tungsten focus, in
-     * place of Android's grey dialog. [checked] gets a tick (the choice in use); the remote starts on [focus]. [shown] gets
+     * place of Android's grey dialog. [checked], the choice in use, gets a tick or another [mark]; the remote starts on [focus]. [shown] gets
      * the list itself, for closing it before anything is picked.
      */
-    internal fun choose(title: String, items: List<String>, message: String? = null, checked: Int = -1,
+    internal fun choose(title: String, items: List<String>, message: String? = null, checked: Int = -1, mark: Int = R.drawable.ic_check,
                          focus: Int = maxOf(checked, 0), widthDp: Int = if (items.size > 8) 300 else 340,
                          picture: ((Int, ImageView) -> Unit)? = null, shown: (android.app.Dialog) -> Unit = {}, pick: (Int) -> Unit) {
         val dialog = android.app.Dialog(this).apply { requestWindowFeature(android.view.Window.FEATURE_NO_TITLE) }
@@ -885,7 +885,7 @@ abstract class Screen : Activity() {
                 setPadding(dp(16), dp(10), dp(16), dp(10))
                 if (i == checked) {
                     setTextColor(TUNGSTEN)
-                    setCompoundDrawablesRelative(null, null, getDrawable(R.drawable.ic_check)?.mutate()?.apply {
+                    setCompoundDrawablesRelative(null, null, getDrawable(mark)?.mutate()?.apply {
                         setTint(TUNGSTEN); setBounds(0, 0, dp(16), dp(16))
                     }, null)
                 }

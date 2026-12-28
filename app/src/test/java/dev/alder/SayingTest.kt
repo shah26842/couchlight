@@ -1,6 +1,7 @@
 package dev.alder
 
 import org.json.JSONObject
+import android.view.KeyEvent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -136,6 +137,24 @@ class SayingTest {
         assertEquals(125f + 44f, wall.cell(0, 1).h, .01f)
         assertEquals(125f + 44f, wall.cell(4, 1).y, .01f)
         assertEquals(wall.cell(4, 1).y + 44f, wall.cell(1, 1).run { y + h }, .01f)
+    }
+
+    @Test fun leftAndRightReadTheWallLikeAPage() {
+        fun step(code: Int, place: Int) = wall.step(code, place, 10)
+        assertEquals("along the row", 2, step(KeyEvent.KEYCODE_DPAD_RIGHT, 1))
+        assertEquals("on to the next row", 4, step(KeyEvent.KEYCODE_DPAD_RIGHT, 3))
+        assertEquals("and back to the one before", 3, step(KeyEvent.KEYCODE_DPAD_LEFT, 4))
+        assertEquals("the last one is the end", 9, step(KeyEvent.KEYCODE_DPAD_RIGHT, 9))
+        assertEquals("only the first one leads to the menu", null, step(KeyEvent.KEYCODE_DPAD_LEFT, 0))
+    }
+
+    @Test fun upAndDownStayInTheirColumn() {
+        fun step(code: Int, place: Int) = wall.step(code, place, 10)
+        assertEquals(5, step(KeyEvent.KEYCODE_DPAD_DOWN, 1))
+        assertEquals(1, step(KeyEvent.KEYCODE_DPAD_UP, 5))
+        assertEquals("a short last row", 9, step(KeyEvent.KEYCODE_DPAD_DOWN, 7))
+        assertEquals("the end", 8, step(KeyEvent.KEYCODE_DPAD_DOWN, 8))
+        assertEquals("the sentence is above", null, step(KeyEvent.KEYCODE_DPAD_UP, 2))
     }
 
     @Test fun theWallStopsAtItsLastRows() {

@@ -1545,7 +1545,7 @@ class PlayerActivity : Screen() {
         android.util.Log.i("Alder", "stall: download ${DefaultBandwidthMeter.getSingletonInstance(this).bitrateEstimate / 1000} kbps, " +
             "file $fileKbps kbps, buffered ${player.totalBufferedDuration} ms, heap ${Runtime.getRuntime().maxMemory() shr 20} MB")
         val height = sources[at].stream.height
-        if (stalls.size != 3 || offeringLower || upNextPanel.visibility == View.VISIBLE || lowerSourceHeight(height) == null) return
+        if (stalls.size != 3 || offeringLower || nextOffered || lowerSourceHeight(height) == null) return
         showStall(height)
     }
 
@@ -1609,12 +1609,15 @@ class PlayerActivity : Screen() {
         finish()
     }
 
-    /** The next episode's window, from when the credits start. */
+    /**
+     * The next episode's window, from when the credits start. By itself it's there for a few seconds, and after that it comes
+     * and goes with the controls. Either way the next episode starts when this one is over, unless its window was closed.
+     */
     private fun offerNext() {
-        val duration = player.duration
-        val due = duration > 0 && player.currentPosition >= (if (endAt > 0) endAt else UpNext.at(duration, outroAt)) && !upNextDismissed && options.visibility != View.VISIBLE
-        if (!due) withdraw(upNextPanel) // also when the viewer went back
-        else if (upNextPanel.visibility != View.VISIBLE && scrubTo < 0 && (shown || player.isPlaying)) showUpNext()
+        val reached = player.duration > 0 && player.currentPosition >= (if (endAt > 0) endAt else UpNext.at(player.duration, outroAt))
+        if (!reached) nextSeen = false // the viewer went back
+        if (!reached || upNextDismissed || options.visibility == View.VISIBLE || nextSeen && !shown) closeNext()
+        else if (!nextOffered && scrubTo < 0 && (shown || player.isPlaying)) showUpNext()
     }
 
     private fun showUpNext() {
@@ -1625,7 +1628,8 @@ class PlayerActivity : Screen() {
         hideLoading()
         upNextPanel.removeAllViews()
         val playNext = pill(R.string.player_next_episode, R.drawable.ic_play).apply {
-            asOffer(BUTTON_H / 2)
+            minHeight = dp(NEXT_BUTTON_H)
+            asOffer(NEXT_BUTTON_H / 2)
             setOnClickListener { playNext() }
         }
         playNextButton = playNext
@@ -1634,8 +1638,12 @@ class PlayerActivity : Screen() {
                 .apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END })
             addView(text("S${next.season} E${next.episode}", SMALL, color = TEXT_2).onArt(), wrap().apply { topMargin = dp(3) })
         }
+        val time = Filling(dp(NEXT_BUTTON_H / 2).toFloat())
+        nextTime = time
         val hide = pill(R.string.tab_hide).apply {
-            asOffer(BUTTON_H / 2)
+            gravity = Gravity.CENTER
+            minHeight = dp(NEXT_BUTTON_H)
+            asOffer(NEXT_BUTTON_H / 2, time)
             setOnClickListener { dismissUpNext() }
         }
         hideNextButton = hide
@@ -1646,7 +1654,7 @@ class PlayerActivity : Screen() {
             clipToOutline = true
         }
         val content = column(Gravity.START).apply {
-            setPadding(dp(12), dp(12), dp(16), dp(12))
+            setPadding(dp(12), dp(12), dp(12), dp(12))
             // Video can't be frosted: a dark base under the glass keeps it readable over white end cards.
             background = videoGlass(14)
             addView(LinearLayout(context).apply {
@@ -1655,9 +1663,9 @@ class PlayerActivity : Screen() {
                 addView(about, LinearLayout.LayoutParams(0, -2, 1f))
             }, LinearLayout.LayoutParams(-1, -2))
             addView(LinearLayout(context).apply {
+                addView(hide, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
                 addView(playNext, wrap())
-                addView(hide, wrap().apply { marginStart = dp(8) })
-            }, wrap().apply { topMargin = dp(12) })
+            }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
         }
         Images.load(next.thumbnail, still, dp(NEXT_STILL_W), orElse = meta?.background, look = lookOf(next), failed = { still.visibility = View.GONE })
         upNextPanel.addView(content, FrameLayout.LayoutParams(dp(310), -2, Gravity.BOTTOM or Gravity.END).apply {
@@ -1665,24 +1673,45 @@ class PlayerActivity : Screen() {
         })
         content.alpha = 0f; content.enter(FOCUS_MS).alpha(1f).start()
         upNextPanel.visibility = View.VISIBLE
+        nextOffered = true
         offeredAt = android.os.SystemClock.uptimeMillis()
-        if (!shown) playNext.requestFocus()
+        if (shown) nextSeen = true else { playNext.requestFocus(); runDown() }
+    }
+
+    /** The window's few seconds start, and its Hide button fills up with them. */
+    private fun runDown() {
+        main.removeCallbacks(nextTask)
+        main.postDelayed(nextTask, NEXT_SHOWN)
+        nextTime?.start(NEXT_SHOWN)
+    }
+
+    private val nextTask = Runnable { nextSeen = true; offerNext() }
+
+    private fun closeNext() {
+        if (!nextOffered) return
+        nextOffered = false
+        main.removeCallbacks(nextTask)
+        if (shown && upNextPanel.hasFocus()) playPause.requestFocus()
+        upNextPanel.getChildAt(0)?.run { exit(ENTER_MS).alpha(0f).withEndAction { if (!nextOffered) upNextPanel.visibility = View.GONE }.start() }
     }
 
     // Skip intro and the next episode are offers: in the corner, OK takes them. With the controls up they are two buttons
     // more, above the seek bar: OK stays with what the remote is on, and Up from the bar leads to them.
     private var playNextButton: TextView? = null
     private var hideNextButton: TextView? = null
+    private var nextTime: Filling? = null
+    private var nextOffered = false // its window is there
+    private var nextSeen = false // and had its few seconds
     private var offeredAt = 0L // since when OK takes the offer
 
-    private fun offer(): View? = if (upNextPanel.visibility == View.VISIBLE) playNextButton else skip.takeIf { it.visibility == View.VISIBLE }
+    private fun offer(): View? = if (nextOffered) playNextButton else skip.takeIf { it.visibility == View.VISIBLE }
 
     /** An OK right when the offer gets it was pressed before that could be seen, and meant for the video. */
     private fun tooSoon(event: KeyEvent) = event.action == KeyEvent.ACTION_DOWN && event.eventTime - offeredAt < TOO_SOON
 
-    private fun TextView.asOffer(radius: Int) {
+    private fun TextView.asOffer(radius: Int, time: Filling? = null) {
         fun paint(focused: Boolean) {
-            background = face(focused, radius)
+            background = time?.apply { wear(face(focused, radius), focused) } ?: face(focused, radius)
             setTextColor(if (focused) BASE else TEXT)
             if (focused) setShadowLayer(0f, 0f, 0f, 0) else onArt()
             compoundDrawablesRelative[0]?.setTint(if (focused) BASE else TEXT)
@@ -1694,8 +1723,8 @@ class PlayerActivity : Screen() {
             if (event.action == KeyEvent.ACTION_DOWN) when (code) {
                 KeyEvent.KEYCODE_DPAD_DOWN -> bar.requestFocus()
                 KeyEvent.KEYCODE_DPAD_UP -> if (this === skip) { bar.requestFocus(); upFromBar() }
-                KeyEvent.KEYCODE_DPAD_RIGHT -> if (this === playNextButton) hideNextButton?.requestFocus()
-                KeyEvent.KEYCODE_DPAD_LEFT -> if (this === hideNextButton) playNextButton?.requestFocus()
+                KeyEvent.KEYCODE_DPAD_LEFT -> if (this === playNextButton) hideNextButton?.requestFocus()
+                KeyEvent.KEYCODE_DPAD_RIGHT -> if (this === hideNextButton) playNextButton?.requestFocus()
             }
             true
         }
@@ -1714,12 +1743,17 @@ class PlayerActivity : Screen() {
             view.enter(FOCUS_MS).translationY(0f).start()
         }
         place(skip, SKIP_LOW)
-        upNextPanel.getChildAt(0)?.let { place(it, NEXT_LOW) }
+        offerNext()
+        if (nextOffered) {
+            place(upNextPanel.getChildAt(0), NEXT_LOW)
+            main.removeCallbacks(nextTask)
+            nextTime?.stop()
+            nextSeen = true
+        }
         skip.isFocusable = shown
         (skip.tag as? IntroSegment)?.let(::labelSkip)
         if (shown) return
         offeredAt = android.os.SystemClock.uptimeMillis()
-        if (upNextPanel.visibility == View.VISIBLE) playNextButton?.requestFocus()
     }
 
     private fun withdraw(view: View) {
@@ -1735,22 +1769,24 @@ class PlayerActivity : Screen() {
     /** No next episode by itself any more. It's the last of the chapters then. */
     private fun dismissUpNext() {
         upNextDismissed = true
-        withdraw(upNextPanel)
+        closeNext()
     }
 
-    /** This season's episodes in the shared glass list with their pictures, the one playing ticked and focused; picking
-     *  another plays it. */
+    /** This season's episodes in the shared glass list with their pictures. Watched ones have their check mark, and the one
+     *  that's playing has the sign for that and the focus; picking another plays it. */
     private fun openEpisodes() {
         val episodes = seasonEpisodes(meta?.videos ?: return, videoId)
         val playing = episodes.indexOfFirst { it.id == videoId }
         if (playing < 0) return
         val season = episodes[playing].season
-        val seen = if (Settings.blurThumbnails(this)) Library.watched(item, meta?.videos.orEmpty()) + videoId else null
+        val seen = Library.watched(item, meta?.videos.orEmpty())
+        val blurs = Settings.blurThumbnails(this)
         choose(if (season == 0) getString(R.string.season_specials) else getString(R.string.season_number, season),
             episodes.map { listOf("E${it.episode}", it.title).filter(String::isNotBlank).joinToString(DOT) },
-            checked = playing, widthDp = 520, picture = { i, still ->
+            checked = playing, mark = R.drawable.ic_play, widthDp = 520, picture = { i, still ->
+                if (episodes[i].id in seen) still.foreground = WatchedMark(this, dp(16), dp(4))
                 Images.load(episodes[i].thumbnail, still, dp(Screen.STILL_W), orElse = meta?.background,
-                    look = if (seen != null && episodes[i].id !in seen) Images.blurred else null)
+                    look = if (blurs && i != playing && episodes[i].id !in seen) Images.blurred else null)
             }) { i ->
             if (i == playing) showControls(episodesButton) else playEpisode(episodes[i])
         }
@@ -1783,6 +1819,8 @@ class PlayerActivity : Screen() {
         if (offeringLower) dismissStall()
         if (shown) hideControls(force = true)
         options.visibility = View.GONE
+        nextOffered = false
+        main.removeCallbacks(nextTask)
         upNextPanel.visibility = View.GONE
         hideLoading()
         stillPanel.removeAllViews()
@@ -1908,10 +1946,13 @@ class PlayerActivity : Screen() {
         }
         val ok = event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER || event.keyCode == KeyEvent.KEYCODE_ENTER
         // Back isn't for what's over the picture: it leaves the player, as always.
-        if (upNextPanel.visibility == View.VISIBLE && !shown) {
+        if (nextOffered && !shown) {
             val hide = hideNextButton
-            if (hide != null && (event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT || event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT && hide.isFocused)) {
-                if (event.action == KeyEvent.ACTION_DOWN) (if (event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) hide else playNextButton)?.requestFocus()
+            if (hide != null && (event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT || event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT && hide.isFocused)) {
+                if (event.action == KeyEvent.ACTION_DOWN) {
+                    (if (event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT) hide else playNextButton)?.requestFocus()
+                    runDown() // someone is choosing
+                }
                 return true
             }
             if (ok && !tooSoon(event)) return super.dispatchKeyEvent(event) // any other button brings up the controls
@@ -2110,7 +2151,7 @@ class PlayerActivity : Screen() {
 
     /** Playing, with nobody at the controls: they are down, or only up because the video just started. */
     private fun idleControls() = player.isPlaying && scrubTo < 0 && options.visibility != View.VISIBLE &&
-        upNextPanel.visibility != View.VISIBLE && (!shown || !touched)
+        !nextOffered && (!shown || !touched)
 
     /** A season's first episode: its intro is new, so it only gets the button. */
     private fun seasonStart() = startsSeason(metaId, videoId, meta?.videos)
@@ -2218,7 +2259,7 @@ class PlayerActivity : Screen() {
      * Whether the next episode is one more chapter at the end. When the credits are a chapter they're the way there: they bring
      * its window, which the viewer may have hidden.
      */
-    private fun nextIsAStop() = hasNext && upNextPanel.visibility != View.VISIBLE &&
+    private fun nextIsAStop() = hasNext && !nextOffered &&
         (upNextDismissed || outroAt <= 0 && !UpNext.probably(player.duration, markers.lastOrNull()?.timeMs ?: 0L))
 
     private fun findStops() {
@@ -2281,7 +2322,7 @@ class PlayerActivity : Screen() {
     }
 
     private fun buildControls(): FrameLayout {
-        pauseTitle = text("", SERIF_TITLE, serif = true).onArt().apply {
+        pauseTitle = text("", 25f, serif = true).onArt().apply {
             maxLines = 1; ellipsize = TextUtils.TruncateAt.END
         }
         nameEpisode(if (isTrailer) getString(R.string.action_trailer) else intent.getStringExtra("episode")?.substringAfter("  ·  ", "")?.takeIf { it.isNotBlank() })
@@ -2422,7 +2463,7 @@ class PlayerActivity : Screen() {
         }
         logo = ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_CENTER; visibility = View.GONE }
         logoWords = text(intent.getStringExtra("name").orEmpty(), 17f, serif = true).onArt().apply {
-            maxLines = 2; ellipsize = TextUtils.TruncateAt.END; maxWidth = dp(LOGO_MOST); visibility = View.GONE
+            maxLines = 2; ellipsize = TextUtils.TruncateAt.END; maxWidth = dp(NAME_MOST); visibility = View.GONE
         }
         val title = FrameLayout(this).apply {
             addView(logo, FrameLayout.LayoutParams(dp(LOGO_MOST), dp(LOGO_H), Gravity.CENTER_VERTICAL))
@@ -3706,8 +3747,10 @@ class PlayerActivity : Screen() {
         const val OFFER_RAISED = 178
         const val NEXT_STILL_W = 104
         const val BACK_FOR = 5 * 60_000L // ms the chapters keep the place the viewer jumped from
-        const val LOGO_H = 39
-        const val LOGO_MOST = 132 // the widest: a wide one gets lower, so the thumbs stay clear of Play
+        const val LOGO_H = 40 // as high as the buttons beside it
+        const val LOGO_MOST = 184 // the widest: a very wide one gets lower, so the thumbs stay clear of Play
+        const val NAME_MOST = 132 // of a name in words, over two lines
+        const val NEXT_BUTTON_H = 28
         val ARROWS = setOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT)
         const val RESUME_SLACK = 10_000L // how far apart the saved and fresh resume points may be before it jumps
         const val SKIP = 10_000L // ms a Left/Right press on the bar moves
@@ -3715,6 +3758,7 @@ class PlayerActivity : Screen() {
         const val SKIP_SHOWN = 5_000L // ms the Skip intro pill stays for a guessed intro, whose end isn't known
         const val CELL_SIDE = 11 // dp, from the edge of its cell to a round button
         const val SUBTITLES_TOP = 84 // dp, just under the clock and the end time
+        const val NEXT_SHOWN = 5_000L // ms the next episode's window is there by itself
         const val NOTE_SHOWN = 3_000L // ms the "Intro skipped" note stays
         const val HIDE = 5_000L // ms the controls stay up while playing
         const val START_WAIT = 12_000L // ms for a source to show a picture before the next is tried (4K DV from debrid took 6 s)
@@ -3870,4 +3914,35 @@ internal fun resizeModeFor(fit: String) = when (fit) {
 internal fun bufferBytesFor(maxHeap: Long): Int? {
     val mb = 1024L * 1024
     return (maxHeap - 250 * mb).coerceAtMost(200 * mb).takeIf { it > DefaultLoadControl.DEFAULT_VIDEO_BUFFER_SIZE }?.toInt()
+}
+
+/** The [face] of a button that fills up, from its start to its end, while its time passes. */
+private class Filling(private val radius: Float) : Drawable() {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val again = Runnable { invalidateSelf() }
+    private var from = 0L
+    private var span = 0L
+    private var focused = false
+    private var face: Drawable? = null
+
+    fun wear(face: Drawable, focused: Boolean) { this.face = face; this.focused = focused; invalidateSelf() }
+    fun start(ms: Long) { from = android.os.SystemClock.uptimeMillis(); span = ms; invalidateSelf() }
+    fun stop() { span = 0; invalidateSelf() }
+
+    override fun draw(canvas: Canvas) {
+        face?.let { it.bounds = bounds; it.draw(canvas) }
+        if (span <= 0) return
+        val part = ((android.os.SystemClock.uptimeMillis() - from) / span.toFloat()).coerceIn(0f, 1f)
+        paint.color = if (focused) Screen.TUNGSTEN else 0x4DFBF7F0
+        val saved = canvas.save()
+        canvas.clipRect(bounds.left.toFloat(), bounds.top.toFloat(), bounds.left + bounds.width() * part, bounds.bottom.toFloat())
+        canvas.drawRoundRect(bounds.left.toFloat(), bounds.top.toFloat(), bounds.right.toFloat(), bounds.bottom.toFloat(), radius, radius, paint)
+        canvas.restoreToCount(saved)
+        if (part < 1) scheduleSelf(again, android.os.SystemClock.uptimeMillis() + 32)
+    }
+
+    override fun setAlpha(alpha: Int) {}
+    override fun setColorFilter(filter: android.graphics.ColorFilter?) {}
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
 }

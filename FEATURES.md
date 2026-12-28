@@ -147,6 +147,7 @@ A row of large posters. The one in use opens wide, with its logo, facts and stor
 ![The wall of pictures](docs/screenshots/discover.jpg)
 
 A wall of wide pictures with the titles' logos. The one in use is larger and shows its facts and story, and the others make room.
+Right at the end of a row goes on with the next one, and Left at its start goes back to the one before.
 
 ![The sentence that filters](docs/screenshots/discover-sentence.jpg)
 
@@ -220,10 +221,13 @@ Press OK and talk. It listens on the page itself, or in Google's own window if t
 - After a jump, **Back to 3:54** is right beside the chapter you're in, for five minutes.
 - When no chapter marks the end, **Next episode** is the last one, also in a video without chapters. When there is one for the credits, going there brings
   up the offer below.
+- The list of episodes has a check mark on those you've watched, and a play sign at the one that's playing.
 - You can change the source and stay at the same point.
 - Playback pauses when the TV goes off or you go to another app, and waits for you.
 - The next episode is offered with its picture at the bottom right when the credits start, if their time is known, or else 20 to 45 seconds before the
-  end. OK plays it at once. Without a press, it starts when this one is over. **Hide** takes the offer away, and the player closes at the end.
+  end. OK plays it at once. Without a press, it starts when this one is over.
+- That window goes after 5 seconds, while its **Hide** button fills up, and comes back with the controls. Press **Hide**, and nothing starts by itself:
+  the player closes at the end.
 - With the controls up, that offer and **Skip intro** are buttons above the timeline: Up leads to them, and OK stays with the button you're on.
 - Back closes the controls or an open list. Otherwise it leaves the player.
 - After three episodes without a press on the remote, it asks whether you're still watching.

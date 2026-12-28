@@ -16,6 +16,16 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
+## 2.68
+
+### Easier to use
+
+- **The next episode gets out of the way.** Its window goes after 5 seconds, while **Hide** fills up, and it's back whenever you bring up the controls. Press **Hide**, and nothing starts by itself.
+- **See which episodes you've watched.** They have their check mark in the player's list too, and the one that's playing has a play sign.
+- **Discover reads like a page.** At the end of a row, Right goes on with the next one, and Left goes back to the row before. Left opens the menu only from the very first picture.
+- **See more around it.** The picture you're on in **Discover** is a little smaller, and so is an episode's name in the player.
+- **A logo as high as its buttons.** In the player, the title's logo and the thumbs next to it are in one line.
+
 ## 2.67
 
 ### Easier to use

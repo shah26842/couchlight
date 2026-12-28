@@ -53,6 +53,17 @@ internal class WallShape(val columns: Int, val w: Float, val h: Float, val openW
         }
     }
 
+    /**
+     * Where an arrow leads from [place] among [count] pictures: Left and Right read the wall like a page, on from the end of a
+     * row to the start of the next. It's the same place at the end of the wall, and null where the arrow leaves it.
+     */
+    fun step(code: Int, place: Int, count: Int): Int? = when (code) {
+        KeyEvent.KEYCODE_DPAD_LEFT -> (place - 1).takeIf { it >= 0 }
+        KeyEvent.KEYCODE_DPAD_RIGHT -> minOf(place + 1, count - 1)
+        KeyEvent.KEYCODE_DPAD_UP -> (place - columns).takeIf { it >= 0 }
+        else -> if (place / columns == (count - 1) / columns) place else minOf(place + columns, count - 1)
+    }
+
     /** How many rows have left the screen at the top: the open one has one row above it, until the last ones are in view. */
     fun gone(chosen: Int, count: Int): Int = if (chosen < 0) 0 else (chosen / columns - 1).coerceIn(0, ((count - 1) / columns - 2).coerceAtLeast(0))
 }
@@ -135,14 +146,8 @@ internal class WallPage(look: SearchLook, override val host: WallHost, clock: So
     // ---------- the remote ----------
 
     override fun go(code: Int): Boolean {
-        val column = at % COLUMNS
-        val to = when (code) {
-            KeyEvent.KEYCODE_DPAD_LEFT -> if (column == 0) return false else at - 1
-            KeyEvent.KEYCODE_DPAD_RIGHT -> if (column == COLUMNS - 1) return true else at + 1
-            KeyEvent.KEYCODE_DPAD_UP -> if (at < COLUMNS) return false else at - COLUMNS
-            else -> if (at / COLUMNS == (count - 1) / COLUMNS) return true else minOf(at + COLUMNS, count - 1)
-        }
-        if (to < count) goTo(to)
+        val to = shape.step(code, at, count) ?: return false
+        if (to != at && to in 0 until count) goTo(to)
         return true
     }
 
@@ -522,7 +527,7 @@ internal class WallPage(look: SearchLook, override val host: WallHost, clock: So
 
     companion object { // units
         const val COLUMNS = 4
-        private const val OPEN = 1.78f // how much larger the open picture is
+        private const val OPEN = 1.73f // how much larger the open picture is
         private const val TOP = 68 // of the wall
         private const val LOW = 312 // of the wall below the sentence
         private const val DIM = .42f
