@@ -223,6 +223,12 @@ internal fun iconColor(pixels: IntArray): Int? {
     return if (luminance(color) < .06f) lighter(color, .36f) else color // a very dark one would be lost on a dark page
 }
 
+/** The colour of a picture that a button fills up with: dark enough to be seen on a white one, and light enough for the black words on it. */
+internal fun fillColor(pixels: IntArray): Int {
+    val own = sceneColor(pixels, most = .6f, lightness = .5f, browns = .07f)
+    return generateSequence(.3f) { it + .01f }.map { lighter(own, it) }.first { luminance(it) >= .3f }
+}
+
 /** What reads best on [color]: light words, or dark ones on a light colour. */
 internal fun wordsOn(color: Int) = if (luminance(color) < .3f) SearchLook.LIGHT else SearchLook.INK
 

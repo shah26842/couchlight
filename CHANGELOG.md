@@ -16,6 +16,16 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
+## 2.69
+
+### Easier to use
+
+- **The next episode starts by itself.** **Next episode** fills up in a color of its picture, and then it starts: 7 seconds into the credits if their time is known, and otherwise when this one is over. Press **Hide** to stay. The time waits while the controls are up.
+
+### Fixes
+
+- **When it ends, for every length.** A movie of exactly two hours had no **Ends** time next to **Play** with some add-ons.
+
 ## 2.68
 
 ### Easier to use

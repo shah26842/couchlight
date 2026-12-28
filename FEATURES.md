@@ -225,9 +225,9 @@ Press OK and talk. It listens on the page itself, or in Google's own window if t
 - You can change the source and stay at the same point.
 - Playback pauses when the TV goes off or you go to another app, and waits for you.
 - The next episode is offered with its picture at the bottom right when the credits start, if their time is known, or else 20 to 45 seconds before the
-  end. OK plays it at once. Without a press, it starts when this one is over.
-- That window goes after 5 seconds, while its **Hide** button fills up, and comes back with the controls. Press **Hide**, and nothing starts by itself:
-  the player closes at the end.
+  end. OK plays it at once. Without a press, **Next episode** fills up in a color of that picture, and then it starts by itself: after 7 seconds if the credits' time is known,
+  and otherwise when this one is over. That time waits while the controls are up.
+- Press **Hide**, and nothing starts by itself: the player closes at the end.
 - With the controls up, that offer and **Skip intro** are buttons above the timeline: Up leads to them, and OK stays with the button you're on.
 - Back closes the controls or an open list. Otherwise it leaves the player.
 - After three episodes without a press on the remote, it asks whether you're still watching.

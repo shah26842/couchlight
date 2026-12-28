@@ -27,6 +27,16 @@ class ContinueWatchingTest {
     }
 
     @Test
+    fun anEpisodeLeftForTheNextOneAtItsCreditsIsFinished() {
+        val early = entry("show:1:1", "series", 70_000, 100_000)
+        Library.stopped(early, "show:1:2")
+        assertEquals("only stopped there", 70_000L, early.state.optLong("timeOffset"))
+        Library.stopped(early, "show:1:2", finished = true)
+        assertEquals("show:1:2", early.state.optString("video_id"))
+        assertEquals("the next one is due", 1L, early.state.optLong("timeOffset"))
+    }
+
+    @Test
     fun releaseCheckOnlyAppliesToPendingEpisodes() {
         val pending = entry("pending", "series", 1, 100_000)
         val playing = entry("playing", "series", 12_000, 100_000)

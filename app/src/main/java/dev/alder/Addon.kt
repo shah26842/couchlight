@@ -746,12 +746,20 @@ internal fun debridOf(name: String, url: String): Debrid? {
     return debridServices.firstOrNull { (_, _, hosts) -> hosts.any { it in link } }?.let { Debrid(it.second, it.first, null) }
 }
 
+private val hoursAndMinutes = Regex("""^(?:(\d+)\s*h(?:(?:ou)?rs?)?\.?)?[\s,]*(?:(\d+)\s*(?:m(?:in(?:ute)?s?)?\.?)?)?$""", RegexOption.IGNORE_CASE)
+private val onlyMinutes = Regex("""^(\d+)\s*min""", RegexOption.IGNORE_CASE)
+
+/** The minutes in a length as add-ons write it: "147 min", "2h 35min", "2h35m", "2h" for exactly two hours, "2 hours", "120". Null for anything else. */
+internal fun minutesIn(text: String): Int? {
+    val words = text.trim()
+    val (hours, minutes) = hoursAndMinutes.find(words)?.destructured ?: return onlyMinutes.find(words)?.groupValues?.get(1)?.toIntOrNull()
+    if (hours.isEmpty() && minutes.isEmpty()) return null
+    return (hours.ifEmpty { "0" }.toIntOrNull() ?: return null) * 60 + (minutes.ifEmpty { "0" }.toIntOrNull() ?: return null)
+}
+
 internal fun runtime(text: String): String {
-    // "147 min", or "2h35min" / "2h 35m" as some addons write it.
-    val hm = Regex("""^(\d+)\s*h\s*(\d+)\s*m(in)?$""").find(text.trim())?.groupValues
-    val minutes = hm?.let { it[1].toInt() * 60 + it[2].toInt() }
-        ?: Regex("""^(\d+)\s*min""").find(text.trim())?.groupValues?.get(1)?.toIntOrNull() ?: return text
-    return if (minutes < 60) "$minutes min" else "${minutes / 60}h %02dm".format(minutes % 60)
+    val minutes = minutesIn(text) ?: return text
+    return if (minutes < 60) "$minutes min" else "${minutes / 60}h %02dm".format(Locale.US, minutes % 60)
 }
 
 fun JSONObject.text(key: String): String? = if (isNull(key)) null else optString(key).ifBlank { null }

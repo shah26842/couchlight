@@ -12,6 +12,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
@@ -700,8 +701,7 @@ class PlayerActivity : Screen() {
                         started = false // retry from the original resume point, not the placeholder's short ending
                         next(Failure.MISSING)
                     } else if (upcoming == null || upNextDismissed || stopAfter) finish()
-                    else if (askStillWatching(quiet + 1)) showStillWatching(upcoming)
-                    else playNext(quiet + 1)
+                    else goOn()
                 }
                 if (state == Player.STATE_BUFFERING) showLoading(if (started) getString(R.string.player_loading) else startMessage)
                 if (state == Player.STATE_READY) {
@@ -1610,14 +1610,15 @@ class PlayerActivity : Screen() {
     }
 
     /**
-     * The next episode's window, from when the credits start. By itself it's there for a few seconds, and after that it comes
-     * and goes with the controls. Either way the next episode starts when this one is over, unless its window was closed.
+     * The next episode's window, from when the credits start. Its button fills up, and then the next episode starts, unless
+     * the viewer chose Hide. That time only runs while the video plays with the controls down, and starts again after them.
      */
     private fun offerNext() {
         val reached = player.duration > 0 && player.currentPosition >= (if (endAt > 0) endAt else UpNext.at(player.duration, outroAt))
-        if (!reached) nextSeen = false // the viewer went back
-        if (!reached || upNextDismissed || options.visibility == View.VISIBLE || nextSeen && !shown) closeNext()
+        if (!reached || upNextDismissed || options.visibility == View.VISIBLE) closeNext()
         else if (!nextOffered && scrubTo < 0 && (shown || player.isPlaying)) showUpNext()
+        val runs = nextOffered && !shown && !paused && player.playWhenReady
+        if (runs != counting) count(runs)
     }
 
     private fun showUpNext() {
@@ -1627,9 +1628,11 @@ class PlayerActivity : Screen() {
         if (offeringLower) dismissStall()
         hideLoading()
         upNextPanel.removeAllViews()
+        val time = Filling(dp(NEXT_BUTTON_H / 2).toFloat())
+        nextTime = time
         val playNext = pill(R.string.player_next_episode, R.drawable.ic_play).apply {
             minHeight = dp(NEXT_BUTTON_H)
-            asOffer(NEXT_BUTTON_H / 2)
+            asOffer(NEXT_BUTTON_H / 2, time)
             setOnClickListener { playNext() }
         }
         playNextButton = playNext
@@ -1638,12 +1641,10 @@ class PlayerActivity : Screen() {
                 .apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END })
             addView(text("S${next.season} E${next.episode}", SMALL, color = TEXT_2).onArt(), wrap().apply { topMargin = dp(3) })
         }
-        val time = Filling(dp(NEXT_BUTTON_H / 2).toFloat())
-        nextTime = time
         val hide = pill(R.string.tab_hide).apply {
             gravity = Gravity.CENTER
             minHeight = dp(NEXT_BUTTON_H)
-            asOffer(NEXT_BUTTON_H / 2, time)
+            asOffer(NEXT_BUTTON_H / 2)
             setOnClickListener { dismissUpNext() }
         }
         hideNextButton = hide
@@ -1667,7 +1668,10 @@ class PlayerActivity : Screen() {
                 addView(playNext, wrap())
             }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
         }
-        Images.load(next.thumbnail, still, dp(NEXT_STILL_W), orElse = meta?.background, look = lookOf(next), failed = { still.visibility = View.GONE })
+        Images.load(next.thumbnail, still, dp(NEXT_STILL_W), orElse = meta?.background, look = lookOf(next), failed = { still.visibility = View.GONE }) {
+            val picture = (still.drawable as? BitmapDrawable)?.bitmap ?: return@load
+            background({ samplePixels(picture, 48, 27)?.let(::fillColor) }) { r -> r.getOrNull()?.let { time.color = it } }
+        }
         upNextPanel.addView(content, FrameLayout.LayoutParams(dp(310), -2, Gravity.BOTTOM or Gravity.END).apply {
             rightMargin = dp(PAD); bottomMargin = dp(if (shown) OFFER_RAISED else NEXT_LOW)
         })
@@ -1675,22 +1679,33 @@ class PlayerActivity : Screen() {
         upNextPanel.visibility = View.VISIBLE
         nextOffered = true
         offeredAt = android.os.SystemClock.uptimeMillis()
-        if (shown) nextSeen = true else { playNext.requestFocus(); runDown() }
+        if (!shown) playNext.requestFocus()
     }
 
-    /** The window's few seconds start, and its Hide button fills up with them. */
-    private fun runDown() {
+    /** The time until the next episode starts from its beginning, or stops ([on] is false). Its button fills up with it. */
+    private fun count(on: Boolean) {
         main.removeCallbacks(nextTask)
-        main.postDelayed(nextTask, NEXT_SHOWN)
-        nextTime?.start(NEXT_SHOWN)
+        counting = on
+        if (!on) { nextTime?.stop(); return }
+        val left = ((player.duration - player.currentPosition) / player.playbackParameters.speed).toLong()
+        val time = UpNext.wait(left, sure = outroAt > 0)
+        if (time < left) main.postDelayed(nextTask, time) // otherwise the end itself starts it
+        nextTime?.start(time)
     }
 
-    private val nextTask = Runnable { nextSeen = true; offerNext() }
+    private val nextTask = Runnable { if (counting && player.playWhenReady && !paused) goOn() }
+
+    /** The next episode starts by itself, or after the third one with no key pressed, "Still watching?" waits. */
+    private fun goOn() {
+        if (isFinishing) return // it's on its way
+        val next = nextVideo() ?: return finish()
+        if (askStillWatching(quiet + 1)) showStillWatching(next) else playNext(quiet + 1)
+    }
 
     private fun closeNext() {
         if (!nextOffered) return
         nextOffered = false
-        main.removeCallbacks(nextTask)
+        count(false)
         if (shown && upNextPanel.hasFocus()) playPause.requestFocus()
         upNextPanel.getChildAt(0)?.run { exit(ENTER_MS).alpha(0f).withEndAction { if (!nextOffered) upNextPanel.visibility = View.GONE }.start() }
     }
@@ -1701,7 +1716,8 @@ class PlayerActivity : Screen() {
     private var hideNextButton: TextView? = null
     private var nextTime: Filling? = null
     private var nextOffered = false // its window is there
-    private var nextSeen = false // and had its few seconds
+    private var counting = false // and the time until it starts by itself runs
+    private var over = false // this episode is finished, also if its credits weren't watched
     private var offeredAt = 0L // since when OK takes the offer
 
     private fun offer(): View? = if (nextOffered) playNextButton else skip.takeIf { it.visibility == View.VISIBLE }
@@ -1746,9 +1762,7 @@ class PlayerActivity : Screen() {
         offerNext()
         if (nextOffered) {
             place(upNextPanel.getChildAt(0), NEXT_LOW)
-            main.removeCallbacks(nextTask)
-            nextTime?.stop()
-            nextSeen = true
+            if (!shown) playNextButton?.requestFocus()
         }
         skip.isFocusable = shown
         (skip.tag as? IntroSegment)?.let(::labelSkip)
@@ -1792,7 +1806,10 @@ class PlayerActivity : Screen() {
         }
     }
 
-    private fun playNext(quietly: Int = 0) = nextVideo()?.let { playEpisode(it, quietly) } ?: finish()
+    private fun playNext(quietly: Int = 0) {
+        if (nextOffered) over = true
+        nextVideo()?.let { playEpisode(it, quietly) } ?: finish()
+    }
 
     /** Hands [next] to the sources page, which starts it (preferring this release's group) and finishes here.
      *  [quietly]: episodes in a row that ended with no key pressed (0 when the viewer chose it). */
@@ -1820,7 +1837,8 @@ class PlayerActivity : Screen() {
         if (shown) hideControls(force = true)
         options.visibility = View.GONE
         nextOffered = false
-        main.removeCallbacks(nextTask)
+        count(false)
+        if (next != null) over = true
         upNextPanel.visibility = View.GONE
         hideLoading()
         stillPanel.removeAllViews()
@@ -1862,7 +1880,7 @@ class PlayerActivity : Screen() {
 
     /** Back or Resume on "Still watching?": at the end the player closes; mid-episode it stays paused with the controls. */
     private fun leaveStillWatching(resume: Boolean = true) {
-        if (player.playbackState == Player.STATE_ENDED) return finish()
+        if (over || player.playbackState == Player.STATE_ENDED) return finish()
         stillPanel.visibility = View.GONE
         stillPanel.removeAllViews()
         view.keepScreenOn = true
@@ -1908,6 +1926,7 @@ class PlayerActivity : Screen() {
             record = { (if (started) record() else null) ?: item },
             nextVideoId = nextId,
             push = ::push,
+            stop = { stopped, next -> Library.stopped(stopped, next, finished = over) },
         )
         if (!committed) return
         val key = authKey ?: return
@@ -1951,7 +1970,7 @@ class PlayerActivity : Screen() {
             if (hide != null && (event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT || event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT && hide.isFocused)) {
                 if (event.action == KeyEvent.ACTION_DOWN) {
                     (if (event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT) hide else playNextButton)?.requestFocus()
-                    runDown() // someone is choosing
+                    count(true) // from the beginning: someone is choosing
                 }
                 return true
             }
@@ -3686,6 +3705,7 @@ class PlayerActivity : Screen() {
             main.removeCallbacks(loadingTask)
             main.removeCallbacks(startTimeout)
             main.removeCallbacks(seekTask)
+            count(false)
             if (tvOff.asleep) wentOff = true
             checkpoint.captureResumeOnPause(player.playWhenReady && !tvOff.asleep, isFinishing)
             player.pause()
@@ -3758,7 +3778,6 @@ class PlayerActivity : Screen() {
         const val SKIP_SHOWN = 5_000L // ms the Skip intro pill stays for a guessed intro, whose end isn't known
         const val CELL_SIDE = 11 // dp, from the edge of its cell to a round button
         const val SUBTITLES_TOP = 84 // dp, just under the clock and the end time
-        const val NEXT_SHOWN = 5_000L // ms the next episode's window is there by itself
         const val NOTE_SHOWN = 3_000L // ms the "Intro skipped" note stays
         const val HIDE = 5_000L // ms the controls stay up while playing
         const val START_WAIT = 12_000L // ms for a source to show a picture before the next is tried (4K DV from debrid took 6 s)
@@ -3916,8 +3935,10 @@ internal fun bufferBytesFor(maxHeap: Long): Int? {
     return (maxHeap - 250 * mb).coerceAtMost(200 * mb).takeIf { it > DefaultLoadControl.DEFAULT_VIDEO_BUFFER_SIZE }?.toInt()
 }
 
-/** The [face] of a button that fills up, from its start to its end, while its time passes. */
+/** The [face] of a button that fills up with [color], from its start to its end, while its time passes. */
 private class Filling(private val radius: Float) : Drawable() {
+    var color = 0xFFB88E52.toInt() // until the picture's own is known
+        set(value) { field = value; invalidateSelf() }
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val again = Runnable { invalidateSelf() }
     private var from = 0L
@@ -3933,7 +3954,7 @@ private class Filling(private val radius: Float) : Drawable() {
         face?.let { it.bounds = bounds; it.draw(canvas) }
         if (span <= 0) return
         val part = ((android.os.SystemClock.uptimeMillis() - from) / span.toFloat()).coerceIn(0f, 1f)
-        paint.color = if (focused) Screen.TUNGSTEN else 0x4DFBF7F0
+        paint.color = if (focused) color else color and 0xFFFFFF or (0x99 shl 24) // darker under white words
         val saved = canvas.save()
         canvas.clipRect(bounds.left.toFloat(), bounds.top.toFloat(), bounds.left + bounds.width() * part, bounds.bottom.toFloat())
         canvas.drawRoundRect(bounds.left.toFloat(), bounds.top.toFloat(), bounds.right.toFloat(), bounds.bottom.toFloat(), radius, radius, paint)

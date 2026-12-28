@@ -582,13 +582,8 @@ internal fun sourceSize(size: Long): String = when {
     else -> "${(size / 1_000_000.0).toInt()} MB"
 }
 
-/** "2h 05m" or "45 min" ([runtime]'s words) in milliseconds; 0 when it says neither. */
-internal fun runtimeMs(text: String?): Long {
-    val hm = Regex("""^(\d+)h (\d+)m$""").find(text.orEmpty())?.groupValues
-    val minutes = hm?.let { it[1].toLong() * 60 + it[2].toLong() }
-        ?: Regex("""^(\d+) min$""").find(text.orEmpty())?.groupValues?.get(1)?.toLong() ?: 0L
-    return minutes * 60_000
-}
+/** A length in words ([runtime]) in milliseconds; 0 when it doesn't say one. */
+internal fun runtimeMs(text: String?): Long = (text?.let(::minutesIn) ?: 0) * 60_000L
 
 /** The whole file (picture, sound and subtitles) over its length: "68 Mb/s", "4.5 Mb/s". Null when either isn't known. */
 internal fun averageBitrate(size: Long, durationMs: Long): String? {

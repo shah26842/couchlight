@@ -108,4 +108,16 @@ class SceneArtTest {
         assertNull(logoColor(logo(100 to 0xFFFFFFFF, 4 to 0xFFE4002B))) // one red dot doesn't make it red
         assertNull(logoColor(logo(300 to 0x00FF0000L)))
     }
+
+    @Test fun aButtonFillsUpInAColourThatShowsOnWhiteAndUnderBlackWords() {
+        fun contrast(a: Int, b: Int) = (maxOf(luminance(a), luminance(b)) + .05f) / (minOf(luminance(a), luminance(b)) + .05f)
+        for (picture in listOf(0xFF1030C0, 0xFFE02020, 0xFFF0E040, 0xFF20A040, 0xFF808080, 0xFF050505, 0xFFFFFFFF).map { it.toInt() }) {
+            val fill = fillColor(IntArray(100) { picture })
+            val name = Integer.toHexString(picture) + " gives " + Integer.toHexString(fill)
+            assertTrue(name, contrast(fill, Screen.TEXT) > 2.2f)
+            assertTrue(name, contrast(fill, Screen.BASE) > 5.5f)
+        }
+        val blue = fillColor(IntArray(100) { 0xFF1030C0.toInt() })
+        assertTrue("still blue", (blue and 255) > (blue ushr 16 and 255) + 40)
+    }
 }

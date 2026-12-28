@@ -51,4 +51,12 @@ class UpNextTest {
         assertFalse("no chapters", UpNext.probably(50 * minute, 0L))
         assertFalse("before the length is known", UpNext.probably(0L, 0L))
     }
+
+    @Test fun itStartsByItselfSoonOnlyOnceTheCreditsRunForSure() {
+        assertEquals(7_000L, UpNext.wait(3 * minute, sure = true))
+        assertEquals("the end comes first", 5_000L, UpNext.wait(5_000L, sure = true))
+        assertEquals("maybe still the story, so until the end", 45_000L, UpNext.wait(45_000L, sure = false))
+        assertEquals("over", 0L, UpNext.wait(-200L, sure = true))
+        assertEquals("over", 0L, UpNext.wait(-200L, sure = false))
+    }
 }

@@ -551,10 +551,10 @@ object Library {
         item.put("_mtime", now)
     }
 
-    /** When playback stops: past the credits it's finished, and a series moves on to [nextVideoId]. */
-    fun stopped(item: JSONObject, nextVideoId: String?) {
+    /** When playback stops: past the credits, or if the player knows it's [finished], a series moves on to [nextVideoId]. */
+    fun stopped(item: JSONObject, nextVideoId: String?, finished: Boolean = false) {
         val s = item.state
-        if (!pastCredits(s.optLong("timeOffset"), s.optLong("duration"))) return
+        if (!finished && !pastCredits(s.optLong("timeOffset"), s.optLong("duration"))) return
         s.put("timeOffset", 0)
         if (nextVideoId != null) {
             s.put("video_id", nextVideoId)

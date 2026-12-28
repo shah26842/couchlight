@@ -3,6 +3,7 @@ package dev.alder
 /** When an episode offers the next one. */
 internal object UpNext {
     private const val LEAST = 15_000L // to read the offer and press OK
+    private const val WAIT = 7_000L // until it starts by itself, once the credits run
 
     // A chapter's whole name, for "Opening credits" and "After the credits" are something else.
     private val named = Regex("(?i)((end(ing)?|closing) )?credits?( roll)?|end(ing)? titles?|(the )?end(ing)? theme|ending|outro|ed ?\\d*")
@@ -22,6 +23,10 @@ internal object UpNext {
      */
     fun probably(durationMs: Long, lastChapter: Long): Boolean =
         lastChapter in durationMs - minOf(8 * 60_000L, durationMs / 5)..durationMs - LEAST
+
+    /** How long after the offer the next episode starts by itself, with [leftMs] to go: soon if the credits' time is known
+     *  ([sure]), and otherwise only at the end, for this may still be the story. */
+    fun wait(leftMs: Long, sure: Boolean): Long = leftMs.coerceIn(0L, if (sure) WAIT else Long.MAX_VALUE)
 
     /** From here on it's offered: when the credits start, or shortly before the end if nobody knows ([creditsAt] is 0). */
     fun at(durationMs: Long, creditsAt: Long): Long = if (creditsAt > 0) creditsAt else durationMs - (durationMs / 60).coerceIn(20_000L, 45_000L)
