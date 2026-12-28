@@ -2,7 +2,6 @@ package dev.alder
 
 import android.content.Context
 import android.content.Intent
-import android.app.ActivityOptions
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.LinearGradient
@@ -1281,10 +1280,20 @@ class MainActivity : Screen() {
                 }.start()
                 refrost()
                 ready?.invoke()
+                main.removeCallbacks(nextPage)
+                main.postDelayed(nextPage, 300)
             }
         }
         val delay = if (settledBrowse || libraryGrid) 0L else artDelay(held, cached, ready != null)
         if (delay == 0L) artTask.run() else main.postDelayed(artTask, delay)
+    }
+
+    /** The remote rests on a title: what its own page opens with is made ready, the whole picture and the logo in its size there. */
+    private val nextPage = Runnable {
+        val item = heroItem ?: return@Runnable
+        if (isDestroyed || item.live || item.art == null || item.art != art.tag) return@Runnable
+        Images.prefetch(item.art, artW, look = SceneArt.plain)
+        Images.prefetch(item.logo, SearchLook(this).of(SearchLook.LOGO_W), look = SearchLook.lightLogo)
     }
 
     /**
@@ -3420,11 +3429,9 @@ class MainActivity : Screen() {
 
     private fun openDetails(item: Item) {
         val shown = onScreen(item)
-        startActivity(Intent(this, DetailsActivity::class.java)
-            .putExtra("type", item.type).putExtra("id", item.id).putExtra("libraryId", item.id).putExtra("name", item.name)
-            .putExtra("poster", item.poster).putExtra("background", item.art).putExtra("videoId", item.videoId).putExtra("shown", shown),
-            // The picture stays and only the words on it change.
-            if (shown != null) ActivityOptions.makeCustomAnimation(this, R.anim.scene_enter, R.anim.scene_hold).toBundle() else null)
+        openOver(Intent(this, DetailsActivity::class.java)
+            .putExtra("type", item.type).putExtra("id", item.id).putExtra("libraryId", item.id).putExtra("name", item.name).putExtra("logo", item.logo)
+            .putExtra("poster", item.poster).putExtra("background", item.art).putExtra("videoId", item.videoId).putExtra("shown", shown), shown ?: item.art)
     }
 
     // ---------- vertical movement ----------

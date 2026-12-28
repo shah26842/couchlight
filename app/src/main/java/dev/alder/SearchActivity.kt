@@ -126,6 +126,8 @@ class SearchActivity : Screen() {
         setContentView(root)
         root.viewTreeObserver.addOnGlobalFocusChangeListener { _, _ -> menu.style() }
 
+        // The posters of last time are there at once; today's are for the next time.
+        wall.show(store.getString(wallKey(), "").orEmpty().split("\n").filter { it.isNotBlank() }.sortedByDescending { Images.copy(it) != null })
         loadPopular()
         if (!canListen()) {
             switch.visibility = View.GONE // a TV without speech recognition only types
@@ -488,6 +490,8 @@ class SearchActivity : Screen() {
         if (mode == Mode.TYPE && !names.hasFocus()) shown.firstOrNull()?.let(::ambient)
     }
 
+    private fun wallKey() = "wall:${Profiles.active(this)?.id.orEmpty()}"
+
     private fun recentKey() = "recent:${Profiles.active(this)?.id.orEmpty()}"
 
     private fun recent() = getSharedPreferences("search", MODE_PRIVATE).getString(recentKey(), "").orEmpty()
@@ -549,10 +553,11 @@ class SearchActivity : Screen() {
     private var more: (String) -> Unit = {} // OK on the tile at the end of a row
 
     private fun openTitle(meta: Meta, query: String) {
+        val art = meta.background ?: Images.backgroundFor(meta.id) // as on its card
         if (query.isNotEmpty()) remember(query)
-        startActivity(Intent(this, DetailsActivity::class.java)
-            .putExtra("type", meta.type).putExtra("id", meta.id).putExtra("name", meta.name)
-            .putExtra("poster", meta.poster).putExtra("background", meta.background))
+        openOver(Intent(this, DetailsActivity::class.java)
+            .putExtra("type", meta.type).putExtra("id", meta.id).putExtra("name", meta.name).putExtra("logo", meta.logo ?: Images.logoFor(meta.id))
+            .putExtra("poster", meta.poster).putExtra("background", art), art)
     }
 
     /** The titles, on the results screen; from Speak it opens now, with the first ones. */
@@ -629,7 +634,9 @@ class SearchActivity : Screen() {
         answer.onFailure { FailureLog.record(FailureLog.Operation.SEARCH, failureOf(it)) }
         popular = answer.getOrDefault(emptyList())
         known = (known + popular).distinctBy { it.type to it.id }
-        wall.show(popular.mapNotNull { it.poster })
+        val posters = popular.mapNotNull { it.poster }
+        wall.show(posters.sortedByDescending { Images.copy(it) != null }) // first those that a page before has left in memory
+        if (posters.isNotEmpty()) store.edit().putString(wallKey(), posters.take(WALL).joinToString("\n")).apply()
         predict()
     }
 
@@ -907,6 +914,7 @@ class SearchActivity : Screen() {
         const val WATCHED = 8
         const val RECENT = 4
         const val RECENT_X = 372 // right of "Movie or show"
+        const val WALL = 25 // posters behind Speak
         const val PER_TYPE = 20
         const val LONGEST_ROW = 100
         const val NAMES = 8

@@ -82,6 +82,7 @@ internal class SearchLook(val screen: Screen) {
         const val WARM = 0xFFFFD79A.toInt()
         const val EMPTY_CARD = 0xFF1B1917.toInt()
         const val GLIDE_MS = 320L
+        const val LOGO_W = 380 // units: every page has a title's logo made for this width, so the next one finds it in memory
         const val TURN_MS = 420L // from one page to the one above or below it
         const val BEHIND = 0.4f // how much of the way the picture of the page above goes along
         val GLIDE = PathInterpolator(0.2f, 0.75f, 0.2f, 1f)
@@ -90,7 +91,7 @@ internal class SearchLook(val screen: Screen) {
          * A logo without the empty space around it, which would push it away from what it stands in line with. One drawn
          * for a light page (black, dark blue) turns white: these pages are dark.
          */
-        val lightLogo = Images.Look("light-logo") { whole ->
+        val lightLogo = Images.Look(LOGO) { whole ->
             val src = trimmed(whole)
             if (!isDarkLogo(samplePixels(src, 32, 16) ?: intArrayOf())) src.toGpu() else Bitmap.createBitmap(src.width, src.height, Bitmap.Config.ARGB_8888).also {
                 Canvas(it).drawBitmap(src, null, Rect(0, 0, src.width, src.height), Paint().apply { colorFilter = PorterDuffColorFilter(LIGHT, PorterDuff.Mode.SRC_IN) })
@@ -276,8 +277,9 @@ internal class PosterWall(private val look: SearchLook) : FrameLayout(look.scree
         repeat(wall.childCount) { i ->
             val picture = wall.getChildAt(i) as ImageView
             Images.load(posters[i % posters.size], picture, look.of(130.4)) {
-                picture.animate().alpha(1f).setDuration(Screen.ART_MS).setInterpolator(Screen.EASE_OUT).start()
+                if (picture.alpha < 1f) picture.animate().alpha(1f).setDuration(Screen.FOCUS_MS).setInterpolator(Screen.EASE_OUT).start()
             }
+            if (picture.drawable != null) { picture.animate().cancel(); picture.alpha = 1f } // it was in memory
         }
     }
 

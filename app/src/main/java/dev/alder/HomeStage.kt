@@ -599,7 +599,7 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
         if (row == null || row.items.getOrNull(row.at) === item) {
             if (row == null && !tall) Images.prefetch(item.art, look.width, look = SceneArt.plain)
             else OpenArt.find(look.screen, item.id, item.type, item.art, item.poster) { Images.prefetch(it.url, look.width, look = SceneArt.plain) }
-            Images.prefetch(item.logo, look.of(LOGO_W), look = SearchLook.lightLogo)
+            Images.prefetch(item.logo, look.of(SearchLook.LOGO_W), look = SearchLook.lightLogo)
             Images.prefetch(item.poster, look.of(COVER_W))
         } else slice(item)
     }
@@ -844,7 +844,7 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
             val url = item.logo ?: return
             if (url == shown) return
             shown = url
-            Images.load(url, logo, look.of(LOGO_W), urgent = true, look = SearchLook.lightLogo) { name.visibility = GONE }
+            Images.load(url, logo, look.of(SearchLook.LOGO_W), urgent = true, look = SearchLook.lightLogo) { name.visibility = GONE }
         }
 
         /** With its page, or on it after the words of another title have left. */

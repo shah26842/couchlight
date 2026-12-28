@@ -82,6 +82,7 @@ class DetailsActivity : Screen() {
     private val name by lazy { intent.getStringExtra("name") ?: "" }
     private val poster by lazy { intent.getStringExtra("poster") }
     private val initialArt by lazy { intent.getStringExtra("background") }
+    private val logo by lazy { intent.getStringExtra("logo") } // as the page before showed it: it stays, whatever the details bring
     private var shown: String? = null // the title's picture on the page before: this page opens with it
     private var tone: Int? = null // the picture's dark colour
 
@@ -144,6 +145,9 @@ class DetailsActivity : Screen() {
         }
         setWindowed(root, heroArt, shaded = false)
         shown = intent.getStringExtra("shown")
+        // Ready for the pages above and below, which open over the same picture out of focus.
+        scene.onStill = { url -> for (look in listOf(SceneArt.story, Images.blurred)) Images.prefetch(url, SceneArt.SOFT_W, look = look) }
+        if (logo != null) front.title(name, logo, Images.logoFor(metaId))
         (initialArt ?: poster)?.let(::showArt)
 
         fun show(m: Meta) {
@@ -264,7 +268,7 @@ class DetailsActivity : Screen() {
     /** What the page before has left of the picture in memory is there from the first moment on, so nobody waits before a black page. */
     private fun lend(url: String) {
         val copy = Images.copy(url) ?: return
-        if (url == initialArt) shown = url // it stays, also when the details bring another main picture: that one comes next
+        if (url == initialArt && url != poster) shown = url // it stays, also when the details bring another main picture: that one comes next
         fun put(color: Int) { if (!scene.covers && heroArt.drawable == null) { scene.lend(url, copy, color); tint(color) } }
         SceneArt.colorOf(copy)?.let { return put(it) }
         background({ SceneArt.findColor(copy) }) { r -> r.getOrNull()?.let(::put) }
@@ -285,13 +289,13 @@ class DetailsActivity : Screen() {
             extras = found
             scene.add(found.stills)
             showHero(meta)
-            root.postDelayed({ if (!isDestroyed) for (url in listOf(behindStory(), meta?.background)) Images.warm(url, resources.displayMetrics.widthPixels) }, 600) // after what the page itself needs
+            root.postDelayed({ if (!isDestroyed) Images.warm(meta?.background, resources.displayMetrics.widthPixels) }, 600) // after what the page itself needs
         }
     }
 
     /** Fills the title's page and the story above it. The remote stays where it is. */
     private fun showHero(m: Meta?, failure: Failure? = null) {
-        front.title(m?.name ?: name, m?.logo ?: Images.logoFor(metaId))
+        front.title(m?.name ?: name, titleLogo(m), m?.logo ?: Images.logoFor(metaId))
         if (hero.childCount > 1) hero.removeViewAt(1)
         if (m == null) {
             val error = failed(failure?.let { failureMessage(R.string.details_load_failed, it) }
@@ -309,7 +313,7 @@ class DetailsActivity : Screen() {
         val directors = people.filter { it.isDirector }.map { it.name }
         val creators = extras?.creators.orEmpty().take(2)
         if (!::story.isInitialized) {
-            story = underneath(StoryPage(SearchLook(this), m.name, m.logo ?: Images.logoFor(metaId), onUp = { turn(-1) }, ::showFilmography))
+            story = underneath(StoryPage(SearchLook(this), m.name, titleLogo(m), onUp = { turn(-1) }, ::showFilmography))
             story.onLight = ::glow
             story.onRest = { person -> background({ Tmdb.personTitles(person) }) {} } // kept, so that OK opens the page at once
         }
@@ -462,7 +466,7 @@ class DetailsActivity : Screen() {
      */
     private fun buildGuide(videos: List<Video>, move: Boolean) {
         if (!::guide.isInitialized) {
-            guide = SeasonRows(SearchLook(this), meta?.name ?: name, meta?.logo ?: Images.logoFor(metaId), meta?.background ?: initialArt ?: poster,
+            guide = SeasonRows(SearchLook(this), meta?.name ?: name, titleLogo(meta), meta?.background ?: initialArt ?: poster,
                 onOpen = { video ->
                     val all = meta?.videos.orEmpty()
                     val next = all.getOrNull(all.indexOfFirst { it.id == video.id } + 1)?.id
@@ -568,7 +572,10 @@ class DetailsActivity : Screen() {
             hero.enter(SearchLook.TURN_MS).setInterpolator(SearchLook.GLIDE).translationY(0f).start()
             scene.enter(SearchLook.TURN_MS).setInterpolator(SearchLook.GLIDE).translationY(0f).withEndAction { if (page == null) scene.move(true) }.start()
         } else {
-            if (next is StoryPage) next.light(behindStory())
+            when (next) {
+                is StoryPage -> next.light(behind())
+                is TitleStage -> next.behind(behind())
+            }
             next.animate().cancel()
             next.visibility = View.VISIBLE
             next.alpha = 1f
@@ -583,12 +590,14 @@ class DetailsActivity : Screen() {
         mark()
     }
 
-    /** The picture behind the story; the first still is often the page's own. */
-    private fun behindStory() = extras?.stills.orEmpty().let { it.getOrNull(2) ?: it.getOrNull(1) } ?: meta?.background ?: initialArt ?: poster
+    /** The picture that the pages above and below open over. */
+    private fun behind() = scene.showing ?: meta?.background ?: initialArt ?: poster
 
-    private fun openTitle(title: Meta) = startActivity(Intent(this, DetailsActivity::class.java)
-        .putExtra("type", title.type).putExtra("id", title.id).putExtra("name", title.name)
-        .putExtra("poster", title.poster).putExtra("background", title.background))
+    private fun titleLogo(m: Meta?) = logo ?: m?.logo ?: Images.logoFor(metaId)
+
+    private fun openTitle(title: Meta) = openOver(Intent(this, DetailsActivity::class.java)
+        .putExtra("type", title.type).putExtra("id", title.id).putExtra("name", title.name).putExtra("logo", title.logo ?: Images.logoFor(title.id))
+        .putExtra("poster", title.poster).putExtra("background", title.background), title.background)
 
     private fun <T : Stage> underneath(stage: T): T = stage.apply { visibility = View.GONE; root.addView(this, FrameLayout.LayoutParams(-1, -1)) }
 
@@ -884,7 +893,7 @@ class DetailsActivity : Screen() {
             .putExtra("name", m.name.ifBlank { name })
             .putExtra("poster", m.poster ?: poster)
             .putExtra("background", scene.showing ?: m.background)
-            .putExtra("logo", m.logo)
+            .putExtra("logo", titleLogo(m))
             .putExtra("isTrailer", true)
             .putExtra("trailerYtId", m.trailerYtId)
             .putExtra("sources", org.json.JSONArray(streams.map { it.toJson() }).toString()))
@@ -913,7 +922,7 @@ class DetailsActivity : Screen() {
             .putExtra("background", scene.showing ?: m?.background)
             .putExtra("label", listOfNotNull(m?.name ?: name, short).joinToString("  ·  "))
             // For the sources page: the title's logo, the episode's still and "S1 E3 · OutKast".
-            .putExtra("logo", m?.logo).putExtra("still", video?.thumbnail).putExtra("runtime", m?.runtime)
+            .putExtra("logo", titleLogo(m)).putExtra("still", video?.thumbnail).putExtra("runtime", m?.runtime)
             .putExtra("blurStill", Settings.blurThumbnails(this) && video != null && video.id !in Library.watched(item, m?.videos.orEmpty()))
             .putExtra("episode", video?.let { v -> listOfNotNull("S${v.season} E${v.episode}", v.title.takeIf { it.isNotBlank() }).joinToString("  ·  ") })
             .apply { if (shouldIncludeResumeAtExtra(resumeAt, startOver)) putExtra("resumeAt", resumeAt) }

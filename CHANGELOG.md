@@ -16,6 +16,15 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
+## 2.54
+
+### Easier to use
+
+- **Titles open at once from every page.** From **Movies**, **Shows** and the other pages with posters too, the info page starts with the picture and the logo you were just looking at.
+- **One picture for the whole title.** **Story and cast** and **Episodes** open over the picture of the info page, out of focus. Nothing has to load first, and the story is easier to read.
+- **Speak has its posters right away.** The wall of posters behind it comes from the TV's memory.
+- **Posters load faster.** Small ones are fetched in a small size, not in the largest.
+
 ## 2.53
 
 ### Easier to use

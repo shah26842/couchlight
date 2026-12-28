@@ -81,7 +81,7 @@ class StreamsActivity : Screen() {
             addView(fallback, FrameLayout.LayoutParams(-1, -1))
             addView(logo, FrameLayout.LayoutParams(-1, -1))
         }
-        Images.load(intent.getStringExtra("logo") ?: Images.logoFor(metaId), logo, dp(200), failed = { logo.visibility = View.GONE }) { fallback.visibility = View.GONE }
+        Images.load(intent.getStringExtra("logo") ?: Images.logoFor(metaId), logo, SearchLook(this).of(SearchLook.LOGO_W), look = SearchLook.lightLogo, failed = { logo.visibility = View.GONE }) { fallback.visibility = View.GONE }
         val episodeInfo = column(Gravity.START).apply {
             addView(text(listOfNotNull(where.firstOrNull(), intent.getStringExtra("runtime"))
                 .joinToString(" · "), SMALL, bold = true, color = TEXT_2).onArt())

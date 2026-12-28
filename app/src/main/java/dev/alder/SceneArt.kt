@@ -71,9 +71,13 @@ internal object SceneArt {
         slice(Cut("", .5f), w / 4, h / 4, foot / 4).paint(Images.frost(src, 60).also { if (it !== src) src.recycle() })
     }
 
-    /** Behind the story and the cast: dark all over, most on the left, where the story is, and behind the faces. */
-    fun story(w: Int, h: Int) = Images.Look("story") { src ->
-        whole(src, w, h) { color ->
+    const val SOFT_W = 480 // px: enough for a picture out of focus
+
+    /** Behind the story and the cast: out of focus and dark all over, most on the left, where the story is, and behind the faces. */
+    val story = Images.Look("story") { src ->
+        val w = SOFT_W
+        val h = w * 9 / 16
+        whole(Images.frost(src, 96).also { if (it !== src) src.recycle() }, w, h) { color ->
             fun ink(alpha: Float) = ((alpha * 255).roundToInt() shl 24) or (color and 0xFFFFFF)
             listOf(
                 LinearGradient(0f, 0f, w.toFloat(), 0f, intArrayOf(ink(.84f), ink(.74f), ink(.62f)), floatArrayOf(0f, .56f, 1f), Shader.TileMode.CLAMP),

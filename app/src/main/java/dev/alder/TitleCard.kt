@@ -45,7 +45,7 @@ internal class TitleCard(private val screen: Screen, name: String) : FrameLayout
         if (logo.visibility == VISIBLE) return
         removeCallbacks(showName)
         postDelayed(showName, NAME_AFTER)
-        Images.load(url, logo, screen.dp(380), urgent = true, failed = { showName.run() }) {
+        Images.load(url, logo, SearchLook(screen).of(SearchLook.LOGO_W), urgent = true, look = SearchLook.lightLogo, failed = { showName.run() }) {
             words.visibility = GONE
             logo.visibility = VISIBLE
         }

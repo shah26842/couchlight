@@ -166,7 +166,6 @@ internal class SeasonRows(
         }
         current?.let { episode -> colours[episode.video.id]?.let { groundTo = mix(SearchLook.INK, it, .62f) } }
         groundFrom = ground
-        light(current?.video?.thumbnail)
     }
 
     private fun run() {

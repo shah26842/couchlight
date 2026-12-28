@@ -42,4 +42,20 @@ class ImageSizeTest {
         val others = listOf("${hub}medium/tt0110912/img", "${hub}medium/tt0903747/img", "https://images.metahub.space/poster/medium/tt0110912/img")
         assertEquals(3, others.map(::smallImageUrl).distinct().size)
     }
+
+    /** A card asks for the small copy, which is as wide as it is; a larger poster and the art behind a page get the large one. */
+    @Test
+    fun aCardNeedsNoLargePoster() {
+        val poster = "https://images.metahub.space/poster/medium/tt1/img"
+        assertEquals(smallImageUrl(poster), sizedImageUrl(poster, 276))
+        assertEquals("https://images.metahub.space/poster/large/tt1/img", sizedImageUrl(poster, 420))
+    }
+
+    @Test
+    fun aCopyServesAnotherPageWhenItIsSharpEnough() {
+        assertEquals(true, serves(276, 256))
+        assertEquals(false, serves(276, 480)) // too small: it only stands in
+        assertEquals(false, serves(1280, 256)) // far too large
+        assertEquals(true, serves(1280, 1920)) // there's no larger one
+    }
 }

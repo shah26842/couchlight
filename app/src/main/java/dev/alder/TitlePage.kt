@@ -98,6 +98,9 @@ internal class LivingScene(private val screen: Screen) : FrameLayout(screen) {
         private set
     var onCover: (() -> Unit)? = null
 
+    /** Another picture shows now. */
+    var onStill: ((String) -> Unit)? = null
+
     /** Which picture shows. */
     val showing get() = stills.getOrNull(at).takeIf { covers }
 
@@ -132,6 +135,7 @@ internal class LivingScene(private val screen: Screen) : FrameLayout(screen) {
             shade.color = color
             seen.keys.remove(art)
             compare(art, into) {}
+            onStill?.invoke(art)
             top = into === upper
             if (art == before) { into.scaleX = old.scaleX; into.scaleY = old.scaleY; into.translationX = old.translationX; into.translationY = old.translationY }
             if (!moving) return@load rest()
@@ -154,6 +158,7 @@ internal class LivingScene(private val screen: Screen) : FrameLayout(screen) {
         seen.keys.remove(art)
         compare(art, lower) {}
         onCover?.invoke()
+        onStill?.invoke(art)
         if (moving) { glide(lower, fresh = true); later() }
     }
 
@@ -203,6 +208,7 @@ internal class LivingScene(private val screen: Screen) : FrameLayout(screen) {
                 if (!moving || into.tag != url) return@compare
                 if (double && url != first) return@compare without()
                 at = stills.indexOf(url).coerceAtLeast(0)
+                onStill?.invoke(url)
                 closer = !closer
                 top = into === upper
                 glide(into, fresh = true)
@@ -505,10 +511,17 @@ internal class TitleFront(private val look: SearchLook, onUp: () -> Unit, onDown
         addView(below, below.place(540 - 14 - PageHint.HIGH / 2))
     }
 
-    fun title(title: String, picture: String?) {
+    private var asked: String? = null
+    private val missing = HashSet<String>()
+
+    /** The logo is [picture], or [orElse] when that can't be had, or else the title in words. */
+    fun title(title: String, picture: String?, orElse: String?) {
         name.text = title
-        if (picture != null && picture == logo.tag) return
-        Images.load(picture, logo, look.of(380), urgent = true, look = SearchLook.lightLogo, failed = { name.visibility = VISIBLE }) { name.visibility = INVISIBLE }
+        val url = listOfNotNull(picture, orElse).firstOrNull { it !in missing }
+        if (url == null) { asked = null; logo.tag = null; logo.setImageDrawable(null); name.visibility = VISIBLE; return }
+        if (url == asked) return
+        asked = url
+        Images.load(url, logo, look.of(SearchLook.LOGO_W), urgent = true, look = SearchLook.lightLogo, failed = { missing += url; title(title, picture, orElse) }) { name.visibility = INVISIBLE }
     }
 
     fun facts(certificate: String?, facts: List<String>, genres: List<String>, ratings: List<Pair<String, String>>) =

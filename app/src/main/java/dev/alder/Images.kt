@@ -69,7 +69,11 @@ object Images {
         into.setImageDrawable(null)
         val key = key(url, widthPx, look)
         cache(widthPx).get(key)?.let { into.setImageBitmap(it); done?.invoke(); return }
-        if (look == null) copy(url)?.let(into::setImageBitmap) // from another page, in another size
+        copy(url, look)?.let { // from another page, in another size
+            into.setImageBitmap(it)
+            if (look == null && serves(it.width, widthPx)) { done?.invoke(); return }
+            if (look?.name == LOGO) done?.invoke() // so that the title in words doesn't show through it
+        }
         (if (urgent) urgentPool else pool).execute {
             if (into.tag != url) return@execute // the view moved on (scrolled away, another title) while this waited
             val bitmap = bitmap(url, widthPx, look)
@@ -108,8 +112,9 @@ object Images {
         cache(widthPx).get(key)?.let { return it }
         val mine = FutureTask {
             runCatching {
-                val bytes = Http.bytes(sized(url, widthPx))
-                if (look == null) decode(bytes, widthPx) else decode(bytes, widthPx, Bitmap.Config.ARGB_8888)?.let(look.paint)
+                val copy = copy(url)?.takeIf { it.width >= minOf(widthPx, SHARP) }
+                if (look == null) copy?.takeIf { serves(it.width, widthPx) } ?: decode(Http.bytes(sized(url, widthPx)), widthPx)
+                else (copy?.copy(Bitmap.Config.ARGB_8888, false) ?: decode(Http.bytes(sized(url, widthPx)), widthPx, Bitmap.Config.ARGB_8888)?.also { if (widthPx > SHARP) leave(url, look, it) })?.let(look.paint)
             }.getOrNull()?.also { cache(widthPx).put(key, it); remember(url, look, it) }
         }
         val task = inFlight.putIfAbsent(key, mine) ?: mine
@@ -135,17 +140,27 @@ object Images {
 
     /**
      * The largest copy of the picture at [url] that's in memory now, whatever page it was fetched for: something to show
-     * until the right one is there. Never one that something was painted into, or that was blurred for a reason.
+     * until the right one is there. Never one that something was painted into, or that was blurred for a reason. A [look]
+     * that only makes a logo light has copies of its own.
      */
-    fun copy(url: String): Bitmap? = copies[smallImageUrl(url)]?.get()
+    fun copy(url: String, look: Look? = null): Bitmap? = kind(look)?.let { copies[smallImageUrl(url) + it]?.get() }
+
+    private fun kind(look: Look?) = when (look?.name) { null, "plain" -> ""; LOGO -> "#$LOGO"; else -> null }
 
     private val copies = ConcurrentHashMap<String, WeakReference<Bitmap>>() // by the address of the smallest one
 
     private fun remember(url: String, look: Look?, bitmap: Bitmap) {
-        if (look != null && look.name != "plain") return
+        val name = smallImageUrl(url) + (kind(look) ?: return)
         if (copies.size > 2_000) copies.values.removeAll { it.get() == null }
-        val name = smallImageUrl(url)
         if ((copies[name]?.get()?.width ?: 0) < bitmap.width) copies[name] = WeakReference(bitmap)
+    }
+
+    /** A wide picture that a page paints over would be lost for the next page: a small copy of it stays. */
+    private fun leave(url: String, look: Look, src: Bitmap) {
+        if (kind(look) != null || copy(url) != null) return
+        val small = Bitmap.createScaledBitmap(src, LEFT, maxOf(1, LEFT * src.height / src.width), true)
+        if (small === src) return
+        small.toGpu().let { cards.put(key(url, LEFT), it); remember(url, null, it) }
     }
 
     /** Has [url] downloaded for a page that may come next, without the memory that a decoded picture takes. */
@@ -233,7 +248,13 @@ private val metahub = Regex("""(images\.metahub\.space/(?:poster|background)/)(s
 
 internal fun sharpImageUrl(url: String) = url.replace(metahub, "$1large/")
 
-private const val TINY_PX = 150
+/** Whether a copy [has] px wide is as good as one made for [wanted] px: not smaller, and not so large that it flickers when it's shrunk. */
+internal fun serves(has: Int, wanted: Int) = has >= minOf(wanted, SHARP) && has <= 2 * wanted
+
+private const val SHARP = 1_280 // px: as wide as TMDB's pictures are asked for at most
+private const val LEFT = 640 // px: the copy of a wide picture that stays when a page paints over it
+internal const val LOGO = "light-logo"
+private const val TINY_PX = 300 // as wide as the smallest copies are
 private val anyTmdb = Regex("""(image\.tmdb\.org/t/p/)(original|w1280|w780|w500)/""")
 private val anyMetahub = Regex("""(images\.metahub\.space/(?:poster|background)/)(small|medium|large)/""")
 

@@ -68,7 +68,7 @@ internal class StoryPage(look: SearchLook, name: String, logo: String?, onUp: ()
         addView(title, LayoutParams(look.of(700), look.of(40)).apply { leftMargin = inset; topMargin = look.of(FIRST_LINE - 20) })
         // The name in plain words, in the colour of the logo, which is here already: the title's page shows it at this size.
         val its = ImageView(look.screen)
-        Images.load(logo, its, look.of(380), look = SearchLook.lightLogo) {
+        Images.load(logo, its, look.of(SearchLook.LOGO_W), look = SearchLook.lightLogo) {
             val bitmap = (its.drawable as? BitmapDrawable)?.bitmap ?: return@load
             look.screen.background({ samplePixels(bitmap, 64, 32)?.let(::logoColor) }) { found -> found.getOrNull()?.let(title::setTextColor) }
         }
@@ -127,14 +127,15 @@ internal class StoryPage(look: SearchLook, name: String, logo: String?, onUp: ()
         }
     }
 
-    /** The picture behind it, loaded when the page is first opened. */
+    /** The picture behind it, out of focus: the one that the title's page shows as this one opens. */
     fun light(url: String?) {
         if (url == null || url == picture) return
         picture = url
         art.animate().cancel()
-        art.alpha = 0f
-        Images.load(url, art, look.width, look = SceneArt.story(look.width, look.height)) {
-            art.animate().alpha(1f).setDuration(SearchLook.GLIDE_MS).start()
+        val there = Images.cached(url, SceneArt.SOFT_W, SceneArt.story)
+        art.alpha = if (there) 1f else 0f
+        Images.load(url, art, SceneArt.SOFT_W, urgent = true, look = SceneArt.story) {
+            if (!there) art.animate().alpha(1f).setDuration(SearchLook.GLIDE_MS).start()
             above.tint(glow)
             onLight?.invoke()
         }

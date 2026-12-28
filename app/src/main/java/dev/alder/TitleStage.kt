@@ -66,7 +66,7 @@ internal abstract class Stage(protected val look: SearchLook) : FrameLayout(look
  * clock moves to its middle, at the right.
  */
 @SuppressLint("ViewConstructor")
-internal abstract class TitleStage(look: SearchLook, protected val art: String?, name: String? = null, logo: String? = null) : Stage(look) {
+internal abstract class TitleStage(look: SearchLook, protected var art: String?, name: String? = null, logo: String? = null) : Stage(look) {
     override val firstLine = if (name == null) FIRST_LINE else HEAD / 2
     protected val inset = look.of(48)
     protected val head = look.of(HEAD)
@@ -91,7 +91,7 @@ internal abstract class TitleStage(look: SearchLook, protected val art: String?,
         bar.addView(words, LayoutParams(look.of(600), -1).apply { leftMargin = inset })
         val picture = LogoView(look.screen, middle = true)
         bar.addView(picture, LayoutParams(look.of(230), look.of(LOGO_H), Gravity.CENTER_VERTICAL).apply { leftMargin = inset })
-        Images.load(logo, picture, look.of(230), urgent = true, look = SearchLook.lightLogo, failed = { words.visibility = VISIBLE })
+        Images.load(logo, picture, look.of(SearchLook.LOGO_W), urgent = true, look = SearchLook.lightLogo, failed = { words.visibility = VISIBLE })
     }
 
     private fun scene() = ImageView(look.screen).apply {
@@ -107,13 +107,23 @@ internal abstract class TitleStage(look: SearchLook, protected val art: String?,
         postDelayed(change, 120)
     }
 
-    private val change = Runnable {
+    /** The page opens over [url], the picture that the title's page shows: it's there from the first moment, out of focus. */
+    fun behind(url: String?) {
+        art = url ?: return
+        if (wanted != null && now.drawable != null && this !is SeasonRows) return // it shows what the remote is on
+        wanted = url
+        removeCallbacks(change)
+        change.run()
+        if (Images.cached(url, SceneArt.SOFT_W, Images.blurred)) { now.animate().cancel(); now.alpha = .5f; before.setImageDrawable(null) }
+    }
+
+    private val change: Runnable = Runnable {
         val url = wanted ?: return@Runnable
         if (url == now.tag) return@Runnable
         now.animate().cancel()
         if (now.drawable != null) { before.setImageDrawable(now.drawable); before.alpha = now.alpha }
         now.alpha = 0f
-        Images.load(url, now, 480, orElse = art, look = Images.blurred) {
+        Images.load(url, now, SceneArt.SOFT_W, orElse = art, look = Images.blurred) {
             now.animate().alpha(.5f).setDuration(Screen.ART_MS).setInterpolator(Screen.EASE_OUT)
                 .withEndAction { before.setImageDrawable(null) }.start()
         }
