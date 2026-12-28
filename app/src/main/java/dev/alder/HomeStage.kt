@@ -247,7 +247,7 @@ internal class HomeStage(look: SearchLook, private val host: HomeHost, clock: So
 
     /** Shows the line at the top, unless a long name of an app needs its place. */
     private fun greet() {
-        val line = greeting ?: return
+        val line = items.getOrNull(at)?.fresh?.let(look.screen::newAloud) ?: greeting ?: return
         val free = !dial.on || dial.reach > look.left + ink.measureText(line).coerceAtMost(look.of(478).toFloat()) + look.of(12)
         write(title, line.takeIf { free })
     }
@@ -265,6 +265,9 @@ internal class HomeStage(look: SearchLook, private val host: HomeHost, clock: So
     }
 
     val titles get() = items
+
+    /** Titles that come in behind the first one wouldn't move anything under the remote. */
+    val calm get() = at == 0 || part != Part.CONTINUE
 
     /** The marks for new episodes, after their rule changed or a title's details came in. */
     fun badges() = shelf.each { it.refresh() }
@@ -525,7 +528,7 @@ internal class HomeStage(look: SearchLook, private val host: HomeHost, clock: So
             if (!view.text.contentEquals(title)) view.text = title
             val out = away.coerceIn(0f, 1f)
             view.translationX = look.left - room + (room - look.of(2)) * out
-            view.translationY = nameAt(away, middle.toFloat(), look.of(515).toFloat(), look.height.toFloat()) - look.of(LINE) / 2
+            view.translationY = nameAt(away, middle.toFloat(), look.of(FOOT_LINE).toFloat(), look.height.toFloat()) - look.of(LINE) / 2
             arrow?.alpha = (out * Color.alpha(QUIET)).roundToInt()
         }
     }
@@ -615,7 +618,7 @@ internal class HomeStage(look: SearchLook, private val host: HomeHost, clock: So
         val words = when {
             part == Part.APPS -> dial.said
             item == null -> greeting
-            else -> listOf(item.name, if (tall) host.facts(item, GENRES) else host.place(item)).filter { it.isNotEmpty() }.joinToString(", ")
+            else -> listOf(item.name, item.fresh?.let(look.screen::newOf).orEmpty(), if (tall) host.facts(item, GENRES) else host.place(item)).filter { it.isNotEmpty() }.joinToString(", ")
         }
         speak(words.orEmpty())
     }
@@ -907,8 +910,11 @@ internal class HomeStage(look: SearchLook, private val host: HomeHost, clock: So
         fun show(list: List<Item>) {
             val old = tickets.associateBy { it.item.id }
             tickets = list.map { item -> old[item.id]?.takeIf { it.item === item } ?: Ticket(item).also { new -> old[item.id]?.let(new::follow) } }
-            for (ticket in old.values) if (ticket !in tickets) { removeView(ticket); letGo(ticket) }
-            for (ticket in tickets) if (ticket.parent == null) addView(ticket, LayoutParams(look.of(OPEN), look.of(POSTER_H)))
+            for (ticket in old.values) if (ticket !in tickets) { removeView(ticket); ticket.sign?.let(::removeView); letGo(ticket) }
+            for (ticket in tickets) if (ticket.parent == null) {
+                addView(ticket, LayoutParams(look.of(OPEN), look.of(POSTER_H)))
+                ticket.sign?.let { addView(it, LayoutParams(look.of(SIGN_W), look.of(LINE)).apply { topMargin = look.of(FOOT_LINE - SHELF_TOP) - look.of(LINE) / 2 }) }
+            }
         }
 
         fun each(run: (Ticket) -> Unit) = tickets.forEach(run)
@@ -921,7 +927,7 @@ internal class HomeStage(look: SearchLook, private val host: HomeHost, clock: So
             var changed = false
             tickets.forEachIndexed { i, ticket ->
                 val here = i == at
-                changed = ticket.aim((before + i * step - shift + if (i > at) open - look.of(POSTER_W) else 0).toFloat(), if (here) 1f else 0f, if (here && part != Part.APPS && this@HomeStage.isFocused) 1f else 0f) || changed
+                changed = ticket.aim((before + i * step - shift + if (i > at) open - look.of(POSTER_W) else 0).toFloat(), if (here) 1f else 0f, if (here && part != Part.APPS && this@HomeStage.isFocused) 1f else 0f, if (i > at) 1f else 0f) || changed
                 ticket.near(i in first - 1..first + ON_SCREEN)
                 ticket.picture(i in at - 1..at + 1)
             }
@@ -941,13 +947,13 @@ internal class HomeStage(look: SearchLook, private val host: HomeHost, clock: So
 
     /** A title on the shelf: a poster, or with the remote on it as wide as a ticket, with where the viewer stopped. */
     private inner class Ticket(val item: Item) : FrameLayout(look.screen) {
-        private val x = Slide(); private val open = Slide(); private val lit = Slide()
+        private val x = Slide(); private val open = Slide(); private val lit = Slide(); private val told = Slide()
         private var placed = false
         private var loaded = false
         private var edge = look.of(POSTER_W)
         private val poster = ImageView(look.screen).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
         private val name = look.words(item.name, 11).apply { gravity = Gravity.CENTER; setPadding(look.of(6), 0, look.of(6), 0); maxLines = 5; ellipsize = TextUtils.TruncateAt.END }
-        private val go = look.oneLine(look.screen.getString(if (item.resumeAt > 0) R.string.action_resume else R.string.action_play), 19).apply { letterSpacing = -.02f; gravity = Gravity.CENTER_VERTICAL }
+        private val go = look.oneLine(item.fresh?.let(look.screen::newOf) ?: look.screen.getString(if (item.resumeAt > 0) R.string.action_resume else R.string.action_play), 19).apply { letterSpacing = -.02f; gravity = Gravity.CENTER_VERTICAL }
         private val icon = look.screen.getDrawable(R.drawable.ic_play)?.mutate()?.apply { setTint(SearchLook.LIGHT); setBounds(0, 0, look.of(21), look.of(21)) }
         private val place = look.oneLine("", 14).apply { gravity = Gravity.CENTER_VERTICAL }
         private val state = look.oneLine("", 14).apply { gravity = Gravity.CENTER_VERTICAL }
@@ -960,6 +966,9 @@ internal class HomeStage(look: SearchLook, private val host: HomeHost, clock: So
         private val said = FrameLayout(look.screen)
         private val small = Done()
         private val badge = look.oneLine("", 11, SearchLook.WARM).apply { gravity = Gravity.CENTER; background = look.face(0xE60B0A09.toInt(), 9); setPadding(look.of(5), 0, look.of(5), 0); minWidth = look.of(18); visibility = GONE }
+
+        /** Below the poster of a show with new episodes, on the line of the next page's name, which the open ticket is above. */
+        val sign = item.fresh?.let { look.oneLine(look.screen.newInShort(it), 12, SearchLook.WARM).apply { letterSpacing = -.02f; gravity = Gravity.CENTER; alpha = 0f } }
 
         init {
             outlineProvider = object : ViewOutlineProvider() {
@@ -992,15 +1001,16 @@ internal class HomeStage(look: SearchLook, private val host: HomeHost, clock: So
         }
 
         /** Takes the place of the one that showed the same title. */
-        fun follow(old: Ticket) { own = old.own; placed = true; x.now = old.x.now; open.now = old.open.now; lit.now = old.lit.now }
+        fun follow(old: Ticket) { own = old.own; placed = true; x.now = old.x.now; open.now = old.open.now; lit.now = old.lit.now; told.now = old.told.now; paint() }
 
         fun refresh() {
             place.text = host.place(item)
-            state.text = item.timeLeft ?: if (item.nextEpisodePending || item.type == "series")
+            state.text = item.fresh?.let(look.screen::outSince) ?: item.timeLeft ?: if (item.nextEpisodePending || item.type == "series")
                 listOfNotNull(look.screen.getString(R.string.player_next_episode), host.length(item)).joinToString(Screen.DOT) else ""
             if (pictured != null) picture(true)
-            badge.text = if (item.newEpisodeCount > 0) "${item.newEpisodeCount}" else ""
-            badge.visibility = if (item.newEpisodeCount > 0) VISIBLE else GONE
+            val new = if (item.fresh == null) item.newEpisodeCount else 0 // that one has words for it
+            badge.text = if (new > 0) "$new" else ""
+            badge.visibility = if (new > 0) VISIBLE else GONE
             if (loaded && poster.drawable == null) { loaded = false; near(true) }
         }
 
@@ -1027,17 +1037,18 @@ internal class HomeStage(look: SearchLook, private val host: HomeHost, clock: So
             Images.load(url, still, look.of(OPEN - POSTER_W), orElse = item.art) { still.animate().alpha(1f).setDuration(200).start() }
         }
 
-        /** Where to be, how far open and how light; whether that's anything new. */
-        fun aim(to: Float, wide: Float, light: Float): Boolean {
-            val changed = !placed || x.aimed != to || open.aimed != wide || lit.aimed != light
-            x.aim(to, !placed); open.aim(wide, !placed); lit.aim(light, !placed)
+        /** Where to be, how far open and how light, and whether its [sign] shows; whether that's anything new. */
+        fun aim(to: Float, wide: Float, light: Float, signed: Float): Boolean {
+            val changed = !placed || x.aimed != to || open.aimed != wide || lit.aimed != light || told.aimed != signed
+            x.aim(to, !placed); open.aim(wide, !placed); lit.aim(light, !placed); told.aim(signed, !placed)
             placed = true
             return changed
         }
 
         fun step(t: Float) {
-            x.step(t); open.step(t); lit.step(t)
+            x.step(t); open.step(t); lit.step(t); told.step(t)
             translationX = x.now
+            sign?.let { it.translationX = x.now - look.of(SIGN_W - POSTER_W) / 2f; it.alpha = told.now }
             visibility = if (x.now + look.of(OPEN) < 0 || x.now > look.width) INVISIBLE else VISIBLE
             val wide = (look.of(POSTER_W) + (look.of(OPEN) - look.of(POSTER_W)) * open.now).roundToInt()
             if (wide != edge) { edge = wide; invalidateOutline() }
@@ -1179,7 +1190,9 @@ internal class HomeStage(look: SearchLook, private val host: HomeHost, clock: So
         private const val RING = 2
         private const val DIM = .5f
         private const val SHELF_TOP = 384
-        private const val SHELF_ROOM = 112
+        private const val SHELF_ROOM = 150 // with the words below the posters
+        private const val FOOT_LINE = 515 // the middle of the line at the foot of a page
+        private const val SIGN_W = 80
         private const val LOGO_W = 300
         private const val OUT_MS = 110L
         private const val HURRY_MS = 900L

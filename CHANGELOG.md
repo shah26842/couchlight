@@ -16,6 +16,22 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
+## 2.63
+
+### New
+
+- **New episodes on Home.** When a show you follow has a new season or new episodes, it's back in **Continue Watching**, right behind the title you watched last. The three newest are up front. To put one off, hold OK and choose **Hide until the next season**.
+
+### Easier to use
+
+- **Popular and trending.** What's trending was hidden far behind the popular titles. Now the two take turns in one row, each title once.
+- **Not for me means gone.** A movie or show you mark **Not for me** leaves **Continue Watching** too. Undo it, and you go on where you stopped.
+- **Hidden titles come along.** What you hide from **Continue Watching** is saved in your account now. A new TV hides it too, and **Settings › Profile › Hidden from Continue Watching** can still put it back.
+
+### Fixes
+
+- **Steady colors on Home.** The open card keeps the color of its poster when the row around it changes.
+
 ## 2.62
 
 ### Easier to use

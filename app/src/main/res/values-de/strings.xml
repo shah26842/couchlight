@@ -91,6 +91,21 @@
     <string name="library_going">Angefangen</string>
     <string name="library_new">Neue Folgen</string>
     <string name="library_new_one">Neu: %1$s</string>
+    <string name="fresh_season">Neue Staffel</string>
+    <string name="fresh_season_short">Neue Staffel</string>
+    <string name="fresh_one_short">Neu</string>
+    <string name="fresh_more_short">%1$d neue</string>
+    <string name="fresh_today">Seit heute da</string>
+    <string name="fresh_yesterday">Seit gestern da</string>
+    <string name="fresh_since_day">Seit %1$s da</string>
+    <string name="fresh_since_date">Seit %1$s da</string>
+    <string name="fresh_says_season">Staffel %1$d ist da.</string>
+    <string name="fresh_says_one">Eine neue Folge ist da.</string>
+    <string name="fresh_says_more">Neue Folgen sind da.</string>
+    <plurals name="fresh_episodes">
+        <item quantity="one">%1$d neue Folge</item>
+        <item quantity="other">%1$d neue Folgen</item>
+    </plurals>
     <string name="library_waiting">Noch nicht angefangen</string>
     <string name="library_watched">Gesehen</string>
     <string name="list_empty">Titel, die du mit + speicherst, erscheinen hier</string>
@@ -100,6 +115,7 @@
     <string name="check_connection">Prüfe die Verbindung und versuche es erneut.</string>
     <string name="action_choose_source">Quelle auswählen</string>
     <string name="action_remove_from_continue">Aus Weiterschauen entfernen</string>
+    <string name="action_hide_until_season">Bis zur nächsten Staffel ausblenden</string>
     <string name="remove_failed">Konnte nicht entfernt werden</string>
     <string name="action_hide_row">Reihe „%1$s“ ausblenden</string>
 
@@ -454,6 +470,10 @@
     <string-array name="home_titles_weekend">
         <item>Wochenende. Endlich.</item>
         <item>Heute hat es keine Eile.</item>
+    </string-array>
+    <string-array name="home_titles_new">
+        <item>Weiterschauen oder etwas Neues?</item>
+        <item>Etwas Neues ist auch da.</item>
     </string-array>
     <string-array name="speak_prompts">
         <item>Worauf hast du Lust?</item>

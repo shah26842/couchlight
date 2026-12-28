@@ -93,6 +93,22 @@
     <string name="library_going">In corso</string>
     <string name="library_new">Nuovi episodi</string>
     <string name="library_new_one">Nuovo: %1$s</string>
+    <string name="fresh_season">Nuova stagione</string>
+    <string name="fresh_season_short">Novità</string>
+    <string name="fresh_one_short">Nuovo</string>
+    <string name="fresh_more_short">%1$d nuovi</string>
+    <string name="fresh_today">Uscito oggi</string>
+    <string name="fresh_yesterday">Uscito ieri</string>
+    <string name="fresh_since_day">Da %1$s</string>
+    <string name="fresh_since_date">Dal %1$s</string>
+    <string name="fresh_says_season">La stagione %1$d è arrivata.</string>
+    <string name="fresh_says_one">È uscito un nuovo episodio.</string>
+    <string name="fresh_says_more">Sono usciti nuovi episodi.</string>
+    <plurals name="fresh_episodes">
+        <item quantity="one">%1$d nuovo episodio</item>
+        <item quantity="many">%1$d nuovi episodi</item>
+        <item quantity="other">%1$d nuovi episodi</item>
+    </plurals>
     <string name="library_waiting">Da iniziare</string>
     <string name="library_watched">Visti</string>
     <string name="list_empty">I titoli che salvi con + compaiono qui</string>
@@ -102,6 +118,7 @@
     <string name="check_connection">Controlla la connessione e riprova.</string>
     <string name="action_choose_source">Scegli una fonte</string>
     <string name="action_remove_from_continue">Rimuovi da Continua a guardare</string>
+    <string name="action_hide_until_season">Nascondi fino alla prossima stagione</string>
     <string name="remove_failed">Impossibile rimuoverlo</string>
     <string name="action_hide_row">Nascondi la riga «%1$s»</string>
 
@@ -460,6 +477,10 @@
     <string-array name="home_titles_weekend">
         <item>È il weekend. Finalmente.</item>
         <item>Oggi non c’è fretta.</item>
+    </string-array>
+    <string-array name="home_titles_new">
+        <item>Riprendiamo, o qualcosa di nuovo?</item>
+        <item>C’è anche qualcosa di nuovo.</item>
     </string-array>
     <string-array name="speak_prompts">
         <item>Che cosa hai voglia di vedere?</item>

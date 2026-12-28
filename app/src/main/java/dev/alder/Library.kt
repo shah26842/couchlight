@@ -22,10 +22,11 @@ object Library {
     private const val WATCHED = 0.7 // stremio-core WATCHED_THRESHOLD_COEF: watched this much, it counts as seen
     private const val CREDITS = 0.9 // CREDITS_THRESHOLD_COEF: stopped past this, it's finished
 
+    /** What to go on with, the last watched first. A title that's "Not for me" isn't there; where it stopped is kept, so undoing that brings it back. */
     fun continueWatching(
         items: List<JSONObject>,
         unreleased: (JSONObject, String) -> Boolean = { _, _ -> false },
-    ): List<JSONObject> = items
+    ): List<JSONObject> = notForMe(items).let { not -> items.filter { it.optString("_id") !in not } }
         .filter { it.optString("type") != "other" && (!it.optBoolean("removed") || it.optBoolean("temp")) }
         .filter {
             val videoId = savedVideoId(it)
@@ -64,7 +65,7 @@ object Library {
 
     /**
      * "Not for me" takes a title out of the library, and taking that mark away puts a watched one back. Its history
-     * and its place in Continue Watching stay. Returns whether anything changed.
+     * stays, and with the mark it isn't in [continueWatching]. Returns whether anything changed.
      */
     fun setDisliked(item: JSONObject, on: Boolean): Boolean {
         if (on != inList(item) || (!on && item.state.optInt("timesWatched") == 0)) return false
@@ -154,9 +155,9 @@ object Library {
         }
     }
 
-    /** The first episode that's out and wasn't watched. */
-    fun firstLeft(item: JSONObject, videos: List<Video>, isAired: (String?) -> Boolean): Video? =
-        watched(item, videos).let { seen -> airedEpisodes(videos, isAired).firstOrNull { it.id !in seen } }
+    /** The episodes that are out and weren't watched. */
+    fun left(item: JSONObject, videos: List<Video>, isAired: (String?) -> Boolean): List<Video> =
+        watched(item, videos).let { seen -> airedEpisodes(videos, isAired).filter { it.id !in seen } }
 
     /** Every episode that's out, specials aside. */
     fun airedEpisodes(videos: List<Video>, isAired: (String?) -> Boolean): List<Video> =
@@ -176,12 +177,13 @@ object Library {
     }
 
     /**
-     * Likes and "Not for me" have no place in Stremio's own library, so each mark is a hidden item of its own beside the
+     * Likes, "Not for me" and what's hidden from Continue Watching have no place in Stremio's own library, so each mark is a hidden item of its own beside the
      * title's: its id is one of these, the type and the title's id, and flaggedWatched says whether the mark is on. Type
      * "other" keeps it out of every list in Stremio's apps, and it syncs like the rest, so the picks can use it.
      */
     private const val NOT_FOR_ME = "couchlight:not-for-me:"
     private const val LIKED = "couchlight:liked:"
+    private const val HIDDEN = "couchlight:hidden:"
 
     fun notForMeId(type: String, id: String) = "$NOT_FOR_ME$type:$id"
     fun likedId(type: String, id: String) = "$LIKED$type:$id"
@@ -194,6 +196,45 @@ object Library {
 
     private fun markedTitle(kind: String, id: String) = id.takeIf { it.startsWith(kind) }
         ?.removePrefix(kind)?.let { it.substringBefore(':') to it.substringAfter(':') }
+
+    /** The same for a title that's hidden from Continue Watching. */
+    fun hiddenTitle(id: String): Pair<String, String>? = markedTitle(HIDDEN, id)
+
+    /**
+     * Says in the account that a title is hidden from Continue Watching, or not any more (![on]), so another TV knows it
+     * too. [hidden] is as [Settings.hidden] keeps it; Stremio's items have a place for each of its values.
+     */
+    fun hiddenItem(type: String, id: String, hidden: JSONObject, on: Boolean): JSONObject =
+        newItem("$HIDDEN$type:$id", "other", hidden.optString("name"), null).also { item ->
+            setMark(item, on)
+            item.state.put("timeOffset", hidden.optLong("timeOffset")).put("lastWatched", hidden.text("watched") ?: JSONObject.NULL)
+                .put("video_id", if (hidden.has("season")) "$id:${hidden.optInt("season")}" else JSONObject.NULL)
+        }
+
+    /**
+     * The titles hidden from Continue Watching: what the account's [items] say, and of [here], which this TV knows, the ones
+     * that the account has never heard of. The second list is those, to be saved there.
+     */
+    fun hidden(items: List<JSONObject>, here: JSONObject): Pair<JSONObject, List<JSONObject>> {
+        val all = JSONObject()
+        val known = HashSet<String>()
+        for (item in items) {
+            val (type, id) = hiddenTitle(item.optString("_id")) ?: continue
+            known += id
+            if (item.state.optInt("flaggedWatched") == 0) continue
+            val entry = JSONObject().put("name", item.optString("name")).put("type", type).put("timeOffset", item.state.optLong("timeOffset"))
+            item.state.text("video_id")?.substringAfterLast(':')?.toIntOrNull()
+                ?.let { entry.put("season", it).put("watched", item.state.text("lastWatched").orEmpty()) }
+            all.put(id, entry)
+        }
+        val types = items.associate { it.optString("_id") to it.optString("type") }
+        val unsaved = here.keys().asSequence().filter { it !in known }.toList().mapNotNull { id ->
+            val entry = here.getJSONObject(id)
+            all.put(id, entry)
+            types[id]?.let { hiddenItem(it, id, entry, true) }
+        }
+        return all to unsaved
+    }
 
     fun setMark(mark: JSONObject, on: Boolean) {
         mark.put("type", "other").put("removed", true).put("temp", true)

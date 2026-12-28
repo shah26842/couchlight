@@ -214,7 +214,7 @@ class SayingTest {
         assertEquals(Stand.WATCHED, stand(show(listOf(1, 2, 3, 4))))
         // Everything was watched there was, and then two more came.
         assertEquals(Stand.NEW, stand(show(listOf(1, 2), last = "2026-02-10T00:00:00.000Z")))
-        assertEquals("tt1:1:3", Library.firstLeft(show(listOf(1, 2)), episodes) { true }?.id)
+        assertEquals("tt1:1:3", Library.left(show(listOf(1, 2)), episodes) { true }.first().id)
     }
 
     @Test fun withoutItsEpisodesAShowsHistoryDecides() {
@@ -229,7 +229,7 @@ class SayingTest {
         val march = { released: String? -> released.orEmpty() < "2026-03-15" }
         val entry = show(listOf(1, 2), last = "2026-02-10T00:00:00.000Z")
         val gist = Gist.from(JSONObject(Gist.of(entry, details, 5, march).json().toString()))!!
-        assertEquals(listOf(Stand.NEW, "2026", listOf("Drama", "Crime"), 1, "8.1", 1 to 3, false, 5L), gist.run { listOf(stand, year, genres, seasons, rating, next, seen, read) })
+        assertEquals(listOf(Stand.NEW, "2026", listOf("Drama", "Crime"), 1, "8.1", "tt1:1:3", false, 5L), gist.run { listOf(stand, year, genres, seasons, rating, fresh?.videoId, seen, read) })
         assertTrue(gist.fits(show(listOf(1, 2), last = "2026-02-10T00:00:00.000Z"), march))
         assertFalse(gist.fits(show(listOf(1, 2, 3), last = "2026-02-10T00:00:00.000Z"), march)) // one more was watched
         assertFalse(gist.fits(entry) { true }) // the next episode came out
@@ -255,9 +255,10 @@ class SayingTest {
 
     @Test fun aShowThatGoesOnIsLookedUpMoreOften() {
         val day = 24 * 3600_000L
-        fun old(year: String, days: Int, type: String = "series") = Gist(Stand.GOING, year = year, read = 1).old(Library.newItem("tt1", type, "", null), days * day)
+        fun old(year: String, days: Int, type: String = "series", stand: Stand = Stand.WATCHED) = Gist(stand, year = year, read = 1).old(Library.newItem("tt1", type, "", null), days * day)
         assertTrue(old("2026", 1))
-        assertFalse(old("2008–2013", 1)); assertTrue(old("2008–2013", 8))
+        assertTrue("add-ons call a show over between two seasons too", old("2008–2013", 2))
+        assertFalse(old("2008–2013", 2, stand = Stand.WAITING)); assertTrue(old("2008–2013", 8, stand = Stand.WAITING))
         assertFalse(old("1999", 8, "movie"))
     }
 

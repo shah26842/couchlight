@@ -18,7 +18,8 @@ import java.util.concurrent.Executors
  * The first sync copies the whole library; each later one, every save and every library load send what is newer. Saves
  * wait on the TV until the database takes them, and never hold up or fail Stremio's. Nothing is ever deleted there.
  *
- * users/{uid}/titles/{id} is a title with its whole library item; users/{uid}/marks/{id} is liked, disliked or none.
+ * users/{uid}/titles/{id} is a title with its whole library item; users/{uid}/marks/{id} is liked, disliked or none;
+ * users/{uid}/hidden/{id} says whether a title is hidden from Continue Watching, with our whole item about that.
  */
 internal object OwnDatabase {
     private const val OURS = "couchlight:" // our own hidden library items: not titles
@@ -240,7 +241,7 @@ internal object OwnDatabase {
 
     private fun stored(authKey: String): JSONObject {
         val found = JSONObject()
-        for (kind in listOf("titles", "marks")) {
+        for (kind in listOf("titles", "marks", "hidden")) {
             var page = ""
             do {
                 val answer = answer(Http.get("${hosts.database}/v1/${home(authKey)}$kind?pageSize=300&mask.fieldPaths=modified&pageToken=" +
@@ -291,6 +292,10 @@ internal object OwnDatabase {
         }
         Library.likedTitle(id)?.let { (type, title) ->
             return mark(title, item.optString("name"), type, if (on) "liked" else "none", item.optString("_mtime"))
+        }
+        Library.hiddenTitle(id)?.let { (type, title) ->
+            return "hidden/" + documentId(title) to JSONObject().put("name", string(item.optString("name"))).put("type", string(type))
+                .put("hidden", JSONObject().put("booleanValue", on)).put("modified", string(item.optString("_mtime"))).put("item", string(item.toString()))
         }
         if (id.isEmpty() || id.startsWith(OURS)) return null
         return "titles/" + documentId(id) to JSONObject()

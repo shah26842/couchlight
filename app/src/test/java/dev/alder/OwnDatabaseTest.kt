@@ -92,12 +92,14 @@ class OwnDatabaseTest {
         OwnDatabase.signIn("mine", "me@example.com", "secret", "public")
         val mark = Library.newItem(Library.notForMeId("series", "tt2"), "other", "A Show", null).also { Library.setMark(it, true) }
         val like = Library.newItem(Library.likedId("movie", "tt3"), "other", "A Film", null).also { Library.setMark(it, true) }
-        OwnDatabase.queue("mine", listOf(film(), mark, like))
+        val hidden = Library.hiddenItem("series", "tt4", JSONObject().put("name", "A Show").put("timeOffset", 5L), true)
+        OwnDatabase.queue("mine", listOf(film(), mark, like, hidden))
         OwnDatabase.send("mine")
         val request = commits().single()
         assertEquals("Bearer $ID_1", request.signedAs)
         val writes = written(request)
-        assertEquals(setOf("titles/tt1", "marks/tt2", "marks/tt3"), writes.keys)
+        assertEquals(setOf("titles/tt1", "marks/tt2", "marks/tt3", "hidden/tt4"), writes.keys)
+        assertTrue(writes.getValue("hidden/tt4").getJSONObject("hidden").getBoolean("booleanValue"))
         assertEquals("2", writes.getValue("titles/tt1").getJSONObject("timesWatched").getString("integerValue"))
         assertEquals("tt1", JSONObject(writes.getValue("titles/tt1").getJSONObject("item").getString("stringValue")).getString("_id"))
         assertEquals("liked", writes.getValue("marks/tt3").getJSONObject("mark").getString("stringValue"))

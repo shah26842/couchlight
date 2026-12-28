@@ -94,6 +94,21 @@
     <string name="library_going">Going on</string>
     <string name="library_new">New episodes</string>
     <string name="library_new_one">New: %1$s</string>
+    <string name="fresh_season">New season</string>
+    <string name="fresh_season_short">New season</string>
+    <string name="fresh_one_short">New</string>
+    <string name="fresh_more_short">%1$d new</string>
+    <string name="fresh_today">Out today</string>
+    <string name="fresh_yesterday">Out yesterday</string>
+    <string name="fresh_since_day">Out since %1$s</string>
+    <string name="fresh_since_date">Out since %1$s</string>
+    <string name="fresh_says_season">Season %1$d is here.</string>
+    <string name="fresh_says_one">A new episode is out.</string>
+    <string name="fresh_says_more">New episodes are out.</string>
+    <plurals name="fresh_episodes">
+        <item quantity="one">%1$d new episode</item>
+        <item quantity="other">%1$d new episodes</item>
+    </plurals>
     <string name="library_waiting">Not started yet</string>
     <string name="library_watched">Watched</string>
     <string name="list_empty">Titles you save with + appear here</string>
@@ -103,6 +118,7 @@
     <string name="check_connection">Check the connection and try again.</string>
     <string name="action_choose_source">Choose a source</string>
     <string name="action_remove_from_continue">Remove from Continue Watching</string>
+    <string name="action_hide_until_season">Hide until the next season</string>
     <string name="remove_failed">Couldn\'t remove it</string>
     <string name="action_hide_row">Hide row \"%1$s\"</string>
 
@@ -464,6 +480,10 @@
     <string-array name="home_titles_weekend">
         <item>It’s the weekend. Finally.</item>
         <item>No rush today.</item>
+    </string-array>
+    <string-array name="home_titles_new">
+        <item>Back to it, or something new?</item>
+        <item>There’s something new, too.</item>
     </string-array>
     <string-array name="speak_prompts">
         <item>What are you in the mood for?</item>

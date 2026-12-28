@@ -93,6 +93,22 @@
     <string name="library_going">En cours</string>
     <string name="library_new">Nouveaux épisodes</string>
     <string name="library_new_one">Nouveau : %1$s</string>
+    <string name="fresh_season">Nouvelle saison</string>
+    <string name="fresh_season_short">Inédit</string>
+    <string name="fresh_one_short">Inédit</string>
+    <string name="fresh_more_short">%1$d inédits</string>
+    <string name="fresh_today">Sorti aujourd’hui</string>
+    <string name="fresh_yesterday">Sorti hier</string>
+    <string name="fresh_since_day">Depuis %1$s</string>
+    <string name="fresh_since_date">Depuis le %1$s</string>
+    <string name="fresh_says_season">La saison %1$d est là.</string>
+    <string name="fresh_says_one">Un nouvel épisode est là.</string>
+    <string name="fresh_says_more">De nouveaux épisodes sont là.</string>
+    <plurals name="fresh_episodes">
+        <item quantity="one">%1$d nouvel épisode</item>
+        <item quantity="many">%1$d nouveaux épisodes</item>
+        <item quantity="other">%1$d nouveaux épisodes</item>
+    </plurals>
     <string name="library_waiting">Pas encore commencés</string>
     <string name="library_watched">Vus</string>
     <string name="list_empty">Les titres que vous enregistrez avec + apparaissent ici</string>
@@ -102,6 +118,7 @@
     <string name="check_connection">Vérifiez la connexion et réessayez.</string>
     <string name="action_choose_source">Choisir une source</string>
     <string name="action_remove_from_continue">Retirer de Reprendre</string>
+    <string name="action_hide_until_season">Masquer jusqu’à la prochaine saison</string>
     <string name="remove_failed">Impossible de le retirer</string>
     <string name="action_hide_row">Masquer la rangée « %1$s »</string>
 
@@ -460,6 +477,10 @@
     <string-array name="home_titles_weekend">
         <item>C’est le week-end. Enfin.</item>
         <item>Rien ne presse aujourd’hui.</item>
+    </string-array>
+    <string-array name="home_titles_new">
+        <item>On reprend, ou du nouveau ?</item>
+        <item>Il y a aussi du nouveau.</item>
     </string-array>
     <string-array name="speak_prompts">
         <item>Vous avez envie de quoi ?</item>

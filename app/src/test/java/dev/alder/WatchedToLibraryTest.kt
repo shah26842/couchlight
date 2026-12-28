@@ -72,6 +72,37 @@ class WatchedToLibraryTest {
         assertFalse("not watched, so it doesn't go in", Library.setDisliked(film(), false))
     }
 
+    @Test fun `Not for me leaves Continue Watching, and undoing it brings back where it stopped`() {
+        for (title in listOf(film().put("_id", "tt1"), show().put("_id", "tt2"))) {
+            val id = title.optString("_id")
+            title.state.put("timeOffset", 600_000).put("duration", 3_000_000).put("video_id", if (id == "tt1") id else "$id:1:2")
+            Library.setInList(title, true)
+            val mark = Library.newItem(Library.notForMeId(title.optString("type"), id), "other", "", null)
+            fun ids() = Library.continueWatching(listOf(title, mark)).map { it.optString("_id") }
+            assertEquals(listOf(id), ids())
+            Library.setMark(mark, true); Library.setDisliked(title, true)
+            assertEquals(emptyList<String>(), ids())
+            assertFalse(Library.inList(title))
+            Library.setMark(mark, false); Library.setDisliked(title, false)
+            assertEquals(listOf(id), ids())
+            assertEquals(600_000L, title.state.optLong("timeOffset"))
+        }
+    }
+
+    @Test fun `once it isn't Not for me any more, watching puts it in`() {
+        val film = film(); val show = show()
+        for (title in listOf(film, show)) { Library.setDisliked(title, true); Library.setDisliked(title, false); assertFalse(Library.inList(title)) }
+        film.play("tt1", 0.4); show.play("tt2:1:1", 0.4)
+        assertFalse(Library.inList(film) || Library.inList(show))
+        film.play("tt1", 0.9); show.play("tt2:1:1", 0.9)
+        assertTrue(Library.inList(film) && Library.inList(show))
+        // Its first episode was watched while it still was: then it goes in as soon as it isn't.
+        val late = show().also { it.play("tt2:1:1", 0.9, disliked = true) }
+        assertFalse(Library.inList(late))
+        Library.setDisliked(late, false)
+        assertTrue(Library.inList(late))
+    }
+
     @Test fun `progress from before the library had loaded`() {
         fun merged(disliked: Boolean): JSONObject {
             val remote = film().put("_mtime", "2020-01-01T00:00:00.000Z")

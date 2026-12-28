@@ -50,8 +50,9 @@ object Settings {
     fun dub(c: Context) = prefs(c).getString(profileKey(c, "dub"), "").orEmpty()
     fun profileKey(c: Context, key: String) = "$key@${Profiles.active(c)?.id}"
     /**
-     * Titles this profile hid from Continue Watching on this TV: id to {name, timeOffset}, so Settings can put them
-     * back. ponytail: this TV only; titles hidden in Stremio elsewhere aren't listed.
+     * Titles this profile hid from Continue Watching: id to {name, type, timeOffset}, so Settings can put them back; with
+     * {season, watched} for a show that only had new episodes ([Fresh.hidden]). The account has them too ([Library.hidden]).
+     * ponytail: titles hidden in Stremio's own apps aren't listed.
      */
     fun hidden(c: Context) = runCatching { org.json.JSONObject(prefs(c).getString(profileKey(c, "hidden"), null)!!) }
         .getOrDefault(org.json.JSONObject())
@@ -748,9 +749,11 @@ class SettingsActivity : Screen() {
         choose(getString(R.string.hidden_continue), ids.map { all.getJSONObject(it).optString("name", it) }, getString(R.string.unhide_title_hint)) { i ->
             val id = ids[i]
             background({
+                val hidden = all.getJSONObject(id)
+                val offset = hidden.optLong("timeOffset") // none for a show that only had new episodes
                 val item = Stremio.library(key, listOf(id)).firstOrNull() ?: error("not in the library")
-                Library.unhide(item, all.getJSONObject(id).optLong("timeOffset"))
-                Stremio.saveLibrary(key, listOf(item))
+                if (offset > 0) Library.unhide(item, offset)
+                Stremio.saveLibrary(key, listOfNotNull(item.takeIf { offset > 0 }, Library.hiddenItem(item.optString("type"), id, hidden, false)))
             }) { result ->
                 result.fold({
                     all.remove(id)

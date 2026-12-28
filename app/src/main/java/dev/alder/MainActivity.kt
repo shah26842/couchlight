@@ -90,6 +90,18 @@ internal fun shortRowName(name: String, genres: Collection<String> = emptyList()
     }
 }
 
+private fun trends(name: String) = name.contains("trending", true) && !name.contains("popular", true)
+
+/** What the row of charts is called when it's made of catalogs with these [names]. */
+internal fun chartsName(names: List<String>) = when {
+    names.none(::trends) -> "Popular"
+    names.all(::trends) -> "Trending"
+    else -> "Popular and trending"
+}
+
+/** The first of each list, then the second of each, and so on. */
+internal fun <T> inTurns(lists: List<List<T>>): List<T> = (0 until (lists.maxOfOrNull { it.size } ?: 0)).flatMap { i -> lists.mapNotNull { it.getOrNull(i) } }
+
 internal fun isAddonMessage(name: String) = name.contains("Authentication Required", ignoreCase = true)
 
 internal data class CardVisibilityWindow(
@@ -143,6 +155,7 @@ internal fun homeSectionTitle(title: String, isMovie: Boolean): String {
     if (title.contains("movie", true) || title.contains("film", true) ||
         title.contains("show", true) || title.contains("series", true)) return title
     val kind = if (isMovie) "Movies" else "Shows"
+    if (title == "Popular and trending") return "$title ${kind.lowercase()}"
     val singular = if (isMovie) "Movie" else "Show"
     return when {
         title.equals("For you", true) -> if (isMovie) "Movies for you" else "Shows for you"
@@ -374,6 +387,7 @@ class MainActivity : Screen() {
         val nextEpisodePending: Boolean = false,
         val finished: Boolean = false,
         var newEpisodeCount: Int = 0,
+        val fresh: Fresh? = null, // in Continue Watching because of this
     ) {
         val live get() = isLiveType(type) // a channel or event: plays from its card, no title page
         var filled = false
@@ -387,6 +401,7 @@ class MainActivity : Screen() {
 
         override fun place(item: Item): String {
             val code = episodeLabel(item)
+            if (item.fresh != null) return listOfNotNull(code, length(item)).joinToString(DOT)
             if (code != null) return listOfNotNull(code, episode(item)?.title?.takeIf { it.isNotBlank() }).joinToString(DOT)
             return listOfNotNull(metas[item.id]?.year ?: yearOf(item), metas[item.id]?.runtime).joinToString(DOT)
         }
@@ -466,7 +481,7 @@ class MainActivity : Screen() {
             val title = shelves.title(item.id) ?: return null
             return when (title.stand) {
                 Stand.GOING -> listOfNotNull(episodeLabel(item), item.timeLeft ?: getString(R.string.player_next_episode)).joinToString(DOT)
-                Stand.NEW -> title.gist.next?.let { (season, episode) -> getString(R.string.library_new_one, episodeNumber(season, episode)) }
+                Stand.NEW -> title.gist.fresh?.let { getString(R.string.library_new_one, episodeNumber(it.season, it.episode)) }
                 else -> episodeDate(title.added)?.let { getString(R.string.list_added_on, it) }
             }
         }
@@ -527,7 +542,7 @@ class MainActivity : Screen() {
                     Moment.NIGHT -> R.array.home_titles_night
                     Moment.WEEKEND -> R.array.home_titles_weekend
                 }).toList()
-            }, 1, shown, kotlin.random.Random.Default).first()
+            } + (if (store.getBoolean("new:${profile.id}", false)) resources.getStringArray(R.array.home_titles_new).toList() else emptyList()), 1, shown, kotlin.random.Random.Default).first()
         store.edit().putString("greetings", (shown + line).takeLast(GREETINGS).joinToString("\n")).apply()
         return line
     }
@@ -772,10 +787,10 @@ class MainActivity : Screen() {
             val showShelves = shelves.filter { it.second.page == Page.SHOWS }
             val homeSections = homeShelves.map { Triple(it.second.title, listOf(it), null as String?) }
             val genres = emptyList<String>()
-            val movieMerged = movieShelves.groupBy { shortRowName(it.second.title, genres) }
+            val movieMerged = charts(movieShelves.groupBy { shortRowName(it.second.title, genres) })
                 .map { (name, list) -> Triple(homeSectionTitle(name, isMovie = true), list, null as String?) }
                 .take(3)
-            val showMerged = showShelves.groupBy { shortRowName(it.second.title, genres) }
+            val showMerged = charts(showShelves.groupBy { shortRowName(it.second.title, genres) })
                 .map { (name, list) -> Triple(homeSectionTitle(name, isMovie = false), list, null as String?) }
                 .take(3)
             val combined = mutableListOf<Triple<String, List<Pair<Addon.Catalog, Shelf>>, String?>>()
@@ -790,10 +805,10 @@ class MainActivity : Screen() {
         val genres = catalogGenres(shelves.flatMap { it.first.genres }
             .map { if (genreShortcuts) genreLabel(it) else it })
         return if (!p.isCatalog) shelves.map { Triple(it.second.title, listOf(it), null as String?) } else {
-            val merged = shelves.groupBy { (_, shelf) ->
+            val merged = charts(shelves.groupBy { (_, shelf) ->
                 if (genreShortcuts && shelf.rank > 2) genres.firstOrNull { it.equals(genreLabel(shelf.title), true) } ?: shelf.title
                 else shortRowName(shelf.title, genres)
-            }.map { (name, list) -> Triple(name, list, null as String?) }
+            }).map { (name, list) -> Triple(name, list, null as String?) }
             val genreShelves = genres.take(GENRE_ROWS).filter { g -> merged.none { it.first.equals(g, true) } }
                 .mapNotNull { g ->
                     val sources = if (genreShortcuts) shelves.filter { genreOption(it.first.genres, g) != null }
@@ -802,6 +817,11 @@ class MainActivity : Screen() {
                 }
             if (genreShortcuts) merged else merged + genreShelves // Discover has the genres now
         }
+    }
+
+    /** The row "Popular" says when there are trending titles in it. Those come after the popular ones, whichever the add-on has first. */
+    private fun charts(rows: Map<String, List<Pair<Addon.Catalog, Shelf>>>) = rows.map { (name, list) ->
+        if (name != "Popular") name to list else chartsName(list.map { it.second.title }) to list.sortedBy { trends(it.second.title) }
     }
 
     /**
@@ -881,6 +901,7 @@ class MainActivity : Screen() {
 
     private var leftContinue: ((String) -> Unit)? = null // a title was taken off the row on screen
     private var putBackContinue: (() -> Unit)? = null // the open page's library rows as Stremio last gave them
+    private var lookForNew: (() -> Unit)? = null // whether there are shows with new episodes that Home doesn't show yet
     private var refreshLibrary: (() -> Unit)? = null // the open page's library rows (Home, Library), asked again
     private var last: View? = null // where the remote last was in the rows
 
@@ -1753,6 +1774,7 @@ class MainActivity : Screen() {
         main.removeCallbacks(heroTop)
         refreshLibrary = null
         leftContinue = null
+        lookForNew = null
         putBackContinue = null
         touched = false
         arrangeTabs()
@@ -1817,13 +1839,15 @@ class MainActivity : Screen() {
             var fresh = false
             fun show(prepared: HomeLibrary, force: Boolean = false) {
                 val (list, cw, metadata) = prepared
+                val new = if (staged) prepared.new else emptyMap()
+                val line = if (new.isEmpty()) cw else Fresh.join(cw, list.mapNotNull { entry -> new[entry.optString("_id")]?.let { entry to it } })
                 val now = System.currentTimeMillis()
                 metadata.forEach { (id, resolved) ->
                     cacheMeta(id, resolved.meta, preservedMetaTimestamp(resolved.fresh, metaFetchedAt[id], now))
                 }
-                val what = (if (p == Page.HOME) cw else list).map {
+                val what = (if (p == Page.HOME) line else list).map {
                     val state = it.state
-                    "${it.optString("_id")}:${it.optString("_mtime")}:${it.optBoolean("removed")}:${state.optLong("timeOffset")}:${state.optLong("duration")}:${state.text("video_id")}"
+                    "${it.optString("_id")}:${it.optString("_mtime")}:${it.optBoolean("removed")}:${state.optLong("timeOffset")}:${state.optLong("duration")}:${state.text("video_id")}:${new[it.optString("_id")]}"
                 }
                 // Saved copies wait once the remote is in use; Stremio's own answer always goes in (focus stays on
                 // its title below), or a stale disk copy could hide a show for the whole visit.
@@ -1844,10 +1868,19 @@ class MainActivity : Screen() {
                     val syncGeneration = WatchNext.currentGeneration()
                     background({ WatchNext.sync(applicationContext, me.authKey, cw, me.pin != null, syncGeneration) }) {}
                 }
-                if (asDrawn) return startCinema(cw.map(::libraryItem).take(CINEMA_MAX))
+                if (asDrawn) return startCinema(cw.map { libraryItem(it) }.take(CINEMA_MAX))
                 if (staged) {
-                    val items = cw.map(::libraryItem)
+                    val items = line.map { libraryItem(it, new[it.optString("_id")]) }
                     home.show(items)
+                    getSharedPreferences("home", MODE_PRIVATE).edit().putBoolean("new:${profile.id}", new.isNotEmpty()).apply()
+                    if (prepared.back.isNotEmpty()) {
+                        val hidden = Settings.hidden(this)
+                        val over = prepared.list.filter { it.optString("_id") in prepared.back }.mapNotNull { entry ->
+                            (hidden.remove(entry.optString("_id")) as? JSONObject)?.let { Library.hiddenItem(entry.optString("type"), entry.optString("_id"), it, false) }
+                        }
+                        Settings.setHidden(this, hidden)
+                        if (over.isNotEmpty()) background({ Stremio.saveLibrary(key, over) }) {}
+                    }
                     startCinema(items.take(CINEMA_MAX))
                     if (toContinue) focusStart() else enter.run()
                     if (firstShow) android.util.Log.d("Alder", "page ${p.label}: Continue in ${android.os.SystemClock.uptimeMillis() - opened} ms")
@@ -1857,7 +1890,7 @@ class MainActivity : Screen() {
                 slot.removeAllViews()
                 val place = placeInRedrawnRow(before, at, cw.map { it.optString("_id") })
                 run {
-                    val items = cw.map(::libraryItem)
+                    val items = cw.map { libraryItem(it) }
                     // Enough cards for the one in use and a screenful after it.
                     if (items.isNotEmpty()) {
                         slot.addView(row(getString(R.string.row_continue), items.take(initialRowCards(false) + place.coerceAtLeast(0)), later(items), wide = lastWideContinue, continueRow = true).view)
@@ -1901,12 +1934,23 @@ class MainActivity : Screen() {
                         clearFailure()
                         Library.saveNotForMe(this, profile.id, Library.notForMe(it.list))
                         Library.saveLiked(this, profile.id, Library.liked(it.list, OwnDatabase.stremioLikes(key)))
+                        it.hidden?.let { hidden -> Settings.setHidden(this, hidden) }
+                        if (it.unsaved.isNotEmpty()) background({ Stremio.saveLibrary(key, it.unsaved) }) {} // else with the next answer
                         show(it, force = true)
                     }) { failedToLoad(it) }
                 }
             }
             ask()
             refreshLibrary = ::ask
+            // The index learned more since: that goes in when it moves nothing under the remote, else when Home opens again.
+            if (staged) lookForNew = {
+                val was = drawn
+                val hidden = Settings.hidden(this)
+                if (was != null) background({ newIn(was.list, key, hidden) }, cacheReads) { r ->
+                    val (new, back) = r.getOrNull() ?: return@background
+                    if (g == generation && drawn === was && !left && new != was.new && home.calm) show(was.copy(new = new, back = back), force = true)
+                }
+            }
             leftContinue = { id -> shown = shown?.filterNot { it.startsWith("$id:") }; left = true }
             putBackContinue = { drawn?.let { shown = emptyList(); show(it, force = true) } }
         }
@@ -2000,6 +2044,7 @@ class MainActivity : Screen() {
                 val section = sections[i]
                 val (title, sources, picked) = section
                 val rowCatalogs = sources.map { it.first }
+                val turns = picked == null && title.startsWith("Popular and trending") // else the trending ones would begin far to the right
                 val genreFallback = p.hasGenreShortcuts && picked != null
                 val key = catalogAnswerKey(p.label, title, picked, rowCatalogs.map { c ->
                     "${c.addon.transportUrl}/${c.type}/${c.id}"
@@ -2018,7 +2063,8 @@ class MainActivity : Screen() {
                     if (g != generation || build != catalogBuild) return@onAnswer
                     val version = ++rowVersion
                     val results = answer.getOrNull() ?: emptyList()
-                    val items = results.flatMap { it.first }.filterNot { isAddonMessage(it.name) || it.id in notForMe }.distinctBy { it.id }.map(::metaItem)
+                    val titles = (if (turns) inTurns(results.map { it.first }) else results.flatMap { it.first }).filterNot { isAddonMessage(it.name) || it.id in notForMe }
+                    val items = titles.distinctBy { it.id }.let { if (turns) withoutTwins(it) else it }.map(::metaItem)
                     if (p == Page.HOME && cinema.isEmpty() && items.isNotEmpty()) startCinema(items.take(CINEMA_MAX))
                     if (completed == rowCatalogs.size && !reported) {
                         reported = true
@@ -2037,13 +2083,16 @@ class MainActivity : Screen() {
                         val all = items.toMutableList()
                         val counts = results.map { it.first.size }.toMutableList()
                         val exhausted = BooleanArray(rowCatalogs.size)
+                        fun nextOf(j: Int): List<Meta> {
+                            if (!rowCatalogs[j].pages || exhausted[j]) return emptyList()
+                            return rowCatalogs[j].addon.catalog(rowCatalogs[j], counts[j]).also { counts[j] += it.size; exhausted[j] = it.isEmpty() }
+                        }
                         val nextPage: (Int) -> List<Item> = { from ->
-                            if (from >= all.size && picked == null) for (j in rowCatalogs.indices) {
-                                val catalog = rowCatalogs[j]
-                                if (!catalog.pages || exhausted[j]) continue
-                                val next = catalog.addon.catalog(catalog, counts[j])
-                                counts[j] += next.size
-                                exhausted[j] = next.isEmpty()
+                            if (from >= all.size && turns) {
+                                val known = all.mapTo(HashSet()) { it.id }
+                                all += inTurns(rowCatalogs.indices.map(::nextOf)).filter { !isAddonMessage(it.name) && known.add(it.id) }.map(::metaItem)
+                            } else if (from >= all.size && picked == null) for (j in rowCatalogs.indices) {
+                                val next = nextOf(j).ifEmpty { null } ?: continue
                                 val known = all.map { it.id }.toSet()
                                 all += next.filter { it.id !in known && !isAddonMessage(it.name) }.distinctBy { it.id }.map(::metaItem)
                                 if (all.size > from) break
@@ -2082,7 +2131,12 @@ class MainActivity : Screen() {
                 // Answers already read this session (or warmed from disk) build the row at once: switching to a page
                 // doesn't wait for the thread pool behind the last page's refreshes. A disk answer (true) refreshes
                 // once; after that the row is marked done for the session.
+                var waited = false
                 fun update() {
+                    // Those that take turns come in together, unless one keeps the others waiting: else posters would move apart.
+                    if (turns && completed < rowCatalogs.size && !waited) return Unit.also {
+                        if (completed == 1) main.postDelayed({ if (completed < rowCatalogs.size) { waited = true; update() } }, TURNS_WAIT)
+                    }
                     val current = sourceAnswers.map { it ?: (emptyList<Meta>() to true) }
                     val failed = failures.indexOfFirst { it != null }
                     val failure = failures.getOrNull(failed)
@@ -2255,23 +2309,7 @@ class MainActivity : Screen() {
         val key = profile.authKey
         val dates = Library.listDates(this, profile.id).all
         background({
-            val index = LibraryIndex.of(key)
-            val changed = HashMap<String, Gist>()
-            val saved by lazy { Stremio.savedAddons(key).orEmpty() }
-            val all = titles.map { entry ->
-                val id = entry.optString("_id")
-                val had = index[id]
-                val gist = when {
-                    had == null -> Gist.of(entry, null, 0, ::isEpisodeAired)
-                    had.fits(entry, ::isEpisodeAired) -> had
-                    // Something was watched since: that's a few titles, and the page waits for them.
-                    else -> (had.after(entry, ::isEpisodeAired) ?: if (changed.size < CHANGED_AT_ONCE) saved.savedMeta(entry.optString("type"), id)?.let { Gist.of(entry, it, had.read, ::isEpisodeAired) } else null)
-                        ?.also { changed[id] = it } ?: had
-                }
-                Kept(entry, dates[id] as? String ?: entry.optString("_ctime"), gist)
-            }
-            LibraryIndex.learn(key, changed)
-            all
+            gists(titles, key).map { (entry, gist) -> Kept(entry, dates[entry.optString("_id")] as? String ?: entry.optString("_ctime"), gist) }
         }, cacheReads) { r ->
             if (mine != arranging || page != Page.LIBRARY) return@background
             arranged = android.os.SystemClock.uptimeMillis()
@@ -2279,6 +2317,44 @@ class MainActivity : Screen() {
             placeWarning()
             enter.run()
         }
+    }
+
+    /** What the index knows of [titles], brought in line with what was watched since. No network, but not for the main thread. */
+    private fun gists(titles: List<JSONObject>, key: String): List<Pair<JSONObject, Gist>> {
+        val index = LibraryIndex.of(key)
+        val changed = HashMap<String, Gist>()
+        val saved by lazy { Stremio.savedAddons(key).orEmpty() }
+        return titles.map { entry ->
+            val id = entry.optString("_id")
+            val had = index[id]
+            entry to when {
+                had == null -> Gist.of(entry, null, 0, ::isEpisodeAired)
+                had.fits(entry, ::isEpisodeAired) -> had
+                // Something was watched since: that's a few titles, and the page waits for them.
+                else -> (had.after(entry, ::isEpisodeAired) ?: if (changed.size < CHANGED_AT_ONCE) saved.savedMeta(entry.optString("type"), id)?.let { Gist.of(entry, it, had.read, ::isEpisodeAired) } else null)
+                    ?.also { changed[id] = it } ?: had
+            }
+        }.also { LibraryIndex.learn(key, changed) }
+    }
+
+    /**
+     * The shows of [list] that something new came out of, by id, without those in [hidden]; and the ones that were hidden and
+     * are not any more. Not for the main thread.
+     */
+    private fun newIn(list: List<JSONObject>, key: String, hidden: JSONObject): Pair<Map<String, Fresh>, Set<String>> {
+        val notForMe = Library.notForMe(list)
+        val shows = list.filter { !it.optBoolean("removed") && it.optString("_id") !in notForMe && !isLiveType(it.optString("type")) && Library.begun(it) && !it.state.optBoolean("noNotif") }
+        val new = HashMap<String, Fresh>()
+        val back = HashSet<String>()
+        for ((entry, gist) in gists(shows, key)) {
+            val id = entry.optString("_id")
+            val fresh = gist.fresh ?: continue
+            val mark = hidden.optJSONObject(id)
+            if (fresh.hidden(mark, entry)) continue
+            if (mark?.has("season") == true) back += id
+            new[id] = fresh
+        }
+        return new to back
     }
 
     private val learn = Runnable { learnLibrary() } // also ahead, so that My library opens with everything in its place
@@ -2303,7 +2379,7 @@ class MainActivity : Screen() {
             LibraryIndex.learn(key, found)
             found.clear()
             // Groups that change under the viewer's eyes do so rarely.
-            main.post { if (!isDestroyed && (now || android.os.SystemClock.uptimeMillis() - arranged > ARRANGE_REST)) arrange() }
+            main.post { if (!isDestroyed && (now || android.os.SystemClock.uptimeMillis() - arranged > ARRANGE_REST)) { arrange(); lookForNew?.invoke() } }
         }
         background({
             val index = LibraryIndex.of(key)
@@ -2461,7 +2537,7 @@ class MainActivity : Screen() {
         val watched = getString(R.string.action_mark_watched)
         choose(item.name, listOf(getString(R.string.player_info), getString(R.string.action_choose_source),
             if (number?.size == 2) "S${number[0]} E${number[1]}$DOT$watched" else watched,
-            getString(R.string.action_remove_from_continue))) { selected ->
+            getString(if (item.fresh == null) R.string.action_remove_from_continue else R.string.action_hide_until_season))) { selected ->
             if (selected == 0) return@choose openDetails(item)
             if (selected == 1) return@choose play(item, pick = true)
             if (selected == 2) return@choose markWatched(item) { entry, videos ->
@@ -2471,14 +2547,17 @@ class MainActivity : Screen() {
             val original = library.firstOrNull { it.optString("_id") == item.id } ?: return@choose
             val updated = JSONObject(original.toString())
             val offset = Library.hideFromContinueWatching(updated)
+            val mark = JSONObject().put("name", item.name).put("type", item.type).put("timeOffset", offset)
+            item.fresh?.hide(mark, original)
             // It goes at once; Stremio's answer can take a second or two.
             val gone = if (staged) home.remove(item) else rows.firstOrNull { it.continueRow && item in it.items }?.remove(item) == true
             if (gone) leftContinue?.invoke(item.id)
-            background({ Stremio.saveLibrary(profile.authKey, listOf(updated)) }) { result ->
+            // A show that was watched to the end has no resume point to take away: there, the mark is all.
+            val changes = listOfNotNull(updated.takeIf { offset != 0L }, Library.hiddenItem(item.type, item.id, mark, true))
+            background({ Stremio.saveLibrary(profile.authKey, changes) }) { result ->
                 result.fold({
-                    Settings.setHidden(this, Settings.hidden(this)
-                        .put(item.id, JSONObject().put("name", item.name).put("timeOffset", offset)))
-                    library = library.map { if (it.optString("_id") == item.id) updated else it }
+                    Settings.setHidden(this, Settings.hidden(this).put(item.id, mark))
+                    if (offset != 0L) library = library.map { if (it.optString("_id") == item.id) updated else it }
                     refreshLibrary?.invoke() // Google TV's row, and this one when anything else changed
                 }) { error ->
                     forgetIfSessionGone(error)
@@ -2909,6 +2988,10 @@ class MainActivity : Screen() {
         val list: List<JSONObject>,
         val continuing: List<JSONObject> = emptyList(),
         val metadata: Map<String, MetaResolution> = emptyMap(),
+        val new: Map<String, Fresh> = emptyMap(), // the shows that something new came out of
+        val back: Set<String> = emptySet(), // of those, the ones that were hidden until now
+        val hidden: JSONObject? = null, // what the account says is hidden from Continue Watching
+        val unsaved: List<JSONObject> = emptyList(), // and what it doesn't know of yet
     )
 
     private fun prepareLibrary(
@@ -2937,12 +3020,15 @@ class MainActivity : Screen() {
             val video = meta?.videos?.firstOrNull { it.id == videoId }
             video != null && !isEpisodeAired(video.released)
         }
-        return HomeLibrary(list, continuing, found)
+        val here = Settings.hidden(this)
+        val (hidden, unsaved) = if (offline) here to emptyList() else Library.hidden(list, here) // the saved library may be older than what this TV knows
+        val (new, back) = if (Settings.classicHome(this)) emptyMap<String, Fresh>() to emptySet() else newIn(list, key, hidden)
+        return HomeLibrary(list, continuing, found, new, back, hidden.takeIf { !offline }, unsaved)
     }
 
-    private fun libraryItem(item: JSONObject): Item {
+    private fun libraryItem(item: JSONObject, fresh: Fresh? = null): Item {
         val s = item.optJSONObject("state") ?: JSONObject()
-        val videoId = Library.savedVideoId(item)
+        val videoId = fresh?.videoId ?: Library.savedVideoId(item)
         val duration = s.optLong("duration")
         val offset = Library.resumeAt(item, videoId)
         val pending = Library.nextEpisodePending(item)
@@ -2956,6 +3042,7 @@ class MainActivity : Screen() {
             timeLeft = timeLeft(duration, offset), resumeAt = offset, nextEpisodePending = pending,
             finished = libraryFinished(item),
             newEpisodeCount = newEpisodeCount(id, metas[id], item),
+            fresh = fresh,
         )
     }
 
@@ -3117,6 +3204,7 @@ class MainActivity : Screen() {
         const val LEARN_WAIT = 6_000L // ms after a page opened: its own titles and pictures come first
         const val INFO_W = 360 // the cinema's line
         const val WARM_AFTER = 3000L // ms after launch before other pages' posters are fetched ahead
+        const val TURNS_WAIT = 1_500L // ms that a row waits for the second of two catalogs that take turns in it
         const val GREETINGS = 12 // the last lines at the top of Home: each has had its turn before one comes again
         const val APPS_WAIT = 1_500L // ms after Home shows before the TV's apps are listed
         const val LOGO_W = 360 // the cinema's title logo

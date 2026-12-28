@@ -15,7 +15,7 @@ internal class Gist(
     val seasons: Int = 0,
     val length: String? = null, // a show's is its usual episode's
     val rating: String? = null,
-    val next: Pair<Int, Int>? = null, // the season and number of the first episode that's out and wasn't watched
+    val fresh: Fresh? = null, // what came out since it was watched
     private val until: String? = null, // when its next episode comes out: from then on this may not be right any more
     private val history: Int = 0, // what it was worked out from
     val read: Long = 0, // when its details came in; 0: they aren't known, and this is what the history alone says
@@ -23,10 +23,14 @@ internal class Gist(
     /** Still right for the title as it is in the library now. */
     fun fits(entry: JSONObject, isAired: (String?) -> Boolean): Boolean = history == historyOf(entry) && (until == null || !isAired(until))
 
-    /** It's time to ask the add-on again. A show that goes on can have new episodes any day; the rest hardly changes. */
+    /**
+     * It's time to ask the add-on again. A show that goes on can have new episodes any day; the rest hardly changes. One that
+     * the viewer follows is asked for every day even if it's over: add-ons say so of a show between two seasons too.
+     */
     fun old(entry: JSONObject, now: Long): Boolean = now - read >= when {
         entry.optString("type") == "movie" -> 30 * DAY
-        ended.containsMatchIn(year.orEmpty()) || stand == Stand.WAITING -> 7 * DAY
+        stand == Stand.WAITING -> 7 * DAY
+        ended.containsMatchIn(year.orEmpty()) -> DAY
         else -> MainActivity.META_REFRESH_MS
     }
 
@@ -38,7 +42,7 @@ internal class Gist(
         if (seen) j.put("w", 1)
         if (seasons > 0) j.put("n", seasons)
         if (genres.isNotEmpty()) j.put("g", JSONArray(genres))
-        next?.let { (season, episode) -> j.put("e", JSONArray(listOf(season, episode))) }
+        fresh?.let { j.put("f", it.json()) }
     }
 
     companion object {
@@ -48,16 +52,19 @@ internal class Gist(
         fun of(entry: JSONObject, meta: Meta?, read: Long, isAired: (String?) -> Boolean): Gist {
             val videos = meta?.videos.orEmpty()
             val stand = Library.stand(entry, videos, isAired)
+            val fresh = if (stand == Stand.NEW) Fresh.of(Library.left(entry, videos, isAired), Library.airedEpisodes(videos, isAired)) else null
             return Gist(stand, Library.seen(entry, videos, isAired), meta?.year, meta?.genres.orEmpty(),
                 if (entry.optString("type") == "movie") 0 else videos.mapNotNull { v -> v.season.takeIf { it > 0 } }.distinct().size,
                 meta?.runtime, meta?.rating,
-                if (stand == Stand.NEW) Library.firstLeft(entry, videos, isAired)?.let { it.season to it.episode } else null,
+                fresh,
                 videos.filter { it.season > 0 && !isAired(it.released) }.mapNotNull { it.released }.minOrNull(), historyOf(entry), read)
         }
 
         fun from(j: JSONObject): Gist? = Stand.entries.firstOrNull { it.name == j.optString("s") }?.let { stand ->
+            val fresh = j.optJSONObject("f")?.let(Fresh::from)
+            // Before 2.63 it was kept without what's new: then it's worked out again.
             Gist(stand, j.optInt("w") == 1, j.text("y"), j.optJSONArray("g").strings(), j.optInt("n"), j.text("l"), j.text("i"),
-                j.optJSONArray("e")?.let { it.optInt(0) to it.optInt(1) }, j.text("u"), j.optInt("h"), j.optLong("r"))
+                fresh, j.text("u"), if (stand == Stand.NEW && fresh == null) 0 else j.optInt("h"), j.optLong("r"))
         }
 
         /** All of a title's history that [Library.stand] and [Library.seen] look at. */

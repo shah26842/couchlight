@@ -91,6 +91,21 @@
     <string name="library_going">चल रहे हैं</string>
     <string name="library_new">नए एपिसोड</string>
     <string name="library_new_one">नया: %1$s</string>
+    <string name="fresh_season">नया सीज़न</string>
+    <string name="fresh_season_short">नया सीज़न</string>
+    <string name="fresh_one_short">नया</string>
+    <string name="fresh_more_short">%1$d नए</string>
+    <string name="fresh_today">आज आया</string>
+    <string name="fresh_yesterday">कल आया</string>
+    <string name="fresh_since_day">%1$s से उपलब्ध</string>
+    <string name="fresh_since_date">%1$s से उपलब्ध</string>
+    <string name="fresh_says_season">सीज़न %1$d आ गया है।</string>
+    <string name="fresh_says_one">नया एपिसोड आ गया है।</string>
+    <string name="fresh_says_more">नए एपिसोड आ गए हैं।</string>
+    <plurals name="fresh_episodes">
+        <item quantity="one">%1$d नया एपिसोड</item>
+        <item quantity="other">%1$d नए एपिसोड</item>
+    </plurals>
     <string name="library_waiting">अभी शुरू नहीं किए</string>
     <string name="library_watched">देखे हुए</string>
     <string name="list_empty">+ से सहेजे गए टाइटल यहाँ दिखते हैं</string>
@@ -100,6 +115,7 @@
     <string name="check_connection">कनेक्शन जाँचें और फिर से कोशिश करें।</string>
     <string name="action_choose_source">स्रोत चुनें</string>
     <string name="action_remove_from_continue">देखना जारी रखें से हटाएँ</string>
+    <string name="action_hide_until_season">अगले सीज़न तक छिपाएँ</string>
     <string name="remove_failed">हटाया नहीं जा सका</string>
     <string name="action_hide_row">पंक्ति \"%1$s\" छिपाएँ</string>
 
@@ -454,6 +470,10 @@
     <string-array name="home_titles_weekend">
         <item>आख़िरकार वीकेंड आ गया।</item>
         <item>आज कोई जल्दी नहीं।</item>
+    </string-array>
+    <string-array name="home_titles_new">
+        <item>वहीं से आगे, या कुछ नया?</item>
+        <item>कुछ नया भी है।</item>
     </string-array>
     <string-array name="speak_prompts">
         <item>आज क्या देखने का मन है?</item>

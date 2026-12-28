@@ -100,6 +100,25 @@
     <string name="library_going">قيد المشاهدة</string>
     <string name="library_new">حلقات جديدة</string>
     <string name="library_new_one">جديد: %1$s</string>
+    <string name="fresh_season">موسم جديد</string>
+    <string name="fresh_season_short">موسم جديد</string>
+    <string name="fresh_one_short">جديد</string>
+    <string name="fresh_more_short">%1$d جديدة</string>
+    <string name="fresh_today">متاحة منذ اليوم</string>
+    <string name="fresh_yesterday">متاحة منذ أمس</string>
+    <string name="fresh_since_day">متاحة منذ %1$s</string>
+    <string name="fresh_since_date">متاحة منذ %1$s</string>
+    <string name="fresh_says_season">وصل الموسم %1$d.</string>
+    <string name="fresh_says_one">صدرت حلقة جديدة.</string>
+    <string name="fresh_says_more">صدرت حلقات جديدة.</string>
+    <plurals name="fresh_episodes">
+        <item quantity="zero">لا حلقات جديدة</item>
+        <item quantity="one">حلقة جديدة</item>
+        <item quantity="two">حلقتان جديدتان</item>
+        <item quantity="few">%1$d حلقات جديدة</item>
+        <item quantity="many">%1$d حلقة جديدة</item>
+        <item quantity="other">%1$d حلقة جديدة</item>
+    </plurals>
     <string name="library_waiting">لم تبدأ بعد</string>
     <string name="library_watched">تمت مشاهدتها</string>
     <string name="list_empty">تظهر هنا العناوين التي تحفظها بزر +</string>
@@ -109,6 +128,7 @@
     <string name="check_connection">تحقّق من الاتصال وحاول مرة أخرى.</string>
     <string name="action_choose_source">اختر مصدرًا</string>
     <string name="action_remove_from_continue">إزالة من متابعة المشاهدة</string>
+    <string name="action_hide_until_season">إخفاء حتى الموسم التالي</string>
     <string name="remove_failed">تعذّرت الإزالة</string>
     <string name="action_hide_row">إخفاء صف «%1$s»</string>
 
@@ -479,6 +499,10 @@
     <string-array name="home_titles_weekend">
         <item>عطلة نهاية الأسبوع. أخيرًا.</item>
         <item>لا عجلة اليوم.</item>
+    </string-array>
+    <string-array name="home_titles_new">
+        <item>نكمل، أم شيء جديد؟</item>
+        <item>هناك جديد أيضًا.</item>
     </string-array>
     <string-array name="speak_prompts">
         <item>ماذا تودّ أن تشاهد؟</item>

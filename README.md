@@ -34,6 +34,8 @@ After that, Couchlight updates itself: **Settings › About › Updates**.
 - A menu of slim icons on the left, instead of a bar at the top. OK on a name opens the page and closes the menu. Its pages are in the middle of the screen: Search, Discover, My library, Home, Movies and Shows. The profile, with Settings, is at the bottom. The clock is at the top right on every page and in the player (with the end time below it), always in 24-hour style. Over a picture, a little of the page's colour follows the shape of its digits.
 - No logo beside the player's controls.
 - A Home of its own. Continue Watching fills the screen with the picture of the title in use, over small posters. The one in use is a ticket in the colour of its poster, over the episode's own picture, or another one of the film's than the one that fills the screen. It says where you stopped, or how long the next episode is. The line at the top left changes each time.
+- Catalogs named Popular and Trending are one row, "Popular and trending", which takes a title from each in turn and shows it once.
+- A show with new episodes comes back to Continue Watching by itself, behind the title watched last, with "New season" or "3 new" below its poster. The three that came out last are up front, and the others stand further along by their day. Hold OK to hide one until its next season. The index of the library knows them, so Home shows them as it opens.
 - The apps on the TV are circles beside the clock, five at a time, one Up from Continue Watching. While the remote is there, the rest of the page is darker, and the app in use has the colour of its icon.
 - Every other row on Home has the whole screen: one title large, with its poster and its story, and the next two beside it as tall slices, cut from a poster without words where a face is. The next picture opens from its tile and slides in with the others. A row ends at its last title, which takes the place of the slices. The poster of the title before comes out from behind the open one's. When the wide picture shows the same as the poster, another one of the title takes its place.
 - A page opens with the picture you were just looking at, from memory: the info page, the player and the list of sources never start black while theirs is on its way. The logo grows into its place, the buttons spread out from behind Play, and the story and the episodes open over the same picture, out of focus. On Home, the tiles make room first.
@@ -48,7 +50,7 @@ After that, Couchlight updates itself: **Settings › About › Updates**.
 - Discover is a wall of wide pictures with the titles' logos. The one in use opens larger, with its facts and story, and the others in its row make room. The line above it is a sentence that is the filter: Up makes it large, OK opens a word, and Up and Down turn it through its choices while the wall changes below.
 - My library starts with new episodes, then what's going on and what isn't started, up to what is watched, in ever smaller posters. The one in use is a little larger, in a thin light frame. A small index of the library is kept on the TV, so a large one opens at once. The line at the foot says where you are in the title. It has a sentence of its own for movies or shows, genre, year and order.
 - Rows refresh by themselves every 15 minutes.
-- Removing a title from Continue Watching keeps your place in the row.
+- Removing a title from Continue Watching keeps your place in the row. What you hide is saved in your Stremio account, so another TV hides it too.
 - Rows of posters show a strip of the previous title at the left and of the next one at the right.
 - From another app, the Home button brings Couchlight back where it was left. In Couchlight it goes to the first title in Continue Watching, and the apps start over. Back never leaves the app.
 - A title removed from Continue Watching shrinks away, and the next ones slide into its place.
@@ -60,7 +62,7 @@ After that, Couchlight updates itself: **Settings › About › Updates**.
 ### Title pages
 
 - Like and Not for me. A heart from Stremio counts as a like.
-- What you watch goes into My library by itself: a film once it counts as watched, a show from its first watched episode. Not for me keeps a title out, or takes it out.
+- What you watch goes into My library by itself: a film once it counts as watched, a show from its first watched episode. Not for me keeps a title out, or takes it out, and it leaves Continue Watching too.
 - Mark a film, one episode or a whole show as watched, and undo it.
 - Seasons lie under each other, and the open one is a row of episode cards. Each card has the colour of its own picture, and the one in use opens wide, with the story. Up and Down go through the seasons, Left and Right through the episodes. An episode without a picture gets a colour and its number.
 - A title's page has parts above each other. On the one that opens first are the logo and the buttons, over stills from the film that glide by and melt into each other. Up opens the story and the cast, Down a show's episodes or More like this for a film. A show has More like this above the story. Lines at the right edge show which part you're on.
@@ -108,7 +110,7 @@ After that, Couchlight updates itself: **Settings › About › Updates**.
 
 ### Your own database
 
-- A second copy of your library, likes and dislikes in your own Firestore database. This is off until you sign in.
+- A second copy of your library, likes, dislikes and hidden titles in your own Firestore database. This is off until you sign in.
 
 ## Optional: your own database (Firebase)
 

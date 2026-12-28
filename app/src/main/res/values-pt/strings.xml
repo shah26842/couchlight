@@ -93,6 +93,22 @@
     <string name="library_going">Em andamento</string>
     <string name="library_new">Episódios novos</string>
     <string name="library_new_one">Novo: %1$s</string>
+    <string name="fresh_season">Nova temporada</string>
+    <string name="fresh_season_short">Estreia</string>
+    <string name="fresh_one_short">Novo</string>
+    <string name="fresh_more_short">%1$d novos</string>
+    <string name="fresh_today">Saiu hoje</string>
+    <string name="fresh_yesterday">Saiu ontem</string>
+    <string name="fresh_since_day">Desde %1$s</string>
+    <string name="fresh_since_date">Desde %1$s</string>
+    <string name="fresh_says_season">A temporada %1$d chegou.</string>
+    <string name="fresh_says_one">Saiu um episódio novo.</string>
+    <string name="fresh_says_more">Saíram episódios novos.</string>
+    <plurals name="fresh_episodes">
+        <item quantity="one">%1$d episódio novo</item>
+        <item quantity="many">%1$d episódios novos</item>
+        <item quantity="other">%1$d episódios novos</item>
+    </plurals>
     <string name="library_waiting">Ainda não começados</string>
     <string name="library_watched">Assistidos</string>
     <string name="list_empty">Os títulos que você salvar com + aparecem aqui</string>
@@ -102,6 +118,7 @@
     <string name="check_connection">Verifique a conexão e tente de novo.</string>
     <string name="action_choose_source">Escolher uma fonte</string>
     <string name="action_remove_from_continue">Remover de Continuar assistindo</string>
+    <string name="action_hide_until_season">Ocultar até a próxima temporada</string>
     <string name="remove_failed">Não foi possível remover</string>
     <string name="action_hide_row">Ocultar a fileira \"%1$s\"</string>
 
@@ -460,6 +477,10 @@
     <string-array name="home_titles_weekend">
         <item>Fim de semana. Até que enfim.</item>
         <item>Hoje não tem pressa.</item>
+    </string-array>
+    <string-array name="home_titles_new">
+        <item>Continuar, ou algo novo?</item>
+        <item>Também tem coisa nova.</item>
     </string-array>
     <string-array name="speak_prompts">
         <item>O que você quer ver hoje?</item>
