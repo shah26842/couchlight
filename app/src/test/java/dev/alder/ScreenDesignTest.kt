@@ -157,11 +157,6 @@ class ScreenDesignTest {
             homeRowName("Because you watched Doctor Strange in the Multiverse of Madness"))
     }
 
-    @Test fun seasonCountIsSingularForOne() {
-        assertEquals("1 season", seasons(1))
-        assertEquals("5 seasons", seasons(5))
-    }
-
     @Test fun catalogGenresUseAvailableOptionsInScreenOrder() {
         assertEquals(listOf("Drama", "Comedy", "Sci-Fi", "Western"),
             catalogGenres(listOf("Western", "Comedy", "All", "Drama", "Sci-Fi", "drama")))

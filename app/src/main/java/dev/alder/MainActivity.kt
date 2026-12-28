@@ -59,8 +59,6 @@ internal fun homeRowName(name: String): String {
     return "More like ${title.trim()}"
 }
 
-internal fun seasons(count: Int) = if (count == 1) "1 season" else "$count seasons"
-
 internal fun genreLabel(name: String) = when {
     name.trim().equals("Science Fiction", true) || name.trim().equals("Sci-Fi", true) -> "Sci-Fi"
     else -> name.trim()
@@ -467,12 +465,11 @@ class MainActivity : Screen() {
             return second?.ifEmpty { art }
         }
 
-        override fun line(item: Item) = (listOfNotNull(genresOf(item)) + ratingsOf(item) + listOfNotNull(endsAt(item))).joinToString(DOT)
+        // A film's year and length are on its ticket already; a show's ticket has the episode.
+        override fun line(item: Item, genres: Int) = ((if (item.type == "movie") listOfNotNull(genresOf(item, genres).joinToString(", ").ifEmpty { null }) else factsOf(item, genres)) +
+            ratingsOf(item) + listOfNotNull(endsAt(item))).joinToString(DOT)
 
-        override fun facts(item: Item): String {
-            val meta = metas[item.id]
-            return (listOfNotNull(meta?.year ?: yearOf(item), seasonCount(item, meta) ?: meta?.runtime.takeIf { item.type == "movie" }, genresOf(item)) + ratingsOf(item)).joinToString(DOT)
-        }
+        override fun facts(item: Item, genres: Int) = (factsOf(item, genres) + ratingsOf(item)).joinToString(DOT)
 
         override fun rating(item: Item) = ratingsOf(item).firstOrNull()?.substringAfterLast(' ')
 
@@ -487,7 +484,13 @@ class MainActivity : Screen() {
 
     private fun yearOf(item: Item) = item.facts.firstOrNull { it.firstOrNull()?.isDigit() == true }
 
-    private fun genresOf(item: Item) = item.facts.firstOrNull { it.firstOrNull()?.isDigit() == false && !it.startsWith("IMDb") }
+    /** From its details, or until they arrive from what the catalog sent. */
+    private fun genresOf(item: Item, most: Int): List<String> = (metas[item.id]?.genres?.ifEmpty { null }
+        ?: item.facts.firstOrNull { it.firstOrNull()?.isDigit() == false && !it.startsWith("IMDb") }?.split(", ").orEmpty()).take(most)
+
+    /** The same facts in the same order as on the title's page. */
+    private fun factsOf(item: Item, genres: Int, left: String? = null) =
+        metas[item.id].let { titleFacts(item.type, it, it?.year ?: yearOf(item), genresOf(item, genres), left ?: it?.runtime) }
 
     /** "IMDb 8.1", or what Settings › Ratings has instead; a Letterboxd score that isn't known yet is asked for. */
     private fun ratingsOf(item: Item): List<String> {
@@ -543,6 +546,7 @@ class MainActivity : Screen() {
 
     private var generation = 0 // which showPage answers belong to: late ones from an earlier page are dropped
     private var rowDrawListener: ViewTreeObserver.OnPreDrawListener? = null
+    private var comes = false // the page was opened, and there's nothing to see on it yet
     private var restoreCatalogFocus: (() -> Unit)? = null
     private var loadMoreSections: (() -> Unit)? = null
     private var touched = false // a key was pressed since the page opened: fresh data then waits for the next visit
@@ -870,6 +874,7 @@ class MainActivity : Screen() {
         if (!::profile.isInitialized) return
         main.removeCallbacks(loadApps)
         if (staged) { home.move(true); home.back() }
+        if (SearchActivity.left) { SearchActivity.left = false; if (!comes) arrive() } // else it comes in with its rows
         if (appsUp) appsRow.load() else main.postDelayed(loadApps, APPS_WAIT) // after the rows, which come first
         val key = profile.authKey
         if (catalogsAt == 0L) catalogsAt = android.os.SystemClock.elapsedRealtime()
@@ -1506,6 +1511,7 @@ class MainActivity : Screen() {
     /** The focused title: its art across the screen, and logo, facts (and time left) and description top left. */
     private fun showHero(item: Item) {
         val changed = heroItem !== item
+        val wait = if (heroItem == null) 0L else HOME_HERO_WAIT // the page's first title comes in with it
         heroItem = item
         if (page.isGrid) {
             // The year sits in the facts line below the title, with the genre, seasons and ratings.
@@ -1523,7 +1529,7 @@ class MainActivity : Screen() {
                         fill(item)
                         if (item.settled) showLibraryArt(item)
                     }
-                }.also { main.postDelayed(it, HOME_HERO_WAIT) }
+                }.also { main.postDelayed(it, wait) }
             } else if (heroTask == null) showLibraryArt(item)
             return
         }
@@ -1532,7 +1538,7 @@ class MainActivity : Screen() {
             main.removeCallbacks(artTask)
             // Keep the last complete hero visible until the new focus settles.
             if (art.drawable == null) art.tag = null
-            queueBrowseHero(item)
+            queueBrowseHero(item, wait)
         } else if (heroTask == null) {
             renderHero(item)
         }
@@ -1543,14 +1549,10 @@ class MainActivity : Screen() {
         else if (item.settled) clearArt()
     }
 
-    /** My Alder's and Discover's facts line, in Home's order: year or run, time, genre, seasons, ratings (and on My Alder, the date added). */
+    /** My library's and Discover's facts line: as on the title's page, with the ratings (and in My library, the date added). */
     private fun renderGridMetadata(item: Item, requestLetterboxd: Boolean) {
         val meta = metas[item.id]
-        // Before its details arrive, a Discover title shows what the catalog sent (year, genres, IMDb).
-        val year = meta?.year ?: item.facts.firstOrNull { it.firstOrNull()?.isDigit() == true }
-        val genre = meta?.genres?.firstOrNull()
-            ?: item.facts.firstOrNull { it.firstOrNull()?.isDigit() == false && !it.startsWith("IMDb") }?.substringBefore(",")
-        heroFacts.text = listOfNotNull(year, meta?.runtime, genre, seasonCount(item, meta)).joinToString(DOT)
+        heroFacts.fitGenres(dp(HERO_W)) { factsOf(item, it).joinToString(DOT) }
         renderHeroRatings(item, meta?.rating ?: item.facts.firstOrNull { it.startsWith("IMDb") }?.removePrefix("IMDb "), requestLetterboxd)
         episodeDate(item.addedAt)?.let { date ->
             val gap = if (heroFacts.text.isNotEmpty() || heroRatings.childCount > 0) DOT else ""
@@ -1561,17 +1563,13 @@ class MainActivity : Screen() {
         }
     }
 
-    private fun seasonCount(item: Item, meta: Meta?): String? =
-        meta?.videos?.takeIf { hasEpisodes(item.type, it) }?.map { it.season }
-            ?.filter { it > 0 }?.distinct()?.size?.takeIf { it > 0 }?.let { plural(R.plurals.seasons, it) }
-
     private fun cancelBrowseHero() {
         heroTask?.let(main::removeCallbacks)
         heroTask = null
         if (page.polishedRail && mode == Mode.BROWSE) browseInfo.animate().cancel()
     }
 
-    private fun queueBrowseHero(item: Item) {
+    private fun queueBrowseHero(item: Item, wait: Long) {
         cancelBrowseHero()
         heroTask = Runnable {
             if (heroItem === item && page.polishedRail && mode == Mode.BROWSE && !isDestroyed) {
@@ -1591,7 +1589,7 @@ class MainActivity : Screen() {
                     }.start()
                 }
             }
-        }.also { main.postDelayed(it, HOME_HERO_WAIT) }
+        }.also { main.postDelayed(it, wait) }
     }
 
     private fun showHeroTitle(item: Item, title: CharSequence, logoYear: String? = null) {
@@ -1600,10 +1598,10 @@ class MainActivity : Screen() {
         heroName.text = title
         heroYear.text = logoYear.orEmpty()
         if (logoChanged || heroLogo.drawable == null) {
-            heroName.visibility = View.VISIBLE
             heroLogo.visibility = View.GONE
             heroYear.visibility = View.GONE
-            Images.load(logo, heroLogo, dp(LOGO_W)) {
+            if (logo == null) heroName.visibility = View.VISIBLE else Entrance.awaitLogo(heroName) { heroLogo.visibility != View.VISIBLE }
+            Images.load(logo, heroLogo, dp(LOGO_W), failed = { heroName.visibility = View.VISIBLE }) {
                 heroLogo.visibility = View.VISIBLE
                 heroYear.visibility = if (logoYear != null) View.VISIBLE else View.GONE
                 heroName.visibility = View.INVISIBLE
@@ -1617,17 +1615,12 @@ class MainActivity : Screen() {
         showArt(item)
         showHeroTitle(item, item.name)
         val meta = metas[item.id]
-        val year = meta?.year ?: item.facts.firstOrNull { it.firstOrNull()?.isDigit() == true }
-        val genre = meta?.genres?.firstOrNull() ?: item.facts.firstOrNull { it.firstOrNull()?.isDigit() == false && !it.startsWith("IMDb") }?.substringBefore(",")
         // A show in progress describes its next episode, so the line names that episode rather than the show.
         val code = episodeLabel(item)
-        // The time always comes second, after the episode or the year, so the eye finds it in the same place on every title:
-        // the time left for one in progress (its card has only a progress bar), else the full length.
-        val time = item.timeLeft ?: meta?.runtime // a show's runtime is its usual episode's
-        val factsList = mutableListOf<String>()
-        if (code != null) factsList += listOfNotNull(code, time, episode(item)?.title?.takeIf { it.isNotEmpty() })
-        else factsList += listOfNotNull(year, time, genre, seasonCount(item, meta))
-        heroFacts.text = factsList.joinToString(DOT)
+        val ratingsRoom = dp(90)
+        if (code != null) heroFacts.text = listOfNotNull(code, item.timeLeft ?: meta?.runtime, episode(item)?.title?.takeIf { it.isNotEmpty() }).joinToString(DOT)
+        // The time that's left of a film in progress stands where its length would: its card has only a bar.
+        else heroFacts.fitGenres(dp(HERO_W) - ratingsRoom) { factsOf(item, it, item.timeLeft).joinToString(DOT) }
         val rating = meta?.rating ?: item.facts.firstOrNull { it.startsWith("IMDb") }?.removePrefix("IMDb ")
         renderHeroRatings(item, rating)
         val showResume = page != Page.HOME && !page.isGrid && item.resume
@@ -1660,10 +1653,11 @@ class MainActivity : Screen() {
         val gridPage = page.isGrid
         val ratings = shownRatings(if (gridPage) "both" else Settings.ratings(this), imdb, score)
         heroRatings.removeAllViews()
+        if (ratings.isNotEmpty() && heroFacts.text.isNotEmpty()) heroRatings.addView(text(DOT, SMALL, color = TEXT_2).onArt())
         addRatings(
             heroRatings, ratings,
             tagSp = if (gridPage) 9.5f else SMALL,
-            firstGap = if (gridPage && heroFacts.text.isEmpty()) 0 else 10,
+            firstGap = 0,
         )
     }
 
@@ -1721,14 +1715,6 @@ class MainActivity : Screen() {
         return (listOfNotNull(code ?: year, item.timeLeft) + rest).joinToString(DOT)
     }
 
-    /** "Series · 2022 · Crime": the kind, the year and the first genre, nothing that needs reading twice. */
-    private fun facts(item: Item): String {
-        val year = item.facts.firstOrNull { it.firstOrNull()?.isDigit() == true }
-        val genre = item.facts.firstOrNull { it.firstOrNull()?.isDigit() == false && !it.startsWith("IMDb") }?.substringBefore(",")
-        val kind = when (item.type) { "series" -> "Series"; "movie" -> "Movie"; else -> item.type.replaceFirstChar { it.uppercase() } }
-        return listOfNotNull(kind, year, genre).joinToString(DOT)
-    }
-
     /** The episode Continue Watching points at, once the title's details are in. */
     private fun episode(item: Item) = item.videoId?.let { v -> metas[item.id]?.videos?.firstOrNull { it.id == v } }
 
@@ -1744,6 +1730,16 @@ class MainActivity : Screen() {
     // ---------- pages ----------
 
     /** Opens [p] with saved answers and refreshes them in the background. */
+    /** The open page comes in: its titles rise a little into their place. The menu stays, and the picture fades in as always. */
+    private fun arrive() {
+        comes = false
+        if (mode != Mode.BROWSE || !Entrance.moves()) return
+        if (staged) return home.arrive()
+        val by = SearchLook(this).of(Entrance.TAB)
+        Entrance.rise(heroHost, by, fade = false) // the words in it fade in by themselves
+        Entrance.rise(scroller, by, after = if (page.isGrid) 160 else 50) // a grid still builds its other rows in the first moment
+    }
+
     private fun showPage(p: Page) {
         val opened = android.os.SystemClock.uptimeMillis()
         cancelBrowseHero()
@@ -1770,6 +1766,7 @@ class MainActivity : Screen() {
         dropAppArt()
         heroHost.animate().cancel()
         heroHost.alpha = 1f
+        heroHost.translationY = 0f
         scroller.animate().cancel()
         val grid = p.isGrid
         val gridTop = GRID_TOP + 40
@@ -1826,7 +1823,7 @@ class MainActivity : Screen() {
         genreStrip.alpha = 1f
         genreStrip.isFillViewport = grid
         genreStrip.visibility = if (grid) View.VISIBLE else View.GONE
-        if (p == Page.LIBRARY) showListChips()
+        if (p == Page.LIBRARY) { showListChips(); Entrance.rise(genreStrip, SearchLook(this).of(Entrance.TAB)) }
         else if (p == Page.DISCOVER) { genreStrip.removeAllViews(); discoverChips.clear() }
         else genreStrip.removeAllViews()
         cardCaption.visibility = View.GONE
@@ -1838,7 +1835,8 @@ class MainActivity : Screen() {
         focusedSomething = false
         // The last page's title goes with it; an empty page (no library yet, no catalogs) shows none.
         heroItem = null
-        browseInfo.exit(FOCUS_MS).alpha(0f).start()
+        browseInfo.animate().cancel()
+        browseInfo.alpha = 0f // at once, like the rest of that page: this one has another place for it
         scroller.scrollTo(0, 0)
         mode = Mode.BROWSE
         main.removeCallbacks(advance)
@@ -1847,6 +1845,7 @@ class MainActivity : Screen() {
         scroller.alpha = 1f
         stage.isFocusable = false
         chrome()
+        comes = true
         measureFirstRow(g, opened)
         val key = profile.authKey
 
@@ -2075,6 +2074,7 @@ class MainActivity : Screen() {
                 val reused = oldSlots.remove(key)
                 val slot = (reused ?: slot()).also { catalogSlots[key] = it }
                 val kept = answers[key]
+                var built = if (reused != null) kept?.map { it.first } else null // what the row on the page was made of
                 val sourceAnswers = arrayOfNulls<Pair<List<Meta>, Boolean>>(rowCatalogs.size)
                 val failures = arrayOfNulls<Failure>(rowCatalogs.size)
                 var completed = 0
@@ -2125,17 +2125,20 @@ class MainActivity : Screen() {
                         if (items.isEmpty()) { if (completed == rowCatalogs.size) main.post { loadMoreSections?.invoke() }; return }
                         if (staged) { home.show(key, title, items, more); return enterHome.run() }
                         val old = rows.firstOrNull { it.view.parent === slot }
-                        if (old != null && reused != null && old.pendingUpdate == null && slot.tag == notForMe &&
-                            results.map { it.first } == kept?.map { it.first }) return
+                        val from = results.map { it.first }
+                        if (old != null && old.pendingUpdate == null && slot.tag == notForMe && from == built) return
                         if (old?.view?.hasFocus() == true) { old.pendingUpdate = ::add; return }
                         old?.let { it.cards.forEach { card -> card.unload() }; rows.remove(it); slot.removeAllViews() }
                         val restoreIndex = if (focusedTag != null && title == focusedRow?.title &&
                             (focused.isAttachedToWindow || restoreCatalogFocus != null))
                             items.indexOfFirst { "card:${it.id}" == focusedTag } else -1
                         val initial = maxOf(initialRowCards(p == Page.LIVE), restoreIndex + 1)
-                        val made = row(title, items.take(maxOf(initial, old?.items?.size ?: initial)), more, wide = (p == Page.LIVE))
+                        val made = row(title, items.take(maxOf(initial, old?.items?.size ?: initial)), more, wide = (p == Page.LIVE),
+                            top = i == 0 && rows.isEmpty() && content.indexOfChild(slot) == 0)
                         slot.addView(made.view)
                         slot.tag = notForMe
+                        built = from
+                        if (old != null) made.cards.take(initial).forEach { it.load() } // their posters are there already: none blinks
                         restoreCatalogFocus?.invoke()
                         updateNextRow()
                     }
@@ -2987,13 +2990,14 @@ class MainActivity : Screen() {
         if (all.size <= START) null else { from -> all.drop(from).take(PAGE) }
 
     private fun row(title: String, items: List<Item>, more: ((Int) -> List<Item>)? = null, wide: Boolean = false, grid: Boolean = false,
-                    continueRow: Boolean = false): Row = Row(title, items, more, wide, grid, continueRow).also {
+                    continueRow: Boolean = false, top: Boolean = false): Row = Row(title, items, more, wide, grid, continueRow).also {
         rows += it
         main.post(::updateImages)
         if (!focusedSomething && mode == Mode.BROWSE) {
-            // Rows answer in any order: give slower ones above a moment, then start at the top row, not the quickest.
+            // Rows answer in any order: give slower ones above a moment, then start at the top row, not the quickest. When
+            // it's the [top] one already, its title comes in with the page.
             main.removeCallbacks(focusTop)
-            main.postDelayed(focusTop, 400)
+            main.postDelayed(focusTop, if (top) 50L else 400L)
         }
         // Home opened with Back: the remote stays in the menu and the top row's first title shows
         // above as soon as the top rows are in (they answer within a few tens of ms of each other).
@@ -3035,6 +3039,11 @@ class MainActivity : Screen() {
     /** The row nearest the top of the page: where Up goes back to the cinema from. */
     private fun firstRow(): Row? = rows.filter { it.view.isAttachedToWindow }.minByOrNull { offsetIn(it.view) }
 
+    /** Whether there's something to see in [view]: more than places that rows will come to. */
+    private fun holds(view: View): Boolean = view.visibility == View.VISIBLE && view.height > 0 &&
+        (view !is android.view.ViewGroup || (0 until view.childCount).any { holds(view.getChildAt(it)) })
+
+    /** The page comes in with the first thing there is to see, and the log says how long its first row took. */
     private fun measureFirstRow(g: Int, opened: Long) {
         val decor = window.decorView
         val observer = decor.viewTreeObserver
@@ -3043,6 +3052,7 @@ class MainActivity : Screen() {
         val bounds = Rect()
         val listener = object : ViewTreeObserver.OnPreDrawListener {
             override fun onPreDraw(): Boolean {
+                if (comes && (if (staged) home.filled else holds(content))) arrive()
                 if (staged && !home.filled || !staged && (scroller.alpha <= 0f || !rows.any { row ->
                         row.view.isShown && row.view.alpha > 0f &&
                             row.cards.firstOrNull()?.getGlobalVisibleRect(bounds) == true

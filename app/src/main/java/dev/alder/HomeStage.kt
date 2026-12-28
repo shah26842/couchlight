@@ -40,11 +40,11 @@ internal interface HomeHost {
     /** Behind the ticket's words: the episode's own picture, or one of a film's other than its wide one; null while that isn't known. */
     fun picture(item: Item): String?
 
-    /** Below the logo in Continue Watching: what it is, its ratings, and when it would end. */
-    fun line(item: Item): String
+    /** Below the logo in Continue Watching: what it is, its ratings, and when it would end. With up to so many [genres]. */
+    fun line(item: Item, genres: Int): String
 
     /** Below the logo in the other rows. */
-    fun facts(item: Item): String
+    fun facts(item: Item, genres: Int): String
 
     /** The number alone, for the narrow slices: the first of those in [facts]. */
     fun rating(item: Item): String?
@@ -214,6 +214,9 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
         empty.visibility = GONE
         dial.on = false
         dial.rewind()
+        // The line at the top and the apps come in anew too, not with what they said before.
+        for (view in listOf(title, dial)) { view.animate().cancel(); view.tag = null; view.alpha = 0f }
+        greeting = null
         turn()
     }
 
@@ -491,7 +494,7 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
             if (key == null) shelf.tint = lighter(colour, .25f)
             if (this === sheet) { dial.tint = lighter(colour, .25f); if (key == null) host.colour(colour) }
         }
-        private val slices = FrameLayout(look.screen)
+        val slices = FrameLayout(look.screen)
         val words = FrameLayout(look.screen).apply { clipChildren = false }
         var place = 0
         var strips: Strips? = null
@@ -634,7 +637,7 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
         val words = when {
             part == Part.APPS -> dial.said
             item == null -> greeting
-            else -> listOf(item.name, if (tall) host.facts(item) else host.place(item)).filter { it.isNotEmpty() }.joinToString(", ")
+            else -> listOf(item.name, if (tall) host.facts(item, GENRES) else host.place(item)).filter { it.isNotEmpty() }.joinToString(", ")
         }
         if (words.contentEquals(contentDescription ?: "")) return
         contentDescription = words
@@ -648,8 +651,7 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
 
     /**
      * The page of the open title comes, by [then]: the tiles go off to the right, the words fade, and the picture takes the
-     * whole screen as it does on that page. Only the logo stays, which goes on from there. Continue Watching stays as it
-     * is; [then] is told whether there's room.
+     * whole screen as it does on that page. Continue Watching stays as it is; [then] is told whether there's room.
      */
     fun leave(then: (Boolean) -> Unit) {
         if (away) return
@@ -659,9 +661,20 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
         sheet.scene.whole(ms)
         sheet.strips?.run { animate().translationX(width.toFloat()).setStartDelay(0).setDuration(ms).setInterpolator(SearchLook.GLIDE).start() }
         for (view in listOfNotNull(sheet.covers, names)) view.animate().alpha(0f).setStartDelay(0).setDuration(OUT_MS).start()
-        sheet.said?.only(logo = true)
-        postDelayed({ then(true) }, ms + 10)
+        sheet.said?.fade(false)
+        postDelayed({ then(true) }, 140) // the page takes a moment to come, and by then the picture is there
         postDelayed(notGone, 1_500)
+    }
+
+    /** Home opens: what's on its picture comes up into its place. */
+    fun arrive() {
+        val by = look.of(Entrance.TAB)
+        // The words come with the rest, not after it.
+        if (item != null && sheet.said == null) { removeCallbacks(tell); tell.run() }
+        sheet.said?.run { animate().cancel(); alpha = 1f }
+        Entrance.rise(sheet.words, by)
+        if (tall) Entrance.rise(sheet.slices, 0, after = 50) else Entrance.rise(shelf, by, after = 50)
+        Entrance.rise(names, by, after = 100)
     }
 
     /** Home is in front again. */
@@ -673,7 +686,7 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
         sheet.scene.beside(ms)
         sheet.strips?.run { animate().translationX(0f).setStartDelay(0).setDuration(ms).setInterpolator(SearchLook.GLIDE).start() }
         for (view in listOfNotNull(sheet.covers, names)) view.animate().alpha(view.tag as? Float ?: 1f).setStartDelay(0).setDuration(ms).start()
-        sheet.said?.only(logo = false)
+        sheet.said?.fade(true)
     }
 
     /** The wide picture of [item] that's on the screen; null when it isn't there. */
@@ -880,21 +893,20 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
         override fun hasOverlappingRendering() = false
 
         fun refresh() {
-            line.text = withTags(if (tall) host.facts(item) else host.line(item))
             if (tall) story.text = item.about
             val cover = sheet.covers.has(item)
             room.visibility = if (cover) INVISIBLE else GONE
             line.leadWith(look, seen && !cover) // else the poster has the mark
+            line.fitGenres(look.of(if (tall) 440 else 550) - if (seen && !cover) look.of(23) else 0) { withTags(if (tall) host.facts(item, it) else host.line(item, it)) }
             val url = item.logo ?: return
             if (url == shown) return
             shown = url
-            Images.load(url, logo, look.of(SearchLook.LOGO_W), urgent = true, look = SearchLook.lightLogo) { name.visibility = GONE }
+            if (!isAttachedToWindow) Entrance.awaitLogo(name) { logo.drawable == null }
+            Images.load(url, logo, look.of(SearchLook.LOGO_W), urgent = true, look = SearchLook.lightLogo, failed = { name.visibility = VISIBLE }) { name.visibility = GONE }
         }
 
-        /** Shows the [logo] and nothing else, or all of it again. */
-        fun only(logo: Boolean) {
-            for (view in listOf(name, line, story)) view.animate().alpha(if (logo) 0f else 1f).setDuration(if (logo) OUT_MS else 300).start()
-        }
+        /** Goes while the title's page is in front, and comes back after it. */
+        fun fade(on: Boolean) { for (view in listOf(name, logo, line, story)) view.animate().alpha(if (on) 1f else 0f).setDuration(if (on) 300 else OUT_MS).start() }
 
         /** With its page, or on it after the words of another title have left. */
         fun arrive() {

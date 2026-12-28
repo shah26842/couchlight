@@ -475,18 +475,23 @@ internal class Dial(private val look: SearchLook) : FrameLayout(look.screen) {
 
 // ---------- the page ----------
 
-/** What a title is, in one line with dots between: certificate, year, length, genres, ratings beside a star, and who made it. */
+/**
+ * What a title is, in one line with dots between: certificate, year, length, genres, ratings beside a star, and who made it.
+ * What comes in later, as ratings often do, fades in while the others glide aside for it.
+ */
 @SuppressLint("ViewConstructor")
 internal class FactLine(private val look: SearchLook) : LinearLayout(look.screen) {
     private var said: Any? = null
+    private var stood: Map<Any, Float>? = null // where the parts were before the line changed
 
-    init { gravity = Gravity.CENTER_VERTICAL }
+    init { gravity = Gravity.CENTER_VERTICAL; clipChildren = false }
 
     /** With a genre less, or two, rather than wider than [room]. */
     fun show(certificate: String?, facts: List<String>, genres: List<String>, ratings: List<Pair<String, String>>, by: String?, room: Int) {
         val next = listOf(certificate, facts, genres, ratings, by, room)
         if (next == said) return
         said = next
+        remember()
         for (count in genres.size downTo 0) {
             fill(certificate, facts + listOfNotNull(genres.take(count).joinToString(", ").ifEmpty { null }), ratings, by)
             measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED)
@@ -494,29 +499,54 @@ internal class FactLine(private val look: SearchLook) : LinearLayout(look.screen
         }
     }
 
+    /** Keeps where everything is, for when the line has its new layout. Not for a line that nobody has seen yet. */
+    private fun remember() {
+        if (stood != null || childCount == 0 || !isLaidOut || !isShown || alpha == 0f || !Entrance.moves()) return
+        stood = parts().associate { it.tag to left + it.x }
+        viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                viewTreeObserver.removeOnPreDrawListener(this)
+                val stood = stood ?: return true
+                this@FactLine.stood = null
+                for (part in parts()) {
+                    val x = stood[part.tag]
+                    if (x == null) { Entrance.rise(part, look.of(5), after = 140); continue }
+                    part.translationX = x - left - part.left
+                    part.animate().translationX(0f).setDuration(SearchLook.TURN_MS).setInterpolator(SearchLook.GLIDE).start()
+                }
+                return true
+            }
+        })
+    }
+
+    private fun parts() = (0 until childCount).map(::getChildAt)
+
+    /** Every part has its words as its tag, and the dot before it has them too. */
     private fun fill(certificate: String?, facts: List<String>, ratings: List<Pair<String, String>>, by: String?) {
         removeAllViews()
-        fun put(view: View, size: Int = -2, gap: Int = GAP) =
+        fun put(view: View, name: String, size: Int = -2, gap: Int = GAP) {
+            view.tag = name
             addView(view, LayoutParams(size, size).apply { if (childCount > 0) marginStart = look.of(gap) })
-        fun add(view: View, size: Int = -2) {
-            if (childCount > 0) put(look.oneLine("·", SIZE).apply { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO })
-            put(view, size)
+        }
+        fun add(view: View, name: String, size: Int = -2) {
+            if (childCount > 0) put(look.oneLine("·", SIZE).apply { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }, "· $name")
+            put(view, name, size)
         }
         certificate?.let {
             add(look.oneLine(it, 12.5).apply {
                 setPadding(look.of(6), look.of(2), look.of(6), look.of(2))
                 background = GradientDrawable().apply { cornerRadius = look.of(4.5).toFloat(); setStroke(look.of(1), 0x99FBF7F0.toInt()) }
-            })
+            }, it)
         }
-        facts.forEach { add(look.oneLine(it, SIZE)) }
+        facts.forEach { add(look.oneLine(it, SIZE), it) }
         ratings.forEach { (source, value) ->
-            add(ImageView(look.screen).apply { setImageResource(R.drawable.ic_star); setColorFilter(SearchLook.WARM) }, look.of(12))
+            add(ImageView(look.screen).apply { setImageResource(R.drawable.ic_star); setColorFilter(SearchLook.WARM) }, "star $source", look.of(12))
             // Letterboxd's are out of 5, so they say whose they are.
             put(look.oneLine(if (source == LETTERBOXD) "$value $source" else value, SIZE).apply {
                 contentDescription = "$value ${look.screen.getString(R.string.rating_on, source)}"
-            }, gap = 5)
+            }, "$source $value", gap = 5)
         }
-        by?.let { add(look.oneLine(it, SIZE, SearchLook.WARM)) }
+        by?.let { add(look.oneLine(it, SIZE, SearchLook.WARM), "by $it") }
     }
 
     private companion object { // units
@@ -558,22 +588,14 @@ internal class TitleFront(private val look: SearchLook, onUp: () -> Unit, onDown
     private var bare = false // the page has come in without its logo
 
     /**
-     * The page comes in: the logo from the place [from] where the page before showed it, or up into its own; then the facts
-     * and the buttons, once they're known. It's [quick] when the page before has already made room. [then] is for when all
-     * of it is there.
+     * The page comes in: the logo in its place, then the facts and the buttons, once they're known. It's [quick] when the
+     * page before has already made room. [then] is for when all of it is there.
      */
-    fun enter(from: FloatArray?, quick: Boolean, then: () -> Unit) {
-        val entrance = Entrance(this, if (quick) 90 else 170).also { entrance = it }
+    fun enter(quick: Boolean, then: () -> Unit) {
+        val entrance = Entrance(this, if (quick) 20 else 170).also { entrance = it }
         entrance.begin {
-            val at = logo.drawn()
-            if (at == null) { bare = true; if (name.visibility == VISIBLE) Entrance.rise(name, look.of(RISE)) }
-            else if (from == null) Entrance.rise(logo, look.of(RISE))
-            else logo.run {
-                pivotX = at.centerX(); pivotY = at.bottom
-                scaleX = from[2] / at.width(); scaleY = scaleX
-                translationX = from[0] - left - at.centerX(); translationY = from[1] - top - at.bottom
-                animate().translationX(0f).translationY(0f).scaleX(1f).scaleY(1f).setStartDelay(entrance.wait).setDuration(Entrance.FLIGHT_MS).setInterpolator(SearchLook.GLIDE).start()
-            }
+            val title = if (logo.drawable != null) logo else name
+            if (title.visibility == VISIBLE && (title === logo || name.text.isNotEmpty())) Entrance.unfold(title, look.of(RISE), entrance.wait) else bare = true
         }
         entrance.at(Entrance.FACTS + 570, run = then)
     }
@@ -583,7 +605,7 @@ internal class TitleFront(private val look: SearchLook, onUp: () -> Unit, onDown
 
     private fun titled(view: View, other: View) {
         view.visibility = VISIBLE; other.visibility = INVISIBLE
-        if (bare) { bare = false; Entrance.rise(view, look.of(RISE)) }
+        if (bare) { bare = false; Entrance.unfold(view, look.of(RISE)) }
     }
 
     /** The logo is [picture], or [orElse] when that can't be had, or else the title in words. */

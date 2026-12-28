@@ -13,6 +13,7 @@ import android.view.accessibility.AccessibilityEvent
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.TextView
 import kotlin.math.roundToInt
 
 /** A title that a person worked on: whom they played, if anyone, and the year of it. */
@@ -391,13 +392,13 @@ internal class PersonYears(look: SearchLook, private val person: CastMember, yea
             ellipsize = TextUtils.TruncateAt.END
             setLineSpacing(look.of(21) - paint.getFontMetricsInt(null).toFloat(), 1f)
         }
-        private val facts = look.oneLine("", 14).apply { text = look.screen.factsOf(meta) }
+        private val facts = look.oneLine("", 14).apply { write(meta) }
         private var filled = false
         private val ask = Runnable {
             if (!isAttachedToWindow) return@Runnable // the remote went on
             look.screen.fullMeta(meta) { full ->
                 filled = true
-                facts.text = look.screen.factsOf(full)
+                facts.write(full)
                 full.description?.let { about.text = it }
             }
         }
@@ -413,6 +414,8 @@ internal class PersonYears(look: SearchLook, private val person: CastMember, yea
             addView(facts, LayoutParams(-1, -2).apply { topMargin = look.of(8) })
             Images.load(meta.logo ?: Images.logoFor(meta.id), logo, look.of(300), urgent = true, look = SearchLook.lightLogo) { name.visibility = GONE }
         }
+
+        private fun TextView.write(of: Meta) = fitGenres(look.of(460 - 23)) { look.screen.factsOf(of, it) } // the mark of a watched one has room
 
         /** A title alone in its year has no poster that could have the mark of a watched one. */
         fun mark() = WatchedTitles.follow(facts, meta.type, meta.id) { on -> facts.leadWith(look, on) }

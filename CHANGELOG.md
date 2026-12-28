@@ -13,8 +13,22 @@ Write each entry the way you would advertise it to a viewer on the sofa:
   Use `<!-- Player: VLC whats-new/icon.webp -->` to show an example app for external playback.
   Put a bold settings path at the end of the entry to show it on its own line. Remove old pictures after a release.
 
-Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
-each entry that does not follow these rules. Then rename that heading to the version number.
+Put changes that are not released under `## 2.57
+
+### New
+
+- **Every tab makes an entrance.** Home, Movies, Shows, Discover, My library and Search now come in with the same small motion: the titles rise into their place as they fade in. The first title and its picture come in with the page instead of half a second later.
+
+### Easier to use
+
+- **A calmer info page.** The logo now comes up in its own place instead of flying in from the page before.
+- **Ratings come in softly.** When a rating arrives a little later on the info page, the line glides aside for it instead of jumping.
+- **The same facts on every page.** Year, seasons, length, genres and rating now stand in the order of the info page everywhere, and a show always says how long an episode is. Where there's less room, there are fewer genres.
+
+### Fixes
+
+- The last page's title and greeting no longer show for a moment when you open another tab.
+- Posters no longer blink when a row is refreshed right after its page opened.
 
 ## 2.56
 

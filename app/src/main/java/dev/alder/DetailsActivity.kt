@@ -148,7 +148,7 @@ class DetailsActivity : Screen() {
         // Ready for the story and the episodes, which open over the same picture out of focus.
         scene.onStill = { url -> for (look in listOf(SceneArt.story, Images.blurred)) Images.prefetch(url, SceneArt.SOFT_W, look = look) }
         if (logo != null) front.title(name, logo, Images.logoFor(metaId))
-        if (savedInstanceState == null && Entrance.moves()) { marks.alpha = 0f; front.enter(intent.getFloatArrayExtra("logoAt"), quick = intent.getBooleanExtra("quick", false), ::cameIn) } else inPlace = true
+        if (savedInstanceState == null && Entrance.moves()) { marks.alpha = 0f; front.enter(quick = intent.getBooleanExtra("quick", false), ::cameIn) } else inPlace = true
         (initialArt ?: poster)?.let(::showArt)
 
         fun show(m: Meta) {
@@ -322,10 +322,9 @@ class DetailsActivity : Screen() {
             error.post { if (error.isAttachedToWindow) error.getChildAt(1).requestFocus() }
             return
         }
-        val seasons = m.videos.map { it.season }.filter { it > 0 }.distinct().size.takeIf { episodic && it > 0 }?.let(::seasons)
-        val facts = listOfNotNull(m.year, seasons, m.runtime) // a show's length is its usual episode's
+        val facts = titleFacts(m.type, m, m.year, emptyList())
         val ratings = shownRatings(Settings.ratings(this), m.rating, letterboxdScore)
-        front.facts(certificate, facts, m.genres.take(3), ratings)
+        front.facts(certificate, facts, m.genres.take(GENRES), ratings)
         front.buttons(choices(m))
         if (page == null && !filmographyOpen && !front.hasFocus()) front.dial.take()
         beside("story") { tellStory(m, facts, ratings) }

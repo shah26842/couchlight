@@ -465,11 +465,11 @@ abstract class Screen : Activity() {
 
     /** Something arrives (a panel, an overlay, a line of text): [ENTER_MS], easing out. Chain the target values. */
     internal fun View.enter(ms: Long = ENTER_MS): android.view.ViewPropertyAnimator =
-        animate().setDuration(ms).setInterpolator(EASE_OUT)
+        animate().setStartDelay(0).setDuration(ms).setInterpolator(EASE_OUT)
 
     /** Something leaves: [QUICK_MS], easing in, so it gets out of the way faster than it came. */
     protected fun View.exit(ms: Long = QUICK_MS): android.view.ViewPropertyAnimator =
-        animate().setDuration(ms).setInterpolator(EASE_IN)
+        animate().setStartDelay(0).setDuration(ms).setInterpolator(EASE_IN)
 
     /** A wrong PIN: a short side-to-side shake. */
     protected fun View.shake() {
@@ -950,19 +950,22 @@ abstract class Screen : Activity() {
         shown(dialog)
     }
 
-    /** Year, genre, length and ratings of a title in a row. */
-    internal fun factsOf(meta: Meta): CharSequence {
-        val length = if (hasEpisodes(meta.type, meta.videos)) {
-            meta.videos.map { it.season }.filter { it > 0 }.distinct().size.takeIf { it > 0 }?.let { plural(R.plurals.seasons, it) }
-        } else meta.runtime
-        return withStars((listOfNotNull(meta.year, meta.genres.firstOrNull(), length) +
+    /** What a title is, in the same order on every page: the year, a show's seasons, the length (a show's is its usual episode's) and [genres]. */
+    internal fun titleFacts(type: String, meta: Meta?, year: String?, genres: List<String>, length: String? = meta?.runtime): List<String> {
+        val seasons = meta?.videos?.takeIf { hasEpisodes(type, it) }?.map { it.season }?.filter { it > 0 }?.distinct()?.size?.takeIf { it > 0 }
+        return listOfNotNull(year, seasons?.let { plural(R.plurals.seasons, it) }, length, genres.joinToString(", ").ifEmpty { null })
+    }
+
+    /** The facts of a title in a row with its ratings, and up to so many [genres]. */
+    internal fun factsOf(meta: Meta, genres: Int): CharSequence {
+        return withStars((titleFacts(meta.type, meta, meta.year, meta.genres.take(genres)) +
             shownRatings(Settings.ratings(this), meta.rating, null).map { (source, value) -> "$source $value" }).joinToString(DOT) { "\u2068$it\u2069" }, this) // each stays whole in Arabic
     }
 
-    /** Opens a title's page. With its [picture] in memory that's there at once, so this page stays until the other has come in over it; that's [quick] when only the picture and the logo are left here. */
+    /** Opens a title's page. With its [picture] in memory that's there at once, so this page stays until the other has come in over it; that's [quick] when only the picture is left here. */
     protected fun openOver(page: android.content.Intent, picture: String?, quick: Boolean = false) {
         val there = picture?.let { Images.copy(it) } != null
-        if (there) logoOnScreen(window.decorView, page.getStringExtra("logo"))?.let { page.putExtra("logoAt", it).putExtra("quick", quick) }
+        page.putExtra("quick", quick && there)
         startActivity(page, if (there) android.app.ActivityOptions.makeCustomAnimation(this, if (quick) R.anim.scene_take else R.anim.scene_enter, R.anim.scene_hold).toBundle() else null)
     }
 

@@ -141,20 +141,14 @@ internal fun Meta.widePicture() = background ?: Images.backgroundFor(id) ?: post
  */
 @SuppressLint("ViewConstructor")
 internal class LogoView(screen: Screen, private val middle: Boolean = false, private val centred: Boolean = false) : ImageView(screen) {
-    /** Where the logo is drawn in the view; null without one. */
-    fun drawn(): RectF? {
-        val d = drawable?.takeIf { it.intrinsicWidth > 0 && it.intrinsicHeight > 0 } ?: return null
+    override fun onDraw(canvas: Canvas) {
+        val d = drawable?.takeIf { it.intrinsicWidth > 0 && it.intrinsicHeight > 0 } ?: return
         val shape = d.intrinsicWidth / d.intrinsicHeight.toFloat()
         val w = minOf(width.toFloat(), height * shape)
         val foot = if (middle) (height + w / shape) / 2 else height.toFloat()
         val left = if (centred) (width - w) / 2 else 0f
-        return RectF(left, foot - w / shape, left + w, foot)
-    }
-
-    override fun onDraw(canvas: Canvas) {
-        val at = drawn() ?: return
-        drawable.setBounds(at.left.roundToInt(), at.top.roundToInt(), at.right.roundToInt(), at.bottom.roundToInt())
-        drawable.draw(canvas)
+        d.setBounds(left.roundToInt(), (foot - w / shape).roundToInt(), (left + w).roundToInt(), foot.roundToInt())
+        d.draw(canvas)
     }
 }
 
@@ -1085,7 +1079,7 @@ internal class TitleRows(
         private val picture = ImageView(look.screen).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
         private val logo = LogoView(look.screen)
         private val name = look.words(meta.name, 24 * larger).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END; gravity = Gravity.BOTTOM }
-        private val line = look.oneLine("", 12.5 * larger).apply { text = look.screen.factsOf(meta) }
+        private val line = look.oneLine("", 12.5 * larger).apply { write(meta) }
         private val about = look.words(meta.description.orEmpty(), 12.5 * larger, 0xDBFBF7F0.toInt(), bold = false).apply {
             maxLines = lines
             ellipsize = TextUtils.TruncateAt.END
@@ -1095,7 +1089,7 @@ internal class TitleRows(
         private val ask = Runnable {
             look.screen.fullMeta(meta) { full ->
                 filled = true
-                line.text = look.screen.factsOf(full)
+                line.write(full)
                 about.text = full.description.orEmpty()
             }
         }
@@ -1113,6 +1107,8 @@ internal class TitleRows(
             addView(about, LayoutParams(-1, of(36) + up, Gravity.BOTTOM).apply { leftMargin = side; rightMargin = side; bottomMargin = of(14) })
             Images.load(meta.logo ?: Images.logoFor(meta.id), logo, of(176), urgent = true, look = SearchLook.lightLogo) { name.visibility = GONE }
         }
+
+        private fun TextView.write(of: Meta) = fitGenres(open - 2 * of(17)) { look.screen.factsOf(of, it) }
 
         override fun hasOverlappingRendering() = false
 

@@ -133,7 +133,13 @@ class SearchActivity : Screen() {
             switch.visibility = View.GONE // a TV without speech recognition only types
             open(Mode.TYPE)
         } else speak(listen = false) // the page comes first: OK starts the microphone
+        // The page comes in like the other tabs: the screen fades in, and its words or its keyboard rise a little.
+        if (savedInstanceState == null && Entrance.moves()) Entrance(root, 0).begin {
+            for ((i, view) in (if (mode == Mode.SPEAK) listOf(asks) else listOf(line, names, keys)).withIndex()) Entrance.rise(view, look.of(Entrance.TAB), after = 50L * i, fade = false)
+        }
     }
+
+    override fun finish() { left = true; super.finish() }
 
     /** The remote's button for Search, while Search is there already: once in front, it starts the microphone. */
     override fun onNewIntent(intent: Intent) {
@@ -209,6 +215,7 @@ class SearchActivity : Screen() {
     private lateinit var light: VoiceLight
     private lateinit var headline: TextView
     private lateinit var examples: LinearLayout
+    private lateinit var asks: LinearLayout // the question and the examples below it
     private lateinit var status: TextView
     private var voice: Voice? = null
     private var popUpOnly = false // the TV's recogniser didn't work here, and never has: Google's own window, until Search opens again
@@ -225,10 +232,11 @@ class SearchActivity : Screen() {
             textAlignment = View.TEXT_ALIGNMENT_VIEW_START // Arabic too starts above its examples
         }
         examples = column(Gravity.START)
-        addView(column(Gravity.START).apply {
+        asks = column(Gravity.START).apply {
             addView(headline, LinearLayout.LayoutParams(-1, -2))
             addView(examples, LinearLayout.LayoutParams(-1, -2).apply { topMargin = look.of(24) })
-        }, FrameLayout.LayoutParams(look.of(HEADLINE_W), -2).apply { leftMargin = look.left; topMargin = look.of(118) })
+        }
+        addView(asks, FrameLayout.LayoutParams(look.of(HEADLINE_W), -2).apply { leftMargin = look.left; topMargin = look.of(118) })
         // One line above the light, on the same edge as the question.
         status = look.oneLine("", 19, SearchLook.WARM).apply { textAlignment = View.TEXT_ALIGNMENT_VIEW_START }
         addView(status, FrameLayout.LayoutParams(look.of(HEADLINE_W), -2, Gravity.BOTTOM).apply { leftMargin = look.left; bottomMargin = look.of(84) })
@@ -876,26 +884,29 @@ class SearchActivity : Screen() {
 
     private fun focusRecent() = recentRow.visibility == View.VISIBLE && recentRow.getChildAt(0)?.requestFocus() == true
 
-    private companion object {
-        const val HEADLINE_W = 510
-        const val SHOWN_LINES = 16 // about four visits
-        const val LONGEST_TITLE = 24
-        const val WATCHED = 8
-        const val RECENT = 4
-        const val RECENT_X = 372 // right of "Movie or show"
-        const val WALL = 25 // posters behind Speak
-        const val PER_TYPE = 20
-        const val LONGEST_ROW = 100
-        const val NAMES = 8
-        const val KNOWN = 400
-        const val LONGEST = 80
-        const val TYPING_PAUSE = 150L
-        const val VOICE_REQUEST = 101
-        const val MIC_REQUEST = 102
-        const val DESCRIBE_AFTER = 1_500L
-        const val PATIENCE = 13_000L // the closest titles come before this, however slow Gemini is
-        const val CINEMETA = "com.linvo.cinemeta"
-        val DIRECTIONS = setOf(KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN)
-        val searchPool = Images.newestFirst(8)
+    companion object {
+        /** Search was closed, and the page below hasn't come in again yet. */
+        var left = false
+
+        private const val HEADLINE_W = 510
+        private const val SHOWN_LINES = 16 // about four visits
+        private const val LONGEST_TITLE = 24
+        private const val WATCHED = 8
+        private const val RECENT = 4
+        private const val RECENT_X = 372 // right of "Movie or show"
+        private const val WALL = 25 // posters behind Speak
+        private const val PER_TYPE = 20
+        private const val LONGEST_ROW = 100
+        private const val NAMES = 8
+        private const val KNOWN = 400
+        private const val LONGEST = 80
+        private const val TYPING_PAUSE = 150L
+        private const val VOICE_REQUEST = 101
+        private const val MIC_REQUEST = 102
+        private const val DESCRIBE_AFTER = 1_500L
+        private const val PATIENCE = 13_000L // the closest titles come before this, however slow Gemini is
+        private const val CINEMETA = "com.linvo.cinemeta"
+        private val DIRECTIONS = setOf(KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN)
+        private val searchPool = Images.newestFirst(8)
     }
 }
