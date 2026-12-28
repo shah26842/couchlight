@@ -16,8 +16,8 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Finds titles from a description ("something like Ludwig, but funnier"), with the viewer's own Google AI Studio key.
- * Off until they enter one (Settings › Add-ons). The key stays in this app's private storage and goes only to Google,
- * in a header, so it's in no address or log. Google gets the words of the search and nothing else.
+ * Off until they enter one (Settings › Add-ons). The key stays in this app's private storage, and in the viewer's own
+ * database if they have one ([OwnSettings]). It is used only with Google, in a header, so it's in no address or log. Google gets the words of the search and nothing else.
  */
 internal object Gemini {
     private const val MODEL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite"

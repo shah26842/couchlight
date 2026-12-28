@@ -403,7 +403,7 @@
     <string name="tv_language_named">Langue du téléviseur (%1$s)</string>
     <string name="own_database">Ma propre base de données</string>
     <string name="own_database_waiting">En attente : %1$d</string>
-    <string name="own_database_hint">Une deuxième copie de ce que vous regardez et marquez, dans votre propre base de données.</string>
+    <string name="own_database_hint">Une deuxième copie de ce que vous regardez et marquez, et de vos réglages et clés d\'API, dans votre propre base de données.</string>
     <string name="clear_storage">Effacer le stockage local</string>
     <string name="clear_storage_hint">Supprime les profils, paramètres et données enregistrées de ce téléviseur. Les comptes Stremio ne changent pas.</string>
     <string name="clear_storage_title">Effacer le stockage local ?</string>
@@ -798,6 +798,12 @@
     <string name="own_database_change">Changer le mot de passe</string>
     <string name="own_database_changed">Mot de passe modifié.</string>
     <string name="own_database_sign_out">Se déconnecter</string>
+    <string name="own_database_restore">Remettre dans Stremio</string>
+    <string name="own_database_restore_do">Remettre</string>
+    <string name="own_database_restore_ask">Absents de Stremio ou plus anciens là-bas : %1$d. Votre base de données les a, avec votre historique et vos marques.</string>
+    <string name="own_database_restore_none">Rien ne manque dans Stremio. Tout ce qui est dans votre base de données y est aussi.</string>
+    <string name="own_database_restored">De retour dans Stremio.</string>
+    <string name="own_database_settings_here">Vos réglages sont là.</string>
     <string name="own_database_wrong">E-mail ou mot de passe incorrect.</string>
     <string name="own_database_refused">Firebase a refusé : %1$s</string>
     <string name="own_database_not_allowed">Vous êtes connecté, mais les règles de la base de données n\'autorisent pas cet utilisateur. ID utilisateur : %1$s</string>
@@ -805,6 +811,7 @@
     <string name="gemini_hint">Dites ou tapez une description, et Gemini trouve les titres. Utilise votre propre clé Google AI Studio.</string>
     <string name="gemini_looking">Gemini cherche…</string>
     <string name="gemini_key">Votre clé se termine par %1$s. Elle reste uniquement sur ce téléviseur. Google reçoit ce que vous cherchez, pas ce que vous regardez.</string>
+    <string name="gemini_key_copied">Votre clé se termine par %1$s. Elle est gardée sur ce téléviseur et dans votre propre base de données. Google reçoit ce que vous cherchez, pas ce que vous regardez.</string>
     <string name="gemini_change">Changer la clé</string>
     <string name="gemini_remove">Supprimer la clé</string>
     <string name="gemini_wrong">Google n\'accepte pas cette clé.</string>

@@ -403,7 +403,7 @@
     <string name="tv_language_named">Idioma del TV (%1$s)</string>
     <string name="own_database">Mi propia base de datos</string>
     <string name="own_database_waiting">Pendientes: %1$d</string>
-    <string name="own_database_hint">Una segunda copia de lo que ves y marcas, en tu propia base de datos.</string>
+    <string name="own_database_hint">Una segunda copia de lo que ves y marcas, y de tus ajustes y claves de API, en tu propia base de datos.</string>
     <string name="clear_storage">Borrar almacenamiento local</string>
     <string name="clear_storage_hint">Elimina perfiles, ajustes y datos guardados de este TV. Las cuentas de Stremio no cambian.</string>
     <string name="clear_storage_title">¿Borrar el almacenamiento local?</string>
@@ -798,6 +798,12 @@
     <string name="own_database_change">Cambiar contraseña</string>
     <string name="own_database_changed">Contraseña cambiada.</string>
     <string name="own_database_sign_out">Cerrar sesión</string>
+    <string name="own_database_restore">Devolver a Stremio</string>
+    <string name="own_database_restore_do">Devolver</string>
+    <string name="own_database_restore_ask">Falta en Stremio o es más antiguo allí: %1$d. Tu base de datos lo tiene, con tu historial y tus marcas.</string>
+    <string name="own_database_restore_none">No falta nada en Stremio. Todo lo de tu base de datos también está allí.</string>
+    <string name="own_database_restored">De vuelta en Stremio.</string>
+    <string name="own_database_settings_here">Tus ajustes ya están aquí.</string>
     <string name="own_database_wrong">Correo o contraseña incorrectos.</string>
     <string name="own_database_refused">Firebase lo rechazó: %1$s</string>
     <string name="own_database_not_allowed">Has iniciado sesión, pero las reglas de la base de datos no permiten a este usuario. ID de usuario: %1$s</string>
@@ -805,6 +811,7 @@
     <string name="gemini_hint">Di o escribe una descripción y Gemini encuentra los títulos. Usa tu propia clave de Google AI Studio.</string>
     <string name="gemini_looking">Gemini está buscando…</string>
     <string name="gemini_key">Tu clave termina en %1$s. Se guarda solo en este televisor. Google recibe lo que buscas, no lo que ves.</string>
+    <string name="gemini_key_copied">Tu clave termina en %1$s. Se guarda en este televisor y en tu propia base de datos. Google recibe lo que buscas, no lo que ves.</string>
     <string name="gemini_change">Cambiar clave</string>
     <string name="gemini_remove">Quitar clave</string>
     <string name="gemini_wrong">Google no acepta esta clave.</string>

@@ -121,7 +121,8 @@ object Images {
             runCatching {
                 val copy = copy(url)?.takeIf { it.width >= minOf(widthPx, SHARP) }
                 if (look == null) copy?.takeIf { serves(it.width, widthPx) } ?: decode(Http.bytes(sized(url, widthPx)), widthPx)
-                else (copy?.copy(Bitmap.Config.ARGB_8888, false) ?: decode(Http.bytes(sized(url, widthPx)), widthPx, Bitmap.Config.ARGB_8888)?.also { if (widthPx > SHARP) leave(url, look, it) })?.let(look.paint)
+                else (copy?.copy(Bitmap.Config.ARGB_8888, false) ?: decode(Http.bytes(sized(url, widthPx)), widthPx, Bitmap.Config.ARGB_8888)?.also { if (widthPx > SHARP) leave(url, look, it) })
+                    ?.also { if (widthPx > SHARP) ClearArt.look(url, it) }?.let(look.paint)
             }.getOrNull()?.also { cache(widthPx).put(key, it); remember(url, look, it) }
         }
         val task = inFlight.putIfAbsent(key, mine) ?: mine
@@ -134,6 +135,7 @@ object Images {
         Slices.forget(c)
         OpenArt.forget(c)
         SecondArt.forget(c)
+        ClearArt.forget(c)
         Http.forget { "\"backdrops\"" in it || "\"movie_results\"" in it } // what TMDB said about them
         runCatching { android.net.http.HttpResponseCache.getInstalled()?.delete() }
         keepOnDisk(c)
@@ -224,7 +226,7 @@ object Images {
     fun sharp(url: String) = sharpImageUrl(url)
 
     /** The 16:9 art MetaHub keeps for an IMDb title, for places that have no art of their own (Watch Next). */
-    fun backgroundFor(id: String) = id.takeIf { it.startsWith("tt") }?.let { "https://images.metahub.space/background/large/${it.substringBefore(':')}/img" }
+    fun backgroundFor(id: String) = id.takeIf { it.startsWith("tt") }?.let { ClearArt.of("https://images.metahub.space/background/large/${it.substringBefore(':')}/img") }
 
     fun sized(url: String, widthPx: Int) = sizedImageUrl(url, widthPx)
 

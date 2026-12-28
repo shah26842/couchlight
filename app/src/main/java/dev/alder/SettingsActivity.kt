@@ -777,7 +777,7 @@ class SettingsActivity : Screen() {
                 else -> getString(R.string.updates_up_to_date)
             } + "  ›"
         }
-        fun failed(error: Throwable) {
+        fun failed(error: Throwable, then: () -> Unit = {}) {
             show()
             if (isFinishing) return
             val refused = (error as? OwnDatabase.Refused)?.reason
@@ -787,34 +787,62 @@ class SettingsActivity : Screen() {
                 "INVALID_LOGIN_CREDENTIALS", "INVALID_PASSWORD", "EMAIL_NOT_FOUND", "INVALID_EMAIL" -> getString(R.string.own_database_wrong)
                 "API" -> getString(R.string.own_database_wrong_key) // "API key not valid…"
                 else -> getString(R.string.own_database_refused, refused)
-            }) {}
+            }) { then() }
         }
         fun sync() {
             value.text = getString(R.string.own_database_syncing)
-            background({ OwnDatabase.sync(key, Stremio.library(key), asked = true) }, OwnDatabase.sender) { r -> r.fold({ show() }, ::failed) }
+            var came = false
+            fun over() {
+                show()
+                if (!came) return
+                toast(R.string.own_database_settings_here)
+                reopenGroup = selectedGroup
+                recreate() // this page shows them too
+            }
+            background({
+                came = OwnSettings.sync(key)
+                OwnDatabase.sync(key, Stremio.library(key), asked = true)
+            }, OwnDatabase.sender) { r -> r.fold({ over() }) { failed(it, ::over) } }
+        }
+        /** For an account that lost something: what's missing there goes back into Stremio, once the viewer has seen how much it is. */
+        fun restore() {
+            value.text = getString(R.string.own_database_syncing)
+            background({ OwnDatabase.missing(key, Stremio.library(key)) }, OwnDatabase.sender) { r ->
+                r.fold({ items ->
+                    show()
+                    if (items.isEmpty()) choose(getString(R.string.own_database_restore), listOf(getString(R.string.action_ok)), getString(R.string.own_database_restore_none)) {}
+                    else choose(getString(R.string.own_database_restore), listOf(getString(R.string.own_database_restore_do), getString(R.string.action_cancel)),
+                        getString(R.string.own_database_restore_ask, items.size)) { i ->
+                        if (i == 0) background({ items.chunked(100).forEach { Stremio.saveLibrary(key, it) } }) { done ->
+                            done.fold({ show(); toast(R.string.own_database_restored) }) { failed(it) }
+                        }
+                    }
+                }) { failed(it) }
+            }
         }
         fun signIn() {
             val login = arrayOf(R.string.own_database_email to false, R.string.own_database_password to true)
             if (OwnDatabase.knowsProject(key)) return askSeveralOnPhone(R.string.own_database, *login) { (email, password) ->
-                background({ OwnDatabase.signIn(key, email, password) }, OwnDatabase.sender) { r -> r.fold({ sync() }, ::failed) }
+                background({ OwnDatabase.signIn(key, email, password) }, OwnDatabase.sender) { r -> r.fold({ sync() }) { failed(it) } }
             }
             askSeveralOnPhone(R.string.own_database, R.string.own_database_key to false, *login) { (apiKey, email, password) ->
-                background({ OwnDatabase.signIn(key, email, password, apiKey) }, OwnDatabase.sender) { r -> r.fold({ sync() }, ::failed) }
+                background({ OwnDatabase.signIn(key, email, password, apiKey) }, OwnDatabase.sender) { r -> r.fold({ sync() }) { failed(it) } }
             }
         }
         value = actionRow(getString(R.string.own_database), "", getString(R.string.own_database_hint)) {
             if (!OwnDatabase.isOn(key) || OwnDatabase.needsSignIn(key)) return@actionRow signIn()
-            choose(getString(R.string.own_database), listOf(getString(R.string.own_database_sync), getString(R.string.own_database_change),
+            choose(getString(R.string.own_database), listOf(getString(R.string.own_database_sync), getString(R.string.own_database_restore), getString(R.string.own_database_change),
                 getString(R.string.own_database_sign_out)), getString(R.string.own_database_account, OwnDatabase.email(key), OwnDatabase.userId(key))) { i ->
                 when (i) {
                     0 -> sync()
-                    1 -> askSeveralOnPhone(R.string.own_database_change, R.string.own_database_old_password to true,
+                    1 -> restore()
+                    2 -> askSeveralOnPhone(R.string.own_database_change, R.string.own_database_old_password to true,
                         R.string.own_database_new_password to true) { (old, new) ->
                         background({ OwnDatabase.changePassword(key, old, new) }, OwnDatabase.sender) { r ->
-                            r.fold({ show(); toast(R.string.own_database_changed) }, ::failed)
+                            r.fold({ show(); toast(R.string.own_database_changed) }) { failed(it) }
                         }
                     }
-                    2 -> { OwnDatabase.forget(key); show() }
+                    3 -> { OwnDatabase.forget(key); show() }
                 }
             }
         }
@@ -836,7 +864,7 @@ class SettingsActivity : Screen() {
         value = actionRow(getString(R.string.gemini), "", getString(R.string.gemini_hint)) {
             val key = Gemini.key ?: return@actionRow enter()
             choose(getString(R.string.gemini), listOf(getString(R.string.gemini_change), getString(R.string.gemini_remove)),
-                getString(R.string.gemini_key, key.takeLast(4))) { i ->
+                getString(if (authKey?.let(OwnDatabase::isOn) == true) R.string.gemini_key_copied else R.string.gemini_key, key.takeLast(4))) { i ->
                 if (i == 0) enter() else { Gemini.forget(); show() }
             }
         }

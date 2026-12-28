@@ -288,7 +288,7 @@ class DetailsActivity : Screen() {
         background({ Tmdb.extras(metaId, type) }) { result ->
             val found = result.getOrNull() ?: return@background
             extras = found
-            scene.add(found.stills)
+            scene.add(ClearArt.sharpOf(found.stills))
             showHero(meta)
             root.postDelayed({ if (!isDestroyed) Images.warm(meta?.background, resources.displayMetrics.widthPixels) }, 600) // after what the page itself needs
         }

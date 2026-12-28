@@ -16,6 +16,17 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
+## 2.64
+
+### New
+
+- **Your settings come along.** With your own database on, your settings and API keys are saved there too. Sign in on another TV, and everything is as you left it. **Settings › Storage › My own database**.
+- **Put back into Stremio.** If your Stremio library ever loses titles or marks, get them back from your own database. **Settings › Storage › My own database**.
+
+### Easier to use
+
+- **Sharper backgrounds.** A picture that's too blurry for a big TV makes way for a sharper one of the same title, if there is one.
+
 ## 2.63
 
 ### New

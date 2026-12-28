@@ -425,7 +425,7 @@
     <string name="tv_language_named">لغة التلفزيون (%1$s)</string>
     <string name="own_database">قاعدة بياناتي الخاصة</string>
     <string name="own_database_waiting">في الانتظار: %1$d</string>
-    <string name="own_database_hint">نسخة ثانية مما تشاهده وتضع عليه علامة، في قاعدة بياناتك الخاصة.</string>
+    <string name="own_database_hint">نسخة ثانية مما تشاهده وتضع عليه علامة، ومن إعداداتك ومفاتيح API، في قاعدة بياناتك الخاصة.</string>
     <string name="clear_storage">مسح التخزين المحلي</string>
     <string name="clear_storage_hint">يزيل الملفات الشخصية والإعدادات والبيانات المحفوظة من هذا التلفزيون. تبقى حسابات Stremio كما هي.</string>
     <string name="clear_storage_title">هل تريد مسح التخزين المحلي؟</string>
@@ -825,6 +825,12 @@
     <string name="own_database_change">تغيير كلمة المرور</string>
     <string name="own_database_changed">تم تغيير كلمة المرور.</string>
     <string name="own_database_sign_out">تسجيل الخروج</string>
+    <string name="own_database_restore">إعادة إلى Stremio</string>
+    <string name="own_database_restore_do">إعادة</string>
+    <string name="own_database_restore_ask">ناقص في Stremio أو أقدم هناك: %1$d. قاعدة بياناتك تحتفظ به مع سجلك وعلاماتك.</string>
+    <string name="own_database_restore_none">لا ينقص شيء في Stremio. كل ما في قاعدة بياناتك موجود هناك أيضًا.</string>
+    <string name="own_database_restored">عاد إلى Stremio.</string>
+    <string name="own_database_settings_here">إعداداتك هنا الآن.</string>
     <string name="own_database_wrong">البريد الإلكتروني أو كلمة المرور غير صحيحة.</string>
     <string name="own_database_refused">رفض Firebase: %1$s</string>
     <string name="own_database_not_allowed">سجّلت الدخول، لكن قواعد قاعدة البيانات لا تسمح لهذا المستخدم. معرّف المستخدم: %1$s</string>
@@ -832,6 +838,7 @@
     <string name="gemini_hint">قل وصفًا أو اكتبه، وسيجد Gemini العناوين. يستخدم مفتاحك الخاص من Google AI Studio.</string>
     <string name="gemini_looking">يبحث Gemini…</string>
     <string name="gemini_key">ينتهي مفتاحك بـ %1$s. يبقى على هذا التلفزيون فقط. تتلقى Google ما تبحث عنه، لا ما تشاهده.</string>
+    <string name="gemini_key_copied">ينتهي مفتاحك بـ %1$s. يُحفظ على هذا التلفزيون وفي قاعدة بياناتك الخاصة. تتلقى Google ما تبحث عنه، لا ما تشاهده.</string>
     <string name="gemini_change">تغيير المفتاح</string>
     <string name="gemini_remove">إزالة المفتاح</string>
     <string name="gemini_wrong">لا تقبل Google هذا المفتاح.</string>

@@ -293,7 +293,9 @@ class Meta(json: JSONObject) {
     internal val plainName by lazy(LazyThreadSafetyMode.PUBLICATION) { plainTitle(name) }
     init { Tmdb.learn(id, json.optInt("moviedb_id")) }
     val poster = json.text("poster")
-    val background = json.text("background")
+    private val wide = json.text("background")?.also { ClearArt.belongs(it, id, type) }
+    /** Its wide picture, or a better one ([ClearArt]). */
+    val background get() = wide?.let(ClearArt::of)
     /** The title as artwork (AIOMetadata and Cinemeta provide it), shown instead of plain text when present. */
     val logo = json.text("logo")
     /** "poster" (the default), "square" or "landscape": live channels send their logo as a square or wide picture. */

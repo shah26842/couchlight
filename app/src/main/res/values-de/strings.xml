@@ -396,7 +396,7 @@
     <string name="tv_language_named">TV-Sprache (%1$s)</string>
     <string name="own_database">Meine eigene Datenbank</string>
     <string name="own_database_waiting">Ausstehend: %1$d</string>
-    <string name="own_database_hint">Eine zweite Kopie davon, was du ansiehst und markierst, in deiner eigenen Datenbank.</string>
+    <string name="own_database_hint">Eine zweite Kopie davon, was du ansiehst und markierst, und deiner Einstellungen und API-Schlüssel, in deiner eigenen Datenbank.</string>
     <string name="clear_storage">Lokalen Speicher löschen</string>
     <string name="clear_storage_hint">Entfernt Profile, Einstellungen und gespeicherte Daten von diesem Fernseher. Stremio-Konten bleiben, wie sie sind.</string>
     <string name="clear_storage_title">Lokalen Speicher löschen?</string>
@@ -789,6 +789,12 @@
     <string name="own_database_change">Passwort ändern</string>
     <string name="own_database_changed">Passwort geändert.</string>
     <string name="own_database_sign_out">Abmelden</string>
+    <string name="own_database_restore">In Stremio zurückholen</string>
+    <string name="own_database_restore_do">Zurückholen</string>
+    <string name="own_database_restore_ask">Fehlt in Stremio oder ist dort älter: %1$d. Deine Datenbank hat alles davon, mit Verlauf und Markierungen.</string>
+    <string name="own_database_restore_none">In Stremio fehlt nichts. Alles aus deiner Datenbank ist auch dort.</string>
+    <string name="own_database_restored">Wieder in Stremio.</string>
+    <string name="own_database_settings_here">Deine Einstellungen sind da.</string>
     <string name="own_database_wrong">E-Mail oder Passwort ist falsch.</string>
     <string name="own_database_refused">Firebase hat abgelehnt: %1$s</string>
     <string name="own_database_not_allowed">Du bist angemeldet, aber die Regeln der Datenbank lassen diesen Nutzer nicht zu. Nutzer-ID: %1$s</string>
@@ -796,6 +802,7 @@
     <string name="gemini_hint">Sag oder tippe eine Beschreibung, und Gemini findet die Titel. Nutzt deinen eigenen Schlüssel aus Google AI Studio.</string>
     <string name="gemini_looking">Gemini sucht…</string>
     <string name="gemini_key">Dein Schlüssel endet auf %1$s. Er bleibt nur auf diesem TV. Google erhält, wonach du suchst, nicht was du ansiehst.</string>
+    <string name="gemini_key_copied">Dein Schlüssel endet auf %1$s. Er liegt auf diesem TV und in deiner eigenen Datenbank. Google erhält, wonach du suchst, nicht was du ansiehst.</string>
     <string name="gemini_change">Schlüssel ändern</string>
     <string name="gemini_remove">Schlüssel entfernen</string>
     <string name="gemini_wrong">Google akzeptiert diesen Schlüssel nicht.</string>

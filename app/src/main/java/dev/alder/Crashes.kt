@@ -9,7 +9,9 @@ class App : android.app.Application() {
         super.onCreate()
         ProgressSaves.init(this)
         OwnDatabase.init(this)
+        OwnSettings.init(this)
         Gemini.init(this)
+        ClearArt.init(this)
         Crashes.install(this)
         Launcher.watch(this)
     }

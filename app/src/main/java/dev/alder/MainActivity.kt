@@ -379,7 +379,7 @@ class MainActivity : Screen() {
     /** A title in a row or the cinema. Details the catalog didn't send are filled in from the meta addon. */
     internal class Item(
         val id: String, val type: String, val name: String, val poster: String?,
-        var art: String?, var logo: String?, var about: String, var facts: List<String>,
+        art: String?, var logo: String?, var about: String, var facts: List<String>,
         val videoId: String?, val progress: Float,
         val resume: Boolean, // has watch progress (Continue Watching, Library): its facts come from the meta addon
         val timeLeft: String? = null,
@@ -389,6 +389,8 @@ class MainActivity : Screen() {
         var newEpisodeCount: Int = 0,
         val fresh: Fresh? = null, // in Continue Watching because of this
     ) {
+        var art = art
+            get() = field?.let(ClearArt::of)
         val live get() = isLiveType(type) // a channel or event: plays from its card, no title page
         var filled = false
         var settled = false // its details are in (or failed): what it has now is all it will get
@@ -425,7 +427,7 @@ class MainActivity : Screen() {
 
         override fun rating(item: Item) = ratingsOf(item).firstOrNull()?.substringAfterLast(' ')
 
-        override fun stills(item: Item, done: (List<String>) -> Unit) = background({ Tmdb.extras(item.id, item.type)?.stills }) { r -> r.getOrNull()?.let(done) }
+        override fun stills(item: Item, done: (List<String>) -> Unit) = background({ Tmdb.extras(item.id, item.type)?.stills?.let(ClearArt::sharpOf) }) { r -> r.getOrNull()?.let(done) }
 
         override fun play(item: Item) = this@MainActivity.play(item)
         override fun open(item: Item) = openDetails(item)
@@ -876,6 +878,21 @@ class MainActivity : Screen() {
     override fun onRestart() {
         super.onRestart()
         if (mode == Mode.BROWSE && header.hasFocus()) closeMenu() // Search or Settings was opened from it
+        if (followSettings()) return
+        if (staged) home.greet(greeting())
+        refreshLibrary?.invoke()
+        refreshAddons?.invoke()
+        if (lastNotForMe != Library.savedNotForMe(this, profile.id)) rebuildCatalogs?.invoke()
+    }
+
+    /** Settings came from the viewer's own database. The page follows at once, unless the remote is in use: then the next time. */
+    fun settingsCame() {
+        if (!onScreen || mode != Mode.BROWSE || touched) return
+        if (Settings.uiScale(this) != builtScale) recreate() else followSettings()
+    }
+
+    /** Draws the page again if Settings changed what is on it, and says whether it did. */
+    private fun followSettings(): Boolean {
         val featured = Settings.featuredHome(this)
         val hiddenRows = Settings.hiddenRows(this)
         val hiddenRowsChanged = hiddenRows != lastHiddenRows
@@ -883,18 +900,15 @@ class MainActivity : Screen() {
         arrangeTabs()
         if (page != Page.HOME && !Settings.tabShown(this, page.tabId)) { // its tab was hidden in Settings › Tabs
             showPage(Page.HOME)
-            return
+            return true
         }
         if (hiddenRowsChanged || (page == Page.HOME && (featured != lastFeaturedHome || Settings.classicHome(this) != classicHome ||
                 classicHome && Settings.wideContinue(this) != lastWideContinue))) {
             lastFeaturedHome = featured
             showPage(page)
-        } else {
-            if (staged) home.greet(greeting())
-            refreshLibrary?.invoke()
-            refreshAddons?.invoke()
-            if (lastNotForMe != Library.savedNotForMe(this, profile.id)) rebuildCatalogs?.invoke()
+            return true
         }
+        return false
     }
 
     private var refreshAddons: (() -> Unit)? = null // the open page's add-on check, run again on coming back to Alder

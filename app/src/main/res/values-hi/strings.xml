@@ -396,7 +396,7 @@
     <string name="tv_language_named">टीवी की भाषा (%1$s)</string>
     <string name="own_database">मेरा अपना डेटाबेस</string>
     <string name="own_database_waiting">बाकी: %1$d</string>
-    <string name="own_database_hint">आप जो देखते और चिह्नित करते हैं, उसकी दूसरी कॉपी आपके अपने डेटाबेस में।</string>
+    <string name="own_database_hint">आप जो देखते और चिह्नित करते हैं, उसकी और आपकी सेटिंग व API कुंजियों की दूसरी कॉपी आपके अपने डेटाबेस में।</string>
     <string name="clear_storage">लोकल स्टोरेज साफ़ करें</string>
     <string name="clear_storage_hint">इस टीवी से प्रोफ़ाइलें, सेटिंग और सहेजा गया डेटा हटाता है। Stremio खाते जैसे हैं वैसे रहते हैं।</string>
     <string name="clear_storage_title">लोकल स्टोरेज साफ़ करें?</string>
@@ -789,6 +789,12 @@
     <string name="own_database_change">पासवर्ड बदलें</string>
     <string name="own_database_changed">पासवर्ड बदल गया।</string>
     <string name="own_database_sign_out">साइन आउट करें</string>
+    <string name="own_database_restore">Stremio में वापस डालें</string>
+    <string name="own_database_restore_do">वापस डालें</string>
+    <string name="own_database_restore_ask">Stremio में नहीं हैं या वहाँ पुराने हैं: %1$d। आपके डेटाबेस में ये आपके इतिहास और निशानों के साथ हैं।</string>
+    <string name="own_database_restore_none">Stremio में कुछ भी गायब नहीं है। आपके डेटाबेस की हर चीज़ वहाँ भी है।</string>
+    <string name="own_database_restored">Stremio में वापस आ गया।</string>
+    <string name="own_database_settings_here">आपकी सेटिंग आ गई हैं।</string>
     <string name="own_database_wrong">ईमेल या पासवर्ड गलत है।</string>
     <string name="own_database_refused">Firebase ने मना किया: %1$s</string>
     <string name="own_database_not_allowed">आप साइन इन हैं, लेकिन डेटाबेस के नियम इस यूज़र को अनुमति नहीं देते। यूज़र आईडी: %1$s</string>
@@ -796,6 +802,7 @@
     <string name="gemini_hint">विवरण बोलें या लिखें, और Gemini टाइटल ढूँढेगा। आपकी अपनी Google AI Studio कुंजी का इस्तेमाल होता है।</string>
     <string name="gemini_looking">Gemini ढूँढ रहा है…</string>
     <string name="gemini_key">आपकी कुंजी %1$s पर खत्म होती है। यह सिर्फ़ इस टीवी पर रहती है। Google को आपकी खोज मिलती है, आप क्या देखते हैं वह नहीं।</string>
+    <string name="gemini_key_copied">आपकी कुंजी %1$s पर खत्म होती है। यह इस टीवी पर और आपके अपने डेटाबेस में रहती है। Google को आपकी खोज मिलती है, आप क्या देखते हैं वह नहीं।</string>
     <string name="gemini_change">कुंजी बदलें</string>
     <string name="gemini_remove">कुंजी हटाएँ</string>
     <string name="gemini_wrong">Google यह कुंजी स्वीकार नहीं करता।</string>

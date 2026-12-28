@@ -115,9 +115,9 @@ internal object OpenArt {
         }
     }
 
-    // Kept with the pictures it was found for: with others it's looked for again.
+    // Kept with the pictures it was found for: with others it's looked for again, and when it turned out to be soft.
     private fun kept(app: Context, id: String, art: String, poster: String): Open? =
-        prefs(app).getString(id, null)?.split("\n")?.takeIf { it.size == 4 && it[0] == art && it[1] == poster }?.let { Open(it[2], it[3].toFloatOrNull()) }
+        prefs(app).getString(id, null)?.split("\n")?.takeIf { it.size == 4 && it[0] == art && it[1] == poster && (it[2] == art || !ClearArt.soft(it[2])) }?.let { Open(it[2], it[3].toFloatOrNull()) }
 
     private fun look(app: Context, id: String, type: String, art: String, poster: String): Open? {
         val url = besidePoster(art, poster, Stills(id, type), ::small) ?: return null
@@ -131,10 +131,13 @@ internal object OpenArt {
 
     /** Only asked for when one is needed. */
     private class Stills(val id: String, val type: String) : AbstractList<String>() {
-        private val all by lazy { Tmdb.extras(id, type)?.run { stills + more }.orEmpty() }
+        private val all by lazy { Tmdb.extras(id, type)?.run { stills + more }.orEmpty().filterNot(ClearArt::soft) }
         override val size get() = all.size
         override fun get(index: Int) = all[index]
     }
+
+    /** [id] has another wide picture now. */
+    fun forget(c: Context, id: String) { found.remove(id); prefs(c).edit().remove(id).apply() }
 
     fun forget(c: Context) { found.clear(); prefs(c).edit().clear().apply() }
 

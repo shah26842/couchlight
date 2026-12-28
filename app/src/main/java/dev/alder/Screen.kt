@@ -110,7 +110,7 @@ abstract class Screen : Activity() {
     protected val authKey: String? get() = Profiles.active(this)?.authKey
 
     /** The Settings › Text and poster size this screen was built with; a different one rebuilds it (see onResume). */
-    private var builtScale = 1f
+    protected var builtScale = 1f
 
     /**
      * Settings › Language › App language, for TVs without Android 13's per-app language page (it applies it itself),

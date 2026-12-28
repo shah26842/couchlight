@@ -402,7 +402,7 @@
     <string name="tv_language_named">TV language (%1$s)</string>
     <string name="own_database">My own database</string>
     <string name="own_database_waiting">Waiting: %1$d</string>
-    <string name="own_database_hint">A second copy of what you watch and mark, in your own database.</string>
+    <string name="own_database_hint">A second copy of what you watch and mark, and of your settings and API keys, in your own database.</string>
     <!-- For testing; it goes again. -->
     <string name="reset_cache" translatable="false">Reset cache</string>
     <string name="reset_cache_hint" translatable="false">Fetches everything again, as on a new TV. Profiles, add-ons and settings stay.</string>
@@ -796,6 +796,12 @@
     <string name="own_database_change">Change password</string>
     <string name="own_database_changed">Password changed.</string>
     <string name="own_database_sign_out">Sign out</string>
+    <string name="own_database_restore">Put back into Stremio</string>
+    <string name="own_database_restore_do">Put back</string>
+    <string name="own_database_restore_ask">Missing or older in Stremio: %1$d. Your database has them, with your history and marks.</string>
+    <string name="own_database_restore_none">Nothing is missing in Stremio. Everything in your database is there too.</string>
+    <string name="own_database_restored">Back in Stremio.</string>
+    <string name="own_database_settings_here">Your settings are here.</string>
     <string name="own_database_wrong">Wrong email or password.</string>
     <string name="own_database_refused">Firebase refused: %1$s</string>
     <string name="own_database_not_allowed">You\'re signed in, but the database\'s rules don\'t let this user in. User ID: %1$s</string>
@@ -803,6 +809,7 @@
     <string name="gemini_hint">Say or type a description, and Gemini finds the titles. Uses your own Google AI Studio key.</string>
     <string name="gemini_looking">Gemini is looking…</string>
     <string name="gemini_key">Your key ends in %1$s. It\'s kept only on this TV. Google gets what you search for, not what you watch.</string>
+    <string name="gemini_key_copied">Your key ends in %1$s. It\'s kept on this TV and in your own database. Google gets what you search for, not what you watch.</string>
     <string name="gemini_change">Change key</string>
     <string name="gemini_remove">Remove key</string>
     <string name="gemini_wrong">Google doesn\'t accept this key.</string>
