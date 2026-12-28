@@ -110,4 +110,13 @@ class HomeStageTest {
         assertEquals(back, back.sortedBy { it.layer })
         assertEquals(0f, dealt(9, 4, top = false).seen) // far back at once: what was behind the open one goes
     }
+
+    @Test
+    fun aPictureSetsOffGentlyAndGetsThereInTime() {
+        assertEquals(0f, setOff(0f), 0f)
+        assertEquals(1f, setOff(1f), .0001f)
+        val steps = (0..100).map { setOff(it / 100f) }.zipWithNext { a, b -> b - a }
+        assertTrue(steps.first() < steps.last() / 10) // hardly moves at first
+        assertTrue(steps.zipWithNext().all { (a, b) -> b >= a - .0001f }) // and never slows down
+    }
 }

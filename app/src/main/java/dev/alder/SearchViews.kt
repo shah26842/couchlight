@@ -84,8 +84,12 @@ internal class SearchLook(val screen: Screen) {
         const val GLIDE_MS = 320L
         const val LOGO_W = 380 // units: every page has a title's logo made for this width, so the next one finds it in memory
         const val TURN_MS = 420L // from one page to the one above or below it
+        const val STANDS_MS = 1_500L // a picture stands still this long before it slowly begins to move
         const val BEHIND = 0.4f // how much of the way the picture of the page above goes along
         val GLIDE = PathInterpolator(0.2f, 0.75f, 0.2f, 1f)
+
+        /** At one speed, but gently from a standstill. */
+        val SET_OFF = android.view.animation.Interpolator { setOff(it) }
 
         /**
          * A logo without the empty space around it, which would push it away from what it stands in line with. One drawn
@@ -665,6 +669,9 @@ internal fun largerPortrait(url: String): String = url.replace("image.tmdb.org/t
 internal fun middlePortrait(url: String): String = url.replace("image.tmdb.org/t/p/w185/", "image.tmdb.org/t/p/h632/")
 
 /** A value on its way from one place to the next. */
+/** How far something is at [t], a share of its time, that gets up to its speed first and keeps it. */
+internal fun setOff(t: Float, ramp: Float = .12f) = (if (t < ramp) t * t / (2 * ramp) else t - ramp / 2) / (1 - ramp / 2)
+
 internal class Slide {
     var now = 0f; private var from = 0f; private var to = 0f
     fun aim(value: Float, atOnce: Boolean = false) { to = value; if (atOnce) now = value; from = now }

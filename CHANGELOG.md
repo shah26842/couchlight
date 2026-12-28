@@ -16,6 +16,17 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
+## 2.55
+
+### Easier to use
+
+- **Rows on Home move as one.** In the rows of movies and shows, the next picture opens from its tile and slides in with the others. Back to the left, it closes again.
+- **Pictures stand still first.** On Home and on the info page, the picture behind waits a moment before it slowly begins to move.
+
+### Fixes
+
+- **A steady Play button.** On the info page, **Play** and **Resume** have their full shape and colour from the start.
+
 ## 2.54
 
 ### Easier to use

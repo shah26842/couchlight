@@ -308,7 +308,7 @@ class DetailsActivity : Screen() {
         val facts = listOfNotNull(m.year, seasons, m.runtime) // a show's length is its usual episode's
         val ratings = shownRatings(Settings.ratings(this), m.rating, letterboxdScore)
         front.facts(certificate, facts, m.genres.take(3), ratings)
-        front.dial.show(choices(m))
+        front.buttons(choices(m))
         val people = peopleInOrder(richCast.ifEmpty { m.directors.map { CastMember(it, role = "director") } + m.castMembers })
         val directors = people.filter { it.isDirector }.map { it.name }
         val creators = extras?.creators.orEmpty().take(2)

@@ -548,7 +548,7 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
 
     private fun picture(item: Item) {
         if (item.art == null && !item.settled) return // its details are on their way
-        if (!tall) return sheet.scene.show(item.art, item.poster, look.width, null, if (held) 220 else 60, soft = going == null)
+        if (!tall) return sheet.scene.show(item.art, item.poster, look.width, null, held, soft = going == null)
         if (hurried !== item) hurried = null
         // Which picture it is mostly was found out while the title was still a slice.
         val art = if (hurried != null || item.art == null) Open(item.art) else OpenArt.known(item.id) ?: run {
@@ -558,7 +558,7 @@ internal class HomeStage(private val look: SearchLook, private val host: HomeHos
         }
         val open = look.width - (row?.run { slicesAfter(at, items.size) } ?: 0) * look.of(SLICE)
         val face = if (art.url == item.art) Slices.known(item.id)?.face else art.face
-        sheet.scene.show(art.url, item.poster, open, face, if (held) 220 else 60, soft = going == null)
+        sheet.scene.show(art.url, item.poster, open, face, held, soft = going == null, place = row?.at)
     }
 
     private var hurried: Item? = null // the title that shows its own wide picture because the search took too long: that one stays

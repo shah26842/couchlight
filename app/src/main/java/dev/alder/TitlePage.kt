@@ -90,6 +90,8 @@ internal class LivingScene(private val screen: Screen) : FrameLayout(screen) {
     private var closer = true // whether the picture that shows comes closer; the next one moves away
     private var moving = false
     private var usedAt = 0L
+    private var from = 0L // when the picture may begin to move
+    private var drifting = false
 
     private var whole = false // whether the first picture is there in its full size
 
@@ -159,7 +161,7 @@ internal class LivingScene(private val screen: Screen) : FrameLayout(screen) {
         compare(art, lower) {}
         onCover?.invoke()
         onStill?.invoke(art)
-        if (moving) { glide(lower, fresh = true); later() }
+        if (moving) { stand(); glide(lower, fresh = true); later() }
     }
 
     /** The other stills of the title, once they're known. */
@@ -174,17 +176,19 @@ internal class LivingScene(private val screen: Screen) : FrameLayout(screen) {
         removeCallbacks(next)
         if (!on) return rest()
         usedAt = now()
-        if (covers) { glide(shown()); later() }
+        if (covers) { stand(); glide(shown()); later() }
     }
 
     /** The remote was used. A page that's left alone comes to rest after a while. */
     fun wake() {
         val rested = moving && covers && now() - usedAt > REST_MS
         usedAt = now()
-        if (rested) { glide(shown()); later() }
+        if (rested) { stand(); glide(shown()); later() }
     }
 
     private fun rest() {
+        removeCallbacks(drift)
+        drifting = false
         lower.animate().cancel(); upper.animate().cancel()
         if (covers) { lower.alpha = 1f; upper.alpha = if (top) 1f else 0f }
     }
@@ -192,7 +196,10 @@ internal class LivingScene(private val screen: Screen) : FrameLayout(screen) {
     private fun shown() = if (top) upper else lower
     private fun now() = android.os.SystemClock.uptimeMillis()
     private fun animates() = android.os.Build.VERSION.SDK_INT < 26 || ValueAnimator.areAnimatorsEnabled()
-    private fun later() { removeCallbacks(next); if (stills.size > 1) postDelayed(next, STAY_MS) }
+    private fun later() { removeCallbacks(next); if (stills.size > 1) postDelayed(next, STAY_MS + (from - now()).coerceAtLeast(0)) }
+
+    /** The picture that shows stands still for a moment: a page that opens or comes back is there first, and then its picture begins to move. */
+    private fun stand() { from = now() + SearchLook.STANDS_MS; drifting = false }
 
     private val next = Runnable { if (now() - usedAt < REST_MS) forward() }
 
@@ -232,18 +239,27 @@ internal class LivingScene(private val screen: Screen) : FrameLayout(screen) {
         }
     }
 
-    /** Goes on from where the picture is, or starts anew for one that's [fresh]. */
+    private val side = resources.displayMetrics.widthPixels * .018f
+
+    /** Goes on from where the picture is, or starts anew for one that's [fresh]; not before the page has stood still for its moment. */
     private fun glide(view: ImageView, fresh: Boolean = false) {
         if (!animates()) return
         view.animate().cancel()
-        val side = resources.displayMetrics.widthPixels * .018f
+        removeCallbacks(drift)
         if (fresh) {
             view.scaleX = if (closer) 1f else NEAR; view.scaleY = view.scaleX
             view.translationX = if (closer) 0f else side; view.translationY = 0f
         }
+        val wait = from - now()
+        if (wait > 0) postDelayed(drift, wait) else drift.run()
+    }
+
+    private val drift = Runnable {
+        val view = shown()
         val size = if (closer) NEAR else 1.03f
         view.animate().scaleX(size).scaleY(size).translationX(if (closer) -side else 0f).translationY(if (closer) -side / 2 else 0f)
-            .setDuration(STAY_MS + 2 * MELT_MS).setInterpolator(LinearInterpolator()).start()
+            .setDuration(STAY_MS + 2 * MELT_MS).setInterpolator(if (drifting) LinearInterpolator() else SearchLook.SET_OFF).start()
+        drifting = true
     }
 
     private companion object {
@@ -309,12 +325,12 @@ internal class Dial(private val look: SearchLook) : FrameLayout(look.screen) {
         val before = order
         val had = hasFocus()
         order = choices.map { choice -> (knobs[choice.control] ?: Knob(choice).also { knobs[choice.control] = it }).also { it.set(choice) } }
-        order.filter { it.parent == null }.forEach { addView(it, LayoutParams(-2, high)) }
+        order.filter { it.parent == null }.forEach { addView(it, it.layoutParams) }
         val gone = before - order.toSet()
         if (on == null || on in gone) on = order.firstOrNull { it.choice.control == HeroControlFocus.PLAY } ?: order.firstOrNull()
         if (had && on?.isFocused != true) on?.requestFocus()
         gone.forEach { removeView(it); knobs.remove(it.choice.control) }
-        aim(fresh = order - before.toSet())
+        aim(fresh = order - before.toSet(), first = before.isEmpty())
         if (before.isEmpty() || !isShown) step(1f) else run()
     }
 
@@ -327,15 +343,17 @@ internal class Dial(private val look: SearchLook) : FrameLayout(look.screen) {
         order.getOrNull(to)?.requestFocus()
     }
 
-    private fun aim(fresh: List<Knob> = emptyList()) {
+    private fun aim(fresh: List<Knob> = emptyList(), first: Boolean = false) {
         val widths = order.map { if (it.wide) it.full else high }
         var x = (look.width - widths.sum() - gap * (order.size - 1)) / 2f
         order.forEachIndexed { i, knob ->
             val new = knob in fresh
             knob.left.aim(x, new)
             knob.edge.aim(widths[i].toFloat(), new)
-            knob.lit.aim(if (knob.isFocused) 1f else 0f, new)
+            knob.lit.aim(if (knob.chosen) 1f else 0f, new)
             knob.said.aim(if (knob.wide) 1f else 0f, new)
+            if (new && !first) knob.seen.aim(0f, true)
+            knob.seen.aim(1f, first)
             x += widths[i] + gap
         }
     }
@@ -353,7 +371,7 @@ internal class Dial(private val look: SearchLook) : FrameLayout(look.screen) {
     private fun step(t: Float) = order.forEach { it.step(t) }
 
     private inner class Knob(var choice: Choice) : FrameLayout(look.screen) {
-        val left = Slide(); val edge = Slide(); val lit = Slide(); val said = Slide()
+        val left = Slide(); val edge = Slide(); val lit = Slide(); val said = Slide(); val seen = Slide()
         private val main = choice.control == HeroControlFocus.PLAY
         private val icon = ImageView(look.screen)
         private val label = look.oneLine("", if (main) 19 else 16).apply { letterSpacing = -.015f; gravity = Gravity.CENTER_VERTICAL }
@@ -365,7 +383,10 @@ internal class Dial(private val look: SearchLook) : FrameLayout(look.screen) {
         /** How wide it is with its name. */
         var full = high
             private set
-        val wide get() = main || isFocused
+        val wide get() = main || chosen
+
+        /** With the remote on it, or where that will be when it comes to the buttons: it doesn't change its colour just then. */
+        val chosen get() = isFocused || this === on && !this@Dial.hasFocus()
 
         init {
             isFocusable = true
@@ -412,7 +433,8 @@ internal class Dial(private val look: SearchLook) : FrameLayout(look.screen) {
         }
 
         fun step(t: Float) {
-            for (s in listOf(left, edge, lit, said)) s.step(t)
+            for (s in listOf(left, edge, lit, said, seen)) s.step(t)
+            alpha = (2 * seen.now - 1).coerceAtLeast(0f) // a new one comes once the others have made room
             translationX = left.now
             label.alpha = said.now
             val width = edge.now.roundToInt()
@@ -421,8 +443,9 @@ internal class Dial(private val look: SearchLook) : FrameLayout(look.screen) {
         }
 
         override fun onDraw(canvas: Canvas) {
-            canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), face)
-            if (choice.part > 0f) canvas.drawRect(0f, 0f, width * choice.part.coerceIn(.04f, 1f), height.toFloat(), done)
+            // As wide as its shape, which is still on its way when the view already has its new width.
+            canvas.drawRect(0f, 0f, shown.toFloat(), high.toFloat(), face)
+            if (choice.part > 0f) canvas.drawRect(0f, 0f, shown * choice.part.coerceIn(.04f, 1f), high.toFloat(), done)
         }
     }
 
@@ -526,6 +549,12 @@ internal class TitleFront(private val look: SearchLook, onUp: () -> Unit, onDown
 
     fun facts(certificate: String?, facts: List<String>, genres: List<String>, ratings: List<Pair<String, String>>) =
         this.facts.show(certificate, facts, genres, ratings, null, look.width - look.of(96))
+
+    /** The buttons. The first time they come up softly, together with the facts. */
+    fun buttons(choices: List<Choice>) {
+        if (dial.childCount == 0) for (view in listOf(facts, dial)) { view.alpha = 0f; view.animate().alpha(1f).setDuration(Screen.PAGE_MS).setInterpolator(Screen.EASE_OUT).start() }
+        dial.show(choices)
+    }
 
     /** The page's own colour, for what stands on its picture without being what it's about. */
     fun tint(page: Int?) { above.tint(page); below.tint(page) }

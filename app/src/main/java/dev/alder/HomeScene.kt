@@ -1,11 +1,13 @@
 package dev.alder
 
 import android.animation.ArgbEvaluator
+import android.animation.TimeInterpolator
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.drawable.BitmapDrawable
 import android.os.SystemClock
@@ -26,9 +28,9 @@ internal fun shadeAt(at: Float, vararg stops: Pair<Float, Int>): Float {
 }
 
 /**
- * The picture behind Home, over the whole screen. The next one melts in over it, and both go over into their own dark
- * colour where words stand on them: on a [tall] row's page those are lower and longer than on Continue Watching. One
- * that's left alone glides slowly, and other stills of the same title may follow.
+ * The picture behind Home, over the whole screen. On Continue Watching the next one melts in over it; along a [tall] row
+ * it slides, with the tiles beside it. Both go over into their own dark colour where words stand on them: on a tall row's
+ * page those are lower and longer. One that's left alone glides slowly, and other stills of the same title may follow.
  */
 @SuppressLint("ViewConstructor")
 internal class HomeScene(private val look: SearchLook, tall: Boolean, private val onColour: (Int) -> Unit) : FrameLayout(look.screen) {
@@ -42,6 +44,9 @@ internal class HomeScene(private val look: SearchLook, tall: Boolean, private va
     private val seen = HashMap<String, IntArray>()
     private var moving = false
     private var usedAt = SystemClock.uptimeMillis()
+    private var from = 0L // when the picture may begin to move
+    private var open: Pane? = null // the one that shows
+    private var slide: ValueAnimator? = null
 
     /** Which picture shows. */
     var showing: String? = null
@@ -65,8 +70,9 @@ internal class HomeScene(private val look: SearchLook, tall: Boolean, private va
      * Shows [art], or [orElse] when it can't be had. The page leaves [open] pixels of the width to it, from the left: what
      * a tall row covers at the right doesn't count, and [face], a share of the picture's width, stays clear of it.
      * The first picture comes up out of the dark if it's to be [soft]; one on a page that comes in is there with it.
+     * With its [place] in a tall row it slides in from the side where that is; while a key is [held] it waits for the end.
      */
-    fun show(art: String?, orElse: String?, open: Int, face: Float?, wait: Long, soft: Boolean = true) {
+    fun show(art: String?, orElse: String?, open: Int, face: Float?, held: Boolean, soft: Boolean = true, place: Int? = null) {
         val url = art ?: orElse
         if (url == wanted) return
         wanted = url
@@ -75,44 +81,117 @@ internal class HomeScene(private val look: SearchLook, tall: Boolean, private va
         removeCallbacks(next)
         load?.let(::removeCallbacks)
         coming?.tag = null
-        if (url == null) return put(ImageView(look.screen), null)
+        if (url == null) return put(Pane(blank(), null, place, open), null)
+        panes.firstOrNull { place != null && it.place == place && it.url == url && it.view.drawable != null }?.let { back -> // it's still on its way out
+            put(back, SceneArt.colorOf(back.view))
+            showing = url
+            return
+        }
         val there = Images.cached(url, look.width, SceneArt.plain)
-        val task = Runnable { bring(url, orElse, -startOf(open.toFloat(), look.width.toFloat(), face), soft || !there) }
+        val task = Runnable { bring(url, orElse, -startOf(open.toFloat(), look.width.toFloat(), face), soft || !there, place, open) }
         load = task
-        if (wait == 0L || there) task.run() else postDelayed(task, wait)
+        if (there && !(held && place != null)) task.run() else postDelayed(task, if (held) 220 else 60)
     }
 
     private var load: Runnable? = null
 
-    private fun bring(url: String, orElse: String?, shift: Float, soft: Boolean) {
+    private fun bring(url: String, orElse: String?, shift: Float, soft: Boolean, place: Int?, open: Int) {
         val view = blank().apply { translationX = shift }
         coming = view
-        Images.load(url, view, look.width, orElse = orElse, urgent = true, look = SceneArt.plain, failed = { if (wanted == url) put(view, null) }) {
-            if (wanted == url) { put(view, SceneArt.colorOf(view), soft); showing = url }
+        Images.load(url, view, look.width, orElse = orElse, urgent = true, look = SceneArt.plain, failed = { if (wanted == url) put(Pane(view, null, place, open), null) }) {
+            if (wanted == url) { put(Pane(view, url, place, open), SceneArt.colorOf(view), soft); showing = url }
         }
     }
 
     private fun blank() = ImageView(look.screen).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
 
-    private fun put(view: ImageView, colour: Int?, soft: Boolean = true) {
+    /** [pane] is the one that shows from now on. Another picture of the same title, [still], goes on moving; the first one stands still for a moment. */
+    private fun put(pane: Pane, colour: Int?, soft: Boolean = true, still: Boolean = false) {
+        val view = pane.view
+        val before = open
+        val first = pictures.childCount == 0
+        val slides = !first && pane.place != null && before?.place != null && before.place != pane.place && animates()
+        if (!slides) slide?.takeIf { it.isRunning }?.end()
         coming = null
         picture.animate().cancel()
         picture = view
-        val first = pictures.childCount == 0
-        pictures.show(view)
+        open = pane
+        if (!still) from = SystemClock.uptimeMillis() + SearchLook.STANDS_MS
+        if (slides) slide(pane) else pictures.show(pane)
         if (first && soft) { view.alpha = 0f; view.animate().alpha(1f).setDuration(MELT_MS).setInterpolator(Screen.EASE_OUT).start() }
-        paint(colour ?: SearchLook.INK, atOnce = first && !soft)
+        paint(colour ?: SearchLook.INK, atOnce = first && !soft, if (slides) SearchLook.TURN_MS else MELT_MS)
         if (moving) { postOnAnimation { if (view === picture) glide(view) }; later() }
     }
 
-    private fun paint(to: Int, atOnce: Boolean) {
+    // ---------- along a row ----------
+
+    private val panes get() = (0 until pictures.childCount).map { pictures.getChildAt(it) as Pane }
+
+    /**
+     * To [next]: a title further right opens from the edge of its tile and covers the one before it, which goes a part of
+     * the way along. Back to the left the open one closes again to its tile, and the one before is there under it.
+     */
+    private fun slide(next: Pane) {
+        slide?.cancel()
+        for (pane in panes) {
+            pane.animate().cancel()
+            pane.alpha = 1f
+            if (pane !== next && pane.at.now > .97f) { pictures.removeView(pane); letGo(pane) } // as good as closed
+        }
+        // What lies under one that's all open can't be seen.
+        panes.run { take(indexOfLast { it !== next && it.at.now <= 0f }.coerceAtLeast(0)) }.forEach { if (it !== next) { pictures.removeView(it); letGo(it) } }
+        val place = next.place ?: return
+        if (next.parent == null) {
+            next.at.aim(if (panes.any { (it.place ?: 0) > place }) -1f else 1f, true)
+            pictures.addView(next, panes.count { (it.place ?: 0) < place }, LayoutParams(-1, -1))
+        }
+        val all = panes
+        all.forEachIndexed { i, pane ->
+            if (pane.at.now == 0f || pane === next) pane.edge = (all.getOrNull(i - 1) ?: pane).free // where its tile is, beside the title before it
+            pane.at.aim((pane.place ?: 0).compareTo(place).toFloat())
+            pane.step(0f)
+        }
+        slide = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = SearchLook.TURN_MS
+            interpolator = SearchLook.GLIDE
+            addUpdateListener { a ->
+                panes.forEach { it.step(a.animatedValue as Float) }
+                if (a.animatedFraction >= 1f) panes.forEach { if (it !== open) { pictures.removeView(it); letGo(it) } }
+            }
+            start()
+        }
+    }
+
+    /** A picture with its [place] in the row. Beside it the tiles leave [free] pixels of the width. */
+    private inner class Pane(val view: ImageView, val url: String?, val place: Int?, val free: Int) : FrameLayout(look.screen) {
+        /** 0 when it shows, 1 while it's closed at the edge of its tile, -1 when it has gone to the left, under the next one. */
+        val at = Slide()
+        var edge = free
+        private val cut = Rect()
+
+        init {
+            if (view.drawable == null) setBackgroundColor(SearchLook.INK)
+            addView(view, LayoutParams(-1, -1))
+        }
+
+        fun step(t: Float) {
+            at.step(t)
+            val along = (at.now * edge * SearchLook.BEHIND).roundToInt()
+            translationX = along.toFloat()
+            if (at.now > 0f) { cut.set((at.now * edge).roundToInt() - along, 0, look.width, look.height); clipBounds = cut } else if (!cut.isEmpty) { cut.setEmpty(); clipBounds = null }
+        }
+
+        override fun hasOverlappingRendering() = false
+    }
+
+    private fun paint(to: Int, atOnce: Boolean, ms: Long) {
         colour = to
         onColour(to)
         recolour?.cancel()
         if (shade.colour == to) return
         if (atOnce) { shade.colour = to; return }
         recolour = ValueAnimator.ofObject(ArgbEvaluator(), shade.colour, to).apply {
-            duration = MELT_MS
+            duration = ms
             addUpdateListener { shade.colour = it.animatedValue as Int }
             start()
         }
@@ -134,7 +213,11 @@ internal class HomeScene(private val look: SearchLook, tall: Boolean, private va
         if (moving == on || on && !animates()) return
         moving = on
         removeCallbacks(next)
-        if (on) wake() else picture.animate().cancel()
+        if (!on) { removeCallbacks(drift); picture.animate().cancel(); picture.alpha = 1f; return }
+        usedAt = SystemClock.uptimeMillis()
+        from = usedAt + SearchLook.STANDS_MS // the page has just come
+        glide(picture)
+        later()
     }
 
     /** The remote was used. A page that's left alone comes to rest after a while. */
@@ -142,13 +225,14 @@ internal class HomeScene(private val look: SearchLook, tall: Boolean, private va
         val rested = SystemClock.uptimeMillis() - usedAt > REST_MS
         usedAt = SystemClock.uptimeMillis()
         if (!moving) return
+        if (rested) from = usedAt + SearchLook.STANDS_MS
         if (rested || picture.scaleX == 1f) glide(picture)
         if (rested) later()
     }
 
     private fun animates() = android.os.Build.VERSION.SDK_INT < 26 || ValueAnimator.areAnimatorsEnabled()
 
-    private fun later() { removeCallbacks(next); if (moving && stills.size > 1) postDelayed(next, STAY_MS) }
+    private fun later() { removeCallbacks(next); if (moving && stills.size > 1) postDelayed(next, STAY_MS + (from - SystemClock.uptimeMillis()).coerceAtLeast(0)) }
 
     private val next = Runnable { if (moving && SystemClock.uptimeMillis() - usedAt < REST_MS) forward() }
 
@@ -176,16 +260,26 @@ internal class HomeScene(private val look: SearchLook, tall: Boolean, private va
                 if (double) return@background without()
                 seen[url] = new
                 at = stills.indexOf(url).coerceAtLeast(0)
-                put(view, SceneArt.colorOf(view))
+                put(Pane(view, url, null, look.width), SceneArt.colorOf(view), still = true)
                 this.showing = url
             }
         }
     }
 
+    /** The picture that shows begins to move, or goes on; not before it has stood still for its moment. */
     private fun glide(view: ImageView) {
         if (!moving) return
+        removeCallbacks(drift)
+        val wait = from - SystemClock.uptimeMillis()
+        if (wait <= 0) return drift(view, LinearInterpolator())
+        postDelayed(drift, wait)
+    }
+
+    private val drift = Runnable { if (moving) drift(picture, SearchLook.SET_OFF) }
+
+    private fun drift(view: ImageView, how: TimeInterpolator) {
         view.animate().scaleX(if (view.scaleX > 1.04f) 1.001f else NEAR).scaleY(if (view.scaleY > 1.04f) 1.001f else NEAR)
-            .setDuration(GLIDE_MS).setInterpolator(LinearInterpolator()).start()
+            .setDuration(GLIDE_MS).setInterpolator(how).start()
     }
 
     /** Lets go of everything: Home isn't the page any more. */
@@ -194,7 +288,10 @@ internal class HomeScene(private val look: SearchLook, tall: Boolean, private va
         coming?.tag = null
         load?.let(::removeCallbacks)
         removeCallbacks(next)
+        removeCallbacks(drift)
         recolour?.cancel()
+        slide?.cancel()
+        open = null
         shade.colour = SearchLook.INK
         stills = emptyList()
         picture.animate().cancel()
