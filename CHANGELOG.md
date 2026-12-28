@@ -16,6 +16,18 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
+## 2.65
+
+### Easier to use
+
+- **See what's next.** The offer near the end of an episode shows a picture of the next one.
+- **Skip intro and the next episode join the controls.** Bring up the controls, and both are buttons above the timeline. Press Up to get there. OK still pauses.
+- **See which button you're on.** In the player, only the chosen button is light now. Play used to stay white all the time.
+
+### Fixes
+
+- **The next episode is offered again.** Near the end of some episodes the offer never came. Now it does, and a little earlier: when the credits start, or else 20 to 45 seconds before the end.
+
 ## 2.64
 
 ### New

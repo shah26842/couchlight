@@ -210,17 +210,21 @@ Press OK and talk. It listens on the page itself, or in Google's own window if t
 
 - The title breathes on the screen while the video loads.
 - Play is in the middle, for a show between Episodes and Next. Like and Not for me are on the right, sources and subtitles on the left.
+- Only the button you're on is light.
 - The clock and the end time are at the top right.
 - Two labels say the resolution, and the video and audio format.
 - Intros and recaps skip by themselves, with Undo. In a season's first episode there's a button instead. **Settings › Streams › Skip intros** changes that.
 - Chapters are marked on the bar. Up goes from one to the next.
 - You can change the source and stay at the same point.
 - Playback pauses when the TV goes off or you go to another app, and waits for you.
-- The next episode is offered at the bottom right when the credits start, if their time is known, or else 15 to 25 seconds before the end. OK plays it
-  at once. Without a press, it starts when this one is over. Back closes the offer, and the player closes at the end.
+- The next episode is offered with its picture at the bottom right when the credits start, if their time is known, or else 20 to 45 seconds before the
+  end. OK plays it at once. Without a press, it starts when this one is over. Back closes the offer, and the player closes at the end.
+- With the controls up, that offer and **Skip intro** are buttons above the timeline: Up leads to them, and OK stays with the button you're on.
 - After three episodes without a press on the remote, it asks whether you're still watching.
 - Where you stopped is saved in Stremio. Without a connection it's kept on the TV and sent later.
 - Another video app can play instead. **Settings › Streams › Video player** has the choice.
+
+![The next episode, offered above the controls](docs/screenshots/next-episode.jpg)
 
 ### Audio & subtitles
 

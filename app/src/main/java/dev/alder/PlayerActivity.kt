@@ -70,7 +70,6 @@ internal fun episodeLine(video: Video): String = listOfNotNull("S${video.season}
     video.released?.take(4)?.takeIf { it.matches(Regex("\\d{4}")) }).joinToString("  ·  ")
 
 internal fun lowerSourceHeight(height: Int): Int? = listOf(1080, 720, 480).firstOrNull { it < height }
-internal fun upNextWindow(durationMs: Long) = minOf(25_000L, maxOf(15_000L, durationMs / 60))
 /** The episodes of the season that [videoId] is in, as far as they have aired; none when it isn't in [videos]. */
 internal fun seasonEpisodes(videos: List<Video>, videoId: String): List<Video> {
     val now = videos.firstOrNull { it.id == videoId } ?: return emptyList()
@@ -445,6 +444,7 @@ class PlayerActivity : Screen() {
     // "Up next": offered during credits; the current episode keeps playing until the viewer chooses the next one.
     private lateinit var upNextPanel: FrameLayout
     private var upNextDismissed = false
+    private var stillFetched = false // the next episode's picture, a minute before it's needed
     // "Still watching?": episodes before this one that ended with no key pressed (carried in the intent from one
     // episode to the next, and to another source), and the sleep choices: stop when this one ends, or pause at sleepAt.
     private lateinit var stillPanel: FrameLayout
@@ -552,7 +552,9 @@ class PlayerActivity : Screen() {
         stallPanel = FrameLayout(this).apply { visibility = View.GONE }
         skip = text("", BODY, bold = true).onArt().apply {
             setPadding(dp(22), dp(12), dp(22), dp(12))
-            background = glass(10)
+            asOffer(10)
+            setOnClickListener { skipShown() }
+            isFocusable = false
             visibility = View.GONE
         }
         skipNote = text("", BODY, bold = true).onArt().apply {
@@ -580,7 +582,7 @@ class PlayerActivity : Screen() {
             addView(stallPanel, FrameLayout.LayoutParams(-1, -1))
             addView(upNextPanel, FrameLayout.LayoutParams(-1, -1))
             addView(stillPanel, FrameLayout.LayoutParams(-1, -1))
-            addView(skip, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, dp(PAD), dp(PAD + 40)) })
+            addView(skip, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, dp(PAD), dp(SKIP_LOW)) })
             addView(skipNote, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, dp(PAD), dp(PAD + 40)) })
         }
         setContentView(screen)
@@ -590,13 +592,15 @@ class PlayerActivity : Screen() {
         }) { r ->
             meta = r.getOrNull()
             val m = meta ?: return@background
-            if (!isTrailer) fetchSegments() // anime episode ids get their IntroDB season and number from the meta
+            if (!isTrailer) {
+                fetchSegments() // anime episode ids get their IntroDB season and number from the meta
+                if (episodic && nextVideo() == null) lookForNext()
+            }
             val episode = if (isTrailer) null else m.videos.firstOrNull { it.id == videoId }
             pauseTitle.text = episode?.title?.takeIf { it.isNotBlank() } ?: m.name
             subtitle.text = if (isTrailer) getString(R.string.action_trailer) else episode?.let(::episodeLine) ?: m.year.orEmpty()
             if (!started) titleCard.load(m.logo ?: Images.logoFor(m.id))
-            nextCell.visibility = if (isTrailer || nextVideo() == null) View.INVISIBLE else View.VISIBLE
-            episodesCell.visibility = if (isTrailer || seasonEpisodes(m.videos, videoId).size < 2) View.INVISIBLE else View.VISIBLE
+            showNeighbours(m)
         }
 
         placeSubtitles()
@@ -710,12 +714,12 @@ class PlayerActivity : Screen() {
             }
 
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
-                playPause.foreground = centred(if (playWhenReady) R.drawable.ic_pause else R.drawable.ic_play, 25, BASE)
+                icon(playPause, if (playWhenReady) R.drawable.ic_pause else R.drawable.ic_play)
                 buttonLabels[playPause]?.text = getString(if (playWhenReady) R.string.player_pause else R.string.action_play)
                 pausedShade.visibility = if (playWhenReady) View.GONE else View.VISIBLE
                 if (playWhenReady && wentOff) { wentOff = false; view.keepScreenOn = true }
                 if (playWhenReady) { if (shown) showControls(null) }
-                else if (options.visibility != View.VISIBLE && upNextPanel.visibility != View.VISIBLE &&
+                else if (options.visibility != View.VISIBLE &&
                     stallPanel.visibility != View.VISIBLE && stillPanel.visibility != View.VISIBLE) showControls(playPause)
             }
 
@@ -1502,10 +1506,6 @@ class PlayerActivity : Screen() {
             tickedWatched = true
             Library.markWatched(item, videos, videoId)
         }
-        // Keep the current episode full screen; offer the next one only near its actual end.
-        // If credits timing (outroAt) is known, wait until outroAt before showing Up next.
-        val shouldShowUpNext = if (outroAt > 0) position >= outroAt else duration - position < upNextWindow(duration)
-        if (!upNextDismissed && upNextPanel.visibility != View.VISIBLE && shouldShowUpNext) showUpNext()
         return item
     }
 
@@ -1515,6 +1515,22 @@ class PlayerActivity : Screen() {
         val at = videos.indexOfFirst { it.id == videoId }.takeIf { it >= 0 } ?: return null
         val next = videos.getOrNull(at + 1)?.takeIf { it.season != 0 || videos[at].season == 0 } // not from the finale into specials
         return if (onlyAired && next != null && !isEpisodeAired(next.released)) null else next
+    }
+
+    /** The list kept on the TV may be from before the next episode came out, or from another add-on than Home's: one look at a new one. */
+    private fun lookForNext() {
+        val key = authKey ?: return
+        background({ Stremio.addons(key).meta(type, metaId) }) { r ->
+            val newer = r.getOrNull()?.takeIf { m -> m.videos.any { it.id == videoId } } ?: return@background
+            meta = newer
+            fetchSegments()
+            showNeighbours(newer)
+        }
+    }
+
+    private fun showNeighbours(m: Meta) {
+        nextCell.visibility = if (isTrailer || nextVideo() == null) View.INVISIBLE else View.VISIBLE
+        episodesCell.visibility = if (isTrailer || seasonEpisodes(m.videos, videoId).size < 2) View.INVISIBLE else View.VISIBLE
     }
 
     private fun stalled() {
@@ -1542,11 +1558,11 @@ class PlayerActivity : Screen() {
             addView(text(getString(R.string.player_switch_desc, height, clock(position())),
                 SMALL, color = TEXT_2), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(5) })
             val actions = LinearLayout(this@PlayerActivity).apply { gravity = Gravity.CENTER_VERTICAL }
-            val lowerButton = pill(getString(R.string.player_switch_to, lower)).apply { setOnClickListener { lowerQuality() } }
+            val lowerButton = pill(getString(R.string.player_switch_to, lower)).apply { asOffer(BUTTON_H / 2); setOnClickListener { lowerQuality() } }
             actions.addView(lowerButton, wrap())
-            actions.addView(chip(getString(R.string.player_keep, height)).apply { setOnClickListener { dismissStall() } },
+            actions.addView(chip(getString(R.string.player_keep, height)).apply { asOffer(BUTTON_H / 2); setOnClickListener { dismissStall() } },
                 wrap().apply { marginStart = dp(6) })
-            actions.addView(chip(R.string.player_other_sources).apply { setOnClickListener { changeStream() } },
+            actions.addView(chip(R.string.player_other_sources).apply { asOffer(BUTTON_H / 2); setOnClickListener { changeStream() } },
                 wrap().apply { marginStart = dp(6) })
             addView(actions, wrap().apply { topMargin = dp(12) })
             lowerButton.post { lowerButton.requestFocus() }
@@ -1596,25 +1612,100 @@ class PlayerActivity : Screen() {
         if (stopAfter || stillPanel.visibility == View.VISIBLE) return // Sleep: After this episode
         val next = nextVideo() ?: return
         if (offeringLower) dismissStall()
-        if (shown) hideControls(force = true)
-        options.visibility = View.GONE
         hideLoading()
         upNextPanel.removeAllViews()
-        val playNext = pill(R.string.player_next_episode, R.drawable.ic_play).apply { setOnClickListener { playNext() } }
+        val playNext = pill(R.string.player_next_episode, R.drawable.ic_play).apply {
+            asOffer(BUTTON_H / 2)
+            setOnClickListener { playNext() }
+        }
+        playNextButton = playNext
+        val about = column(Gravity.START).apply {
+            addView(text(next.title.ifBlank { getString(R.string.episode_number, next.episode) }, SERIF_TITLE, serif = true).onArt()
+                .apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END })
+            addView(text("S${next.season} E${next.episode}", SMALL, color = TEXT_2).onArt(), wrap().apply { topMargin = dp(5) })
+        }
+        val still = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            background = rounded(GLASS, CARD_RADIUS)
+            outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
+            clipToOutline = true
+        }
         val content = column(Gravity.START).apply {
-            setPadding(dp(18), dp(14), dp(18), dp(14))
+            setPadding(dp(14), dp(14), dp(18), dp(14))
             // Video can't be frosted: a dark base under the glass keeps it readable over white end cards.
             background = videoGlass(14)
-            addView(text(next.title.ifBlank { getString(R.string.episode_number, next.episode) }, SERIF_TITLE, serif = true).onArt())
-            addView(text("S${next.season} E${next.episode}", SMALL, color = TEXT_2).onArt(), wrap().apply { topMargin = dp(5) })
-            addView(playNext, wrap().apply { topMargin = dp(16) })
+            addView(LinearLayout(context).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                addView(still, LinearLayout.LayoutParams(dp(STILL_W), dp(STILL_W * 9 / 16)).apply { marginEnd = dp(14) })
+                addView(about, LinearLayout.LayoutParams(0, -2, 1f))
+            }, LinearLayout.LayoutParams(-1, -2))
+            addView(playNext, wrap().apply { topMargin = dp(14) })
         }
+        Images.load(next.thumbnail, still, dp(STILL_W), orElse = meta?.background, look = lookOf(next), failed = { still.visibility = View.GONE })
         upNextPanel.addView(content, FrameLayout.LayoutParams(dp(360), -2, Gravity.BOTTOM or Gravity.END).apply {
-            rightMargin = dp(PAD); bottomMargin = dp(68)
+            rightMargin = dp(PAD); bottomMargin = dp(if (shown) OFFER_RAISED else NEXT_LOW)
         })
         upNextPanel.visibility = View.VISIBLE
-        playNext.requestFocus()
+        offeredAt = android.os.SystemClock.uptimeMillis()
+        if (!shown) playNext.requestFocus()
     }
+
+    // Skip intro and the next episode are offers: in the corner, OK takes them. With the controls up they are two buttons
+    // more, above the seek bar: OK stays with what the remote is on, and Up from the bar leads to them.
+    private var playNextButton: TextView? = null
+    private var offeredAt = 0L // since when OK takes the offer
+
+    private fun offer(): View? = if (upNextPanel.visibility == View.VISIBLE) playNextButton else skip.takeIf { it.visibility == View.VISIBLE }
+
+    /** An OK right when the offer gets it was pressed before that could be seen, and meant for the video. */
+    private fun tooSoon(event: KeyEvent) = event.action == KeyEvent.ACTION_DOWN && event.eventTime - offeredAt < TOO_SOON
+
+    private fun TextView.asOffer(radius: Int) {
+        fun paint(focused: Boolean) {
+            background = face(focused, radius)
+            setTextColor(if (focused) BASE else TEXT)
+            if (focused) setShadowLayer(0f, 0f, 0f, 0) else onArt()
+            compoundDrawablesRelative[0]?.setTint(if (focused) BASE else TEXT)
+        }
+        paint(false)
+        setOnFocusChangeListener { _, focused -> paint(focused) }
+        setOnKeyListener { _, code, event ->
+            if (!shown || code !in ARROWS) return@setOnKeyListener false
+            if (code == KeyEvent.KEYCODE_DPAD_DOWN && event.action == KeyEvent.ACTION_DOWN) bar.requestFocus()
+            true
+        }
+    }
+
+    /** Moves the offers to where they belong with or without the controls, and gives OK to whom it belongs. */
+    private fun placeOffers() {
+        fun place(view: View, low: Int) {
+            val at = view.layoutParams as FrameLayout.LayoutParams
+            val bottom = dp(if (shown) OFFER_RAISED else low)
+            val up = bottom - at.bottomMargin
+            if (up == 0) return
+            at.bottomMargin = bottom
+            view.layoutParams = at
+            view.translationY = up.toFloat()
+            view.enter(FOCUS_MS).translationY(0f).start()
+        }
+        place(skip, SKIP_LOW)
+        upNextPanel.getChildAt(0)?.let { place(it, NEXT_LOW) }
+        skip.isFocusable = shown
+        (skip.tag as? IntroSegment)?.let(::labelSkip)
+        if (shown) return
+        offeredAt = android.os.SystemClock.uptimeMillis()
+        if (upNextPanel.visibility == View.VISIBLE) playNextButton?.requestFocus()
+    }
+
+    private fun withdraw(view: View) {
+        val had = view.hasFocus()
+        view.visibility = View.GONE
+        if (had && shown) playPause.requestFocus()
+    }
+
+    /** An episode that wasn't watched yet is blurred, if the viewer wants that. */
+    private fun lookOf(video: Video) =
+        if (Settings.blurThumbnails(this) && video.id !in Library.watched(item, meta?.videos.orEmpty())) Images.blurred else null
 
     private fun dismissUpNext() {
         upNextDismissed = true
@@ -1675,11 +1766,13 @@ class PlayerActivity : Screen() {
         view.keepScreenOn = false // nobody may be watching: let the TV's own screen saver and sleep take over
         val play = pill(if (next != null) getString(R.string.player_play_episode, next.season, next.episode)
             else getString(R.string.action_resume), R.drawable.ic_play).apply {
+            asOffer(BUTTON_H / 2)
             setOnClickListener { if (next != null) playNext() else leaveStillWatching() }
         }
         val actions = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         actions.addView(play, wrap())
         actions.addView(chip(R.string.player_exit_home).apply {
+            asOffer(BUTTON_H / 2)
             setOnClickListener {
                 startActivity(Intent(this@PlayerActivity, MainActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
@@ -1787,7 +1880,8 @@ class PlayerActivity : Screen() {
             }
             return super.dispatchKeyEvent(event)
         }
-        if (upNextPanel.visibility == View.VISIBLE) {
+        val ok = event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER || event.keyCode == KeyEvent.KEYCODE_ENTER
+        if (upNextPanel.visibility == View.VISIBLE && !shown) {
             if (event.keyCode == KeyEvent.KEYCODE_BACK) {
                 if (event.action == KeyEvent.ACTION_DOWN) {
                     wakeKey = KeyEvent.KEYCODE_BACK
@@ -1795,7 +1889,7 @@ class PlayerActivity : Screen() {
                 }
                 return true
             }
-            return super.dispatchKeyEvent(event)
+            if (ok && !tooSoon(event)) return super.dispatchKeyEvent(event) // any other button brings up the controls
         }
         if (stallPanel.visibility == View.VISIBLE) {
             if (event.keyCode == KeyEvent.KEYCODE_BACK) {
@@ -1831,7 +1925,7 @@ class PlayerActivity : Screen() {
             return true
         }
         // Undo, while the note says the intro was skipped: OK plays it after all.
-        if (skipNote.visibility == View.VISIBLE && !shown && down && event.keyCode in listOf(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER)) {
+        if (skipNote.visibility == View.VISIBLE && !shown && down && ok) {
             main.removeCallbacks(noteTask)
             skipNote.visibility = View.GONE
             player.seekTo(undoTo)
@@ -1840,9 +1934,8 @@ class PlayerActivity : Screen() {
         }
         // The OK that woke the controls: its repeats and release would otherwise press the button it focused.
         // Skip intro: OK jumps past it while the pill shows over the picture (the controls down).
-        if (skip.visibility == View.VISIBLE && !shown && down && event.keyCode in listOf(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER)) {
-            (skip.tag as? IntroSegment)?.takeIf { canSeek() }?.let { jumpPast(it) }
-            skip.visibility = View.GONE
+        if (skip.visibility == View.VISIBLE && !shown && down && ok && !tooSoon(event)) {
+            skipShown()
             wakeKey = event.keyCode
             return true
         }
@@ -1886,7 +1979,8 @@ class PlayerActivity : Screen() {
     private var introDbSegments = emptyList<IntroSegment>()
     private var timings = emptyList<IntroSegment>() // what both databases say, for when the button goes
     private var outroAt = 0L
-    private var introDbOutroAt = 0L
+    private var credits = emptyList<Long>() // where the databases say they start
+    private var measured = 0L // the file's length, as last looked at
     private var skipShownAt = 0L
     private val skipped = mutableSetOf<IntroSegment>() // shown once and left alone, or skipped: not offered again this time
     private val skipTask = Runnable { checkSegments() }
@@ -1924,7 +2018,7 @@ class PlayerActivity : Screen() {
                 recap?.let { IntroSegment("Skip recap", it.first, it.second) },
                 intro?.let { IntroSegment("Skip intro", it.first, it.second) }
             )
-            introDbOutroAt = outro?.first ?: 0L
+            credits = listOfNotNull(outro?.first)
             timings = introDbSegments
             reconcileSegments()
             introDbKnows = intro != null
@@ -1941,11 +2035,10 @@ class PlayerActivity : Screen() {
             SkipIntro.fromTheIntroDb(JSONObject(Http.get(
                 "https://api.theintrodb.org/v4/media?imdb_id=$imdbId&season=$season&episode=$episode&duration_ms=$durationMs")))
         }) { r ->
-            val (parts, credits) = r.getOrNull() ?: return@background
+            val (parts, creditsAt) = r.getOrNull() ?: return@background
             timings = timings + parts
-            if (introDbKnows) return@background
-            introDbSegments = introDbSegments + parts.filter { p -> introDbSegments.none { it.label == p.label } }
-            if (introDbOutroAt == 0L) introDbOutroAt = credits
+            if (creditsAt > 0) credits = credits + creditsAt
+            if (!introDbKnows) introDbSegments = introDbSegments + parts.filter { p -> introDbSegments.none { it.label == p.label } }
             reconcileSegments()
         }
     }
@@ -1953,7 +2046,7 @@ class PlayerActivity : Screen() {
     private fun reconcileSegments() {
         val duration = player.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: 0L
         segments = SkipIntro.find(mkvChapters, introDbSegments, duration, episodic)
-        outroAt = introDbOutroAt
+        outroAt = UpNext.credits(duration, (if (episodic) UpNext.inChapters(mkvChapters) else emptyList()) + credits)
         updateMarkers()
     }
 
@@ -1968,22 +2061,29 @@ class PlayerActivity : Screen() {
         main.removeCallbacks(skipTask)
         if (!started || player.isCurrentMediaItemLive) return run { main.postDelayed(skipTask, 500) }
         val position = player.currentPosition
+        if (player.duration > 0 && player.duration != measured) { measured = player.duration; reconcileSegments() } // which timings can be right depends on it
         if (secondAsk != null && player.duration > 0) fetchSecond(player.duration)
         val now = segments.firstOrNull { skipMode != SkipMode.OFF && position >= it.startMs && position < it.endMs - 1_000 && it !in skipped }
         if (now != null && skipMode == SkipMode.AUTO && now.sure && !seasonStart() && now !in leftAlone && idleControls() && player.isCurrentMediaItemSeekable) {
             skipByItself(now, position)
-        } else if (now == null || shown || position >= SkipIntro.buttonEnd(now, mkvChapters, timings) - 500) skip.visibility = View.GONE
+        } else if (now == null || options.visibility == View.VISIBLE || position >= SkipIntro.buttonEnd(now, mkvChapters, timings) - 500) withdraw(skip)
         else if (skip.tag !== now || skip.visibility != View.VISIBLE) {
             if (skip.tag !== now) skipShownAt = System.currentTimeMillis()
             skip.tag = now
-            // The label names the kind ("Skip recap"); the words come from the viewer's language.
-            skip.text = getString(if (now.isRecap) R.string.skip_recap else R.string.skip_intro) + "   OK"
+            labelSkip(now)
+            if (!shown) offeredAt = android.os.SystemClock.uptimeMillis()
             skip.visibility = View.VISIBLE
         }
         // A guess may be wrong, so it goes away by itself; a known intro keeps its button until it ends.
-        if (now != null && !now.sure && skip.tag === now && System.currentTimeMillis() - skipShownAt > SKIP_SHOWN) { skipped += now; skip.visibility = View.GONE }
-        if (outroAt > 0 && position >= outroAt && player.duration - position < 60_000 &&
-            !upNextDismissed && upNextPanel.visibility != View.VISIBLE && player.duration > 0) showUpNext()
+        if (now != null && !now.sure && skip.tag === now && !skip.hasFocus() && System.currentTimeMillis() - skipShownAt > SKIP_SHOWN) { skipped += now; skip.visibility = View.GONE }
+        val offerAt = UpNext.at(player.duration, outroAt)
+        if (player.duration > 0 && position >= offerAt - 60_000 && !stillFetched) nextVideo()?.let {
+            stillFetched = true
+            Images.prefetch(it.thumbnail, dp(STILL_W), look = lookOf(it))
+        }
+        val due = player.duration > 0 && position >= offerAt && !upNextDismissed && options.visibility != View.VISIBLE
+        if (!due) withdraw(upNextPanel) // also when the viewer went back
+        else if (upNextPanel.visibility != View.VISIBLE && scrubTo < 0 && (shown || player.isPlaying)) showUpNext()
         main.postDelayed(skipTask, 500)
     }
 
@@ -1995,6 +2095,17 @@ class PlayerActivity : Screen() {
 
     /** A season's first episode: its intro is new, so it only gets the button. */
     private fun seasonStart() = startsSeason(metaId, videoId, meta?.videos)
+
+    /** The label names the kind ("Skip recap"), in the viewer's language, and OK as long as that's all it takes. */
+    private fun labelSkip(s: IntroSegment) {
+        skip.text = getString(if (s.isRecap) R.string.skip_recap else R.string.skip_intro) + if (shown) "" else "   OK"
+    }
+
+    private fun skipShown() {
+        (skip.tag as? IntroSegment)?.takeIf { canSeek() }?.let { jumpPast(it) }
+        withdraw(skip)
+        hideControls()
+    }
 
     private fun jumpPast(s: IntroSegment) {
         player.seekTo(s.endMs)
@@ -2153,6 +2264,7 @@ class PlayerActivity : Screen() {
                         KeyEvent.KEYCODE_DPAD_LEFT -> -1
                         KeyEvent.KEYCODE_DPAD_RIGHT -> 1
                         KeyEvent.KEYCODE_DPAD_UP -> {
+                            offer()?.let { if (event.action == KeyEvent.ACTION_DOWN) it.requestFocus(); return@setOnKeyListener true }
                             if (event.action == KeyEvent.ACTION_DOWN && markers.size > 1) {
                                 setChapterSnapMode(true)
                                 return@setOnKeyListener true
@@ -2198,7 +2310,7 @@ class PlayerActivity : Screen() {
                 }
             }
             fun paint() {
-                button.foreground = centred(if (on()) iconOn else icon, 20, if (on()) TUNGSTEN else TEXT)
+                icon(button, if (on()) iconOn else icon, if (on()) TUNGSTEN else TEXT)
                 button.contentDescription = getString(if (on()) undo else words)
                 buttonLabels.getValue(button).text = button.contentDescription
             }
@@ -2332,35 +2444,39 @@ class PlayerActivity : Screen() {
             gravity = Gravity.CENTER; visibility = View.INVISIBLE
             maxLines = 1; ellipsize = TextUtils.TruncateAt.END
         }
-        val radius = if (primary) 25 else 20
         val control = text("", BODY).apply {
             gravity = Gravity.CENTER
             contentDescription = label
             isFocusable = true
-            if (res != 0) foreground = centred(res, if (primary) 25 else 20, if (primary) BASE else TEXT)
-            if (primary) {
-                fun face(focused: Boolean) = GradientDrawable().apply {
-                    setColor(TEXT); cornerRadius = dp(radius).toFloat()
-                }
-                background = face(false)
-                setOnFocusChangeListener { view, focused ->
-                    view.background = face(focused)
-                    view.grow(focused).start()
-                    words.visibility = if (focused) View.VISIBLE else View.INVISIBLE
-                }
-            } else {
-                fun face(focused: Boolean) = android.graphics.drawable.LayerDrawable(arrayOf(
-                    rounded(VIDEO_CONTROL_BASE, radius), glass(radius, focused)))
-                background = face(false)
-                setOnFocusChangeListener { view, focused ->
-                    view.background = face(focused)
-                    words.visibility = if (focused) View.VISIBLE else View.INVISIBLE
-                }
+            setOnFocusChangeListener { view, focused ->
+                paint(this)
+                if (primary) view.grow(focused).start()
+                words.visibility = if (focused) View.VISIBLE else View.INVISIBLE
             }
             setOnClickListener { onClick() }
         }
         buttonLabels[control] = words
+        icons[control] = Icon(res, if (primary) 25 else 20)
+        paint(control)
         return control
+    }
+
+    private class Icon(var res: Int, val radius: Int, var tint: Int = TEXT)
+    private val icons = HashMap<View, Icon>()
+
+    private fun icon(button: TextView, res: Int, tint: Int = TEXT) {
+        icons.getValue(button).let { it.res = res; it.tint = tint }
+        paint(button)
+    }
+
+    /** Only the button that the remote is on is light, also Play: a second light one would look chosen too. */
+    private fun face(focused: Boolean, radius: Int): Drawable = if (focused) rounded(TEXT, radius) else
+        android.graphics.drawable.LayerDrawable(arrayOf(rounded(VIDEO_CONTROL_BASE, radius), glass(radius)))
+
+    private fun paint(button: TextView) {
+        val icon = icons.getValue(button)
+        button.background = face(button.isFocused, icon.radius)
+        button.foreground = centred(icon.res, icon.radius, if (button.isFocused) BASE else icon.tint)
     }
 
     /** A button with its words below: in line with its outer side at the left or right [edge] of the screen, so long ones stay on it, else in the middle. The middles of all buttons are in one line: the [primary] one is larger. */
@@ -2397,6 +2513,7 @@ class PlayerActivity : Screen() {
         main.removeCallbacks(hideTask)
         if (!shown) {
             shown = true
+            placeOffers()
             skipNote.visibility = View.GONE // it would lie over the bar
             placeSubtitles() // to the top, clear of the title, seek bar and buttons
             controls.visibility = View.VISIBLE
@@ -2411,7 +2528,7 @@ class PlayerActivity : Screen() {
         if (!force && !player.playWhenReady) return
         setChapterSnapMode(false)
         chapterPill.visibility = View.INVISIBLE
-        shown = false
+        if (shown) { shown = false; placeOffers() }
         main.removeCallbacks(hideTask)
         main.removeCallbacks(progressTask)
         controls.exit(ENTER_MS).alpha(0f).withEndAction {
@@ -2438,7 +2555,7 @@ class PlayerActivity : Screen() {
             if ((bar.isFocused || scrubTo >= 0 || chapterSnapMode) && active != null && !live) {
                 chapterPill.text = when {
                     chapterSnapMode -> "‹  ${active.title}  ›"
-                    bar.isFocused && scrubTo < 0 -> getString(R.string.player_chapters, active.title)
+                    bar.isFocused && scrubTo < 0 && offer() == null -> getString(R.string.player_chapters, active.title)
                     else -> active.title
                 }
                 chapterPill.visibility = View.VISIBLE
@@ -3478,6 +3595,12 @@ class PlayerActivity : Screen() {
     private companion object {
         const val SOURCES_REQUEST = 42
         const val TICK = 10_000L
+        const val TOO_SOON = 600L // ms
+        // How far above the lower edge an offer is, in dp: in the corner, and above the seek bar and its chapter.
+        const val SKIP_LOW = PAD + 40
+        const val NEXT_LOW = 68
+        const val OFFER_RAISED = 178
+        val ARROWS = setOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT)
         const val RESUME_SLACK = 10_000L // how far apart the saved and fresh resume points may be before it jumps
         const val SKIP = 10_000L // ms a Left/Right press on the bar moves
         const val SEEK_SETTLE = 600L // ms after the last skip before seeking

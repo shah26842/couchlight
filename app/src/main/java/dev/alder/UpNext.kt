@@ -1,0 +1,21 @@
+package dev.alder
+
+/** When an episode offers the next one. */
+internal object UpNext {
+    private const val LEAST = 15_000L // to read the offer and press OK
+
+    // A chapter's whole name, for "Opening credits" and "After the credits" are something else.
+    private val named = Regex("(?i)((end(ing)?|closing) )?credits?( roll)?|end(ing)? titles?|(the )?end(ing)? theme|ending|outro|ed ?\\d*")
+
+    /** Where the file's own [chapters] say the credits start. */
+    fun inChapters(chapters: List<MkvChapter>): List<Long> = chapters.filter { named.matches(it.title.trim()) }.map { it.startMs }
+
+    /**
+     * Where the credits start in a file of [durationMs]: the first of the [known] timings that can be right for it, or 0.
+     * The databases' timings are from one release, and another one is often a minute shorter or longer.
+     */
+    fun credits(durationMs: Long, known: List<Long>): Long = known.firstOrNull { it in durationMs / 2..durationMs - LEAST } ?: 0L
+
+    /** From here on it's offered: when the credits start, or shortly before the end if nobody knows ([creditsAt] is 0). */
+    fun at(durationMs: Long, creditsAt: Long): Long = if (creditsAt > 0) creditsAt else durationMs - (durationMs / 60).coerceIn(20_000L, 45_000L)
+}

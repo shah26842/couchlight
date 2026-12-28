@@ -351,11 +351,6 @@ class ScreenDesignTest {
         assertEquals(null, lowerSourceHeight(480))
     }
 
-    @Test fun upNextNeverInterruptsMoreThanTheFinalMinute() {
-        assertEquals(15_000L, upNextWindow(10 * 60_000L))
-        assertEquals(25_000L, upNextWindow(60 * 60_000L))
-    }
-
     @Test fun sourceRowsUseFileFactsWithoutShowingAddonDescriptions() {
         val stream = Stream("Torrentio (1080p)", "extra text", "https://example.invalid/video", emptyMap(),
             405_000_000L, "First.Days.1080p.BluRay.HEVC.5.1.mkv", null)
