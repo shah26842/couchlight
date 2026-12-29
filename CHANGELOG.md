@@ -16,6 +16,14 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
+## 2.72
+
+### Easier to use
+
+- **The next episode starts sooner.** While you watch, the app finds the next episode and gets it ready. It waits whenever your episode needs the connection.
+- **Less waiting at the credits.** When the credits' time is known, **Next episode** now starts by itself after 3 seconds instead of 7.
+- **A calmer title page.** The picture behind a title moves more slowly.
+
 ## 2.71
 
 ### New

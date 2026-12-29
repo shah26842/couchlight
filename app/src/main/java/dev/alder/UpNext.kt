@@ -3,7 +3,7 @@ package dev.alder
 /** When an episode offers the next one. */
 internal object UpNext {
     private const val LEAST = 15_000L // to read the offer and press OK
-    private const val WAIT = 7_000L // until it starts by itself, once the credits run
+    private const val WAIT = 3_000L // until it starts by itself, once the credits run
 
     // A chapter's whole name, for "Opening credits" and "After the credits" are something else.
     private val named = Regex("(?i)((end(ing)?|closing) )?credits?( roll)?|end(ing)? titles?|(the )?end(ing)? theme|ending|outro|ed ?\\d*")

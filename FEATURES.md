@@ -234,9 +234,11 @@ Press OK, and talk when it says **Listening…**: it does once the microphone is
 - You can change the source and stay at the same point.
 - Playback pauses when the TV goes off or you go to another app, and waits for you.
 - The next episode is offered with its picture at the bottom right when the credits start, if their time is known, or else 20 to 45 seconds before the
-  end. OK plays it at once. Without a press, **Next episode** fills up in a color of that picture, and then it starts by itself: after 7 seconds if the credits' time is known,
+  end. OK plays it at once. Without a press, **Next episode** fills up in a color of that picture, and then it starts by itself: after 3 seconds if the credits' time is known,
   and otherwise when this one is over. That goes on whichever button you're on, and stands still while you pause or have a list open.
 - **Hide** takes the window away, so you can see the credits. The next episode still starts when they're over.
+- The next episode is made ready while you watch: its sources are found a minute in, and shortly before the end the app tries the link and gets the
+  subtitles. That waits whenever your episode needs the connection. If it isn't done in time, the next episode starts with a search, as before.
 - With the controls up, that offer and **Skip intro** are buttons above the timeline: Up leads to them, and OK stays with the button you're on.
 - Back closes the controls or an open list. Otherwise it leaves the player.
 - After three episodes without a press on the remote, it asks whether you're still watching.

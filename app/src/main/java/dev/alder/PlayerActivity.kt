@@ -445,6 +445,10 @@ class PlayerActivity : Screen() {
     private lateinit var upNextPanel: FrameLayout
     private var upNextDismissed = false
     private var stillFetched = false // the next episode's picture, a minute before it's needed
+    private val loads = androidx.media3.common.PriorityTaskManager() // what's done for the next episode waits while this one loads
+    private var settled = 0L // ms this source has played without a stall
+    private var readyChapters: Pair<Stream, List<MkvChapter>>? = null // of this episode, read before it started
+    private var handsOver = false // the next episode's player starts right after this one
     // "Still watching?": episodes before this one that ended with no key pressed (carried in the intent from one
     // episode to the next, and to another source), and the sleep choices: stop when this one ends, or pause at sleepAt.
     private lateinit var stillPanel: FrameLayout
@@ -475,9 +479,13 @@ class PlayerActivity : Screen() {
             sources = JSONArray(sourcesJson).objects().map { PlaybackSource(Stream.read(it)) }
         }
         if (sources.isEmpty() && isTrailer) return finish()
+        // The next episode, whose sources the last one found: they are chosen now, by the settings and the release that count now.
+        val ready = if (sources.isEmpty() && intent.getBooleanExtra(NextReady.EXTRA, false)) NextReady.take(key, videoId) else null
+        if (ready != null) sources = NextReady.queue(this, ready, metaId)
         val last = if (sources.isEmpty() && intent.getIntExtra("maxHeight", 0) == 0)
             LastSource.of(getSharedPreferences("sources", MODE_PRIVATE), videoId)?.takeIf { StreamsResolver.wanted(this, it.source.stream) } else null
         if (last != null) { sources = listOf(last.source); rememberedMs = last.durationMs }
+        readyChapters = ready?.chapters?.let { chapters -> ready.checked?.to(chapters) }
         decodeAudio = Settings.decodeAudio(this)
         dialogueProcessor.enabled = Settings.clearDialogue(this)
         val renderers = object : DefaultRenderersFactory(this) {
@@ -508,7 +516,8 @@ class PlayerActivity : Screen() {
         val selector = DefaultTrackSelector(this).apply {
             setParameters(buildUponParameters().setAllowInvalidateSelectionsOnRendererCapabilitiesChange(true))
         }
-        player = ExoPlayer.Builder(this, renderers).setLoadControl(load).setTrackSelector(selector).build()
+        player = ExoPlayer.Builder(this, renderers).setLoadControl(load).setTrackSelector(selector)
+            .setPriorityTaskManager(loads).build()
         player.addAnalyticsListener(object : AnalyticsListener {
             override fun onAudioTrackInitialized(eventTime: AnalyticsListener.EventTime, audioTrackConfig: AudioSink.AudioTrackConfig) {
                 android.util.Log.i("Alder", "Audio output: encoding=${audioTrackConfig.encoding}, sample rate=${audioTrackConfig.sampleRate}, channel mask=${audioTrackConfig.channelConfig}")
@@ -845,15 +854,7 @@ class PlayerActivity : Screen() {
         var subsAsked = 0
         var subsShown = 0
         fun askSubs(stream: Stream?) = (++subsAsked).let { round -> background({
-            // Every language: the profile's subtitle language and English first, three files from each add-on in its order,
-            // then one file for each other language by name, so the list stays short enough for a remote.
-            val all = Stremio.addons(key).filter { it.serves("subtitles", type, videoId) }
-                .flatMap { a -> runCatching { a.subtitles(type, videoId, stream) }
-                    .onFailure { android.util.Log.w("Alder", "subtitles from ${a.name} failed", it) }.getOrDefault(emptyList()) }
-            all.groupBy { Languages.code(it.lang) ?: it.lang }.entries
-                .sortedWith(compareBy({ it.key != wantSub }, { it.key != "en" }, { Languages.name(it.key) }))
-                // The limit is per add-on: with one limit for all, OpenSubtitles' files filled it and SubDL's never showed.
-                .flatMap { (code, files) -> files.groupBy { it.addon }.values.flatMap { it.take(if (code == wantSub || code == "en") 3 else 1) } }
+            ready?.subtitles?.takeIf { stream != null && stream === ready.checked } ?: addonSubtitles(key, type, videoId, stream, wantSub)
         }) { r ->
             if (round < subsShown || isFinishing || isDestroyed) return@background
             subsShown = round
@@ -920,6 +921,7 @@ class PlayerActivity : Screen() {
                 onFallback = {
                     resolvingStreams = null
                     if (isFinishing || isDestroyed) return@resolve
+                    if (ready != null && failureWhileFindingSources == null) return@resolve // another one that was ready plays or starts
                     val showSources = Intent(this, StreamsActivity::class.java).putExtras(intent).apply {
                         if (Settings.dub(this@PlayerActivity) == "mine") putExtra("pick", true)
                         if (failureWhileFindingSources != null) putExtra("startOver", false).putExtra("resumeAt", startAt)
@@ -939,7 +941,7 @@ class PlayerActivity : Screen() {
                 }
             ) }
             lookUp = ::find
-            if (last != null) findSources = { find(all = false) }
+            if (last != null || ready != null && sources.isNotEmpty()) findSources = { find(all = false) }
             else if (sources.isEmpty()) {
                 showLoading(getString(R.string.finding_sources))
                 find(all = false)
@@ -1142,7 +1144,7 @@ class PlayerActivity : Screen() {
         refreshBadges()
         showControls(null)
         background({
-            MkvChapters.fetch(src.url, src.headers)
+            readyChapters?.takeIf { it.first === s }?.second ?: MkvChapters.fetch(src.url, src.headers)
         }) { r ->
             val chaps = r.getOrNull()
             if (!chaps.isNullOrEmpty() && currentSource === attempt) {
@@ -1422,6 +1424,7 @@ class PlayerActivity : Screen() {
             showStillWatching(null)
         }
         record()
+        makeNextReady()
         if (++ticks % 6 == 0) push()
         main.postDelayed(tickTask, TICK)
     }
@@ -1529,12 +1532,24 @@ class PlayerActivity : Screen() {
         }
     }
 
+    /** A minute into this episode the next one's sources are looked for, and shortly before it's offered the first is tried ([NextReady]). */
+    private fun makeNextReady() {
+        if (!started) settled = 0
+        if (!started || !player.isPlaying) return
+        settled += TICK
+        if (settled < NextReady.SETTLED || !episodic || isTrailer || isLive() || stopAfter || player.duration <= 0) return
+        val next = nextVideo() ?: return
+        val offerAt = if (endAt > 0) endAt else UpNext.at(player.duration, outroAt)
+        NextReady.go(this, loads, authKey ?: return, type, metaId, next.id, player.currentPosition >= offerAt - NextReady.SOON, wantSub, subsOn)
+    }
+
     private fun showNeighbours(m: Meta) {
         hasNext = !isTrailer && nextVideo() != null
         episodesCell.visibility = if (isTrailer || seasonEpisodes(m.videos, videoId).size < 2) View.GONE else View.VISIBLE
     }
 
     private fun stalled() {
+        settled = 0
         val now = System.currentTimeMillis()
         stalls.addLast(now)
         while (stalls.first() < now - 60_000) stalls.removeFirst()
@@ -1821,14 +1836,16 @@ class PlayerActivity : Screen() {
         nextVideo()?.let { playEpisode(it, quietly) } ?: finish()
     }
 
-    /** Hands [next] to the sources page, which starts it (preferring this release's group) and finishes here.
-     *  [quietly]: episodes in a row that ended with no key pressed (0 when the viewer chose it). */
+    /** Starts [next] at once if its sources are ready. If not, hands it to the sources page, which finds them and starts it
+     *  (preferring this release's group). [quietly]: episodes in a row that ended with no key pressed (0 when the viewer chose it). */
     private fun playEpisode(next: Video, quietly: Int = 0) {
         val videos = meta!!.videos
         val after = videos.getOrNull(videos.indexOf(next) + 1)?.takeIf { it.season != 0 }
         val name = intent.getStringExtra("name") ?: ""
-        startActivity(Intent(this, StreamsActivity::class.java)
-            .putExtra("type", type).putExtra("id", metaId).putExtra("libraryId", libraryId).putExtra("name", name)
+        NextReady.stop() // what isn't done by now is done the usual way
+        handsOver = authKey?.let { NextReady.of(it, next.id) }?.let { NextReady.queue(this, it, metaId).isNotEmpty() } == true
+        startActivity(Intent(this, if (handsOver) PlayerActivity::class.java else StreamsActivity::class.java)
+            .putExtra(NextReady.EXTRA, handsOver).putExtra("type", type).putExtra("id", metaId).putExtra("libraryId", libraryId).putExtra("name", name)
             .putExtra("poster", intent.getStringExtra("poster")).putExtra("background", intent.getStringExtra("background"))
             .putExtra("videoId", next.id).putExtra("nextVideoId", after?.id)
             .putExtra("label", "$name  ·  S${next.season} E${next.episode}")
@@ -3722,6 +3739,7 @@ class PlayerActivity : Screen() {
             val canCommit = !isTrailer && watched && !player.isCurrentMediaItemLive && !isLiveType(type) &&
                 !(episodic && !plausibleEpisode(durationMs))
             checkpoint.commitOnPause(canCommit, ::commitPauseCheckpoint)
+            if (handsOver) player.stop() // some TVs have one decoder for a 4K video, and the next episode needs it now
         } else {
             checkpoint.captureResumeOnPause(playWhenReady = false, finishing = isFinishing)
         }
@@ -3731,6 +3749,7 @@ class PlayerActivity : Screen() {
     override fun onStop() {
         super.onStop()
         stopped = true
+        if (!handsOver) NextReady.stop()
         // The TV went off, or another app took its place: the viewer starts the video again. One of Couchlight's own
         // screens (the source list) hands it back playing, and so does a video that hadn't shown a picture yet.
         if (tvOff.asleep || (started && !Launcher.inFront)) { wentOff = true; checkpoint.stayPaused() }

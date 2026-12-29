@@ -239,7 +239,7 @@ internal class LivingScene(private val screen: Screen) : FrameLayout(screen) {
         }
     }
 
-    private val side = resources.displayMetrics.widthPixels * .018f
+    private val side = resources.displayMetrics.widthPixels * .012f
 
     /** Goes on from where the picture is, or starts anew for one that's [fresh]; not before the page has stood still for its moment. */
     private fun glide(view: ImageView, fresh: Boolean = false) {
@@ -256,7 +256,7 @@ internal class LivingScene(private val screen: Screen) : FrameLayout(screen) {
 
     private val drift = Runnable {
         val view = shown()
-        val size = if (closer) NEAR else 1.03f
+        val size = if (closer) NEAR else 1.02f
         view.animate().scaleX(size).scaleY(size).translationX(if (closer) -side else 0f).translationY(if (closer) -side / 2 else 0f)
             .setDuration(STAY_MS + 2 * MELT_MS).setInterpolator(if (drifting) LinearInterpolator() else SearchLook.SET_OFF).start()
         drifting = true
@@ -268,7 +268,7 @@ internal class LivingScene(private val screen: Screen) : FrameLayout(screen) {
         const val SHARPEN_MS = 400L
         const val SHARP = 1_280 // px wide: the largest that TMDB's are fetched in
         const val REST_MS = 4 * 60_000L
-        const val NEAR = 1.12f
+        const val NEAR = 1.08f // more, and the page seems to move under the words
     }
 }
 
