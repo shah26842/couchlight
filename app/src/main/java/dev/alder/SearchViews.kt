@@ -336,13 +336,21 @@ internal class Seeker {
     private companion object { const val SWEEP = 1.3 } // seconds from one end to the other
 }
 
-/** The light along the bottom edge and the dots in it: waves that follow the voice, then a light that goes along them while it looks. */
+/**
+ * The light along the bottom edge and the dots in it. While the microphone comes on the dots are dim, and two lights run from the
+ * ends to the middle. From there the waves grow that follow the voice, and then one light goes along the dots while it looks.
+ */
 @SuppressLint("ViewConstructor")
 internal class VoiceLight(private val look: SearchLook, private val barsLeft: Int) : View(look.screen) {
-    enum class State { STILL, LISTENING, FINDING }
+    enum class State { STILL, WAKING, LISTENING, FINDING }
 
     var state = State.STILL
-        set(value) { field = value; if (value != State.LISTENING) level = 0f; invalidate() }
+        set(value) {
+            if (value != field && value == State.WAKING) woke = System.nanoTime()
+            field = value
+            if (value != State.LISTENING) level = 0f
+            invalidate()
+        }
 
     /** How loud the voice is, 0 to 1. */
     var level = 0f
@@ -350,6 +358,8 @@ internal class VoiceLight(private val look: SearchLook, private val barsLeft: In
     private var shown = 0f // follows [level] smoothly
     private var strength = 0f // of the waves; follows [state]
     private var seeking = 0f // how far the dots have turned from waves to the travelling light
+    private var waking = 0f // and to the two that run to the middle
+    private var woke = 0L
     private val seeker = Seeker()
     private val bar = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = SearchLook.WARM }
     private val glow = Paint(Paint.DITHER_FLAG)
@@ -365,12 +375,13 @@ internal class VoiceLight(private val look: SearchLook, private val barsLeft: In
         strength += (want - strength) * .15f
         seeker.move(start = seeking < .01f)
         seeking += ((if (state == State.FINDING) 1f else 0f) - seeking) * .1f
+        waking += ((if (state == State.WAKING) 1f else 0f) - waking) * .3f
 
         // The glow is under the voice, or goes along with the light that looks.
         canvas.save()
         canvas.translate(width * (.5f + (.12f + .76f * seeker.at - .5f) * seeking), height - look.of(15).toFloat())
         canvas.scale(width * (.5f - .14f * seeking), look.of(225).toFloat())
-        glow.alpha = (255 * (.22f + .4f * strength + .16f * seeking)).roundToInt()
+        glow.alpha = (255 * (.22f + .4f * strength + .16f * seeking - .14f * waking)).roundToInt()
         canvas.drawRect(-1f, -1f, 1f, 1f, glow)
         canvas.restore()
 
@@ -378,20 +389,25 @@ internal class VoiceLight(private val look: SearchLook, private val barsLeft: In
         val from = barsLeft.toFloat()
         val each = (width - look.of(48) - from) / BARS
         val middle = height - look.of(58).toFloat()
+        val runs = 1 - ((System.nanoTime() - woke) / 1e9 / GATHER % 1).toFloat() // how far from the middle the two are, 0 to 1
         for (i in 0 until BARS) {
             val wave = abs(sin(i * .55 + time * 5.1) * .6 + sin(i * 1.31 + 1 - time * 3.7) * .4)
             val tall = look.of(5) + look.of(68) * strength * wave.toFloat() * sin((i + .5) / BARS * PI).toFloat()
-            val lit = seeker.on(i / (BARS - 1f)) * seeking
+            val away = (abs(i / (BARS - 1f) * 2 - 1) - runs) / (if (abs(i / (BARS - 1f) * 2 - 1) < runs) .05f else .22f) // each draws a tail
+            val lit = maxOf(seeker.on(i / (BARS - 1f)) * seeking, exp(-away * away) * waking * .8f)
             val more = look.of(4.5) * lit / 2 // a lit dot is larger, and hops
             val hop = look.of(13) * lit
-            bar.alpha = (255 * (1 - .68f * seeking * (1 - lit))).roundToInt().coerceIn(0, 255)
+            bar.alpha = (255 * (1 - .68f * maxOf(seeking, waking) * (1 - lit))).roundToInt().coerceIn(0, 255)
             box.set(from + i * each - more, middle - tall / 2 - more - hop, from + i * each + look.of(4.5) + more, middle + tall / 2 + more - hop)
             canvas.drawRoundRect(box, look.of(2.5) + more, look.of(2.5) + more, bar)
         }
-        if (isShown && (state != State.STILL || strength > .01f || seeking > .01f)) postInvalidateOnAnimation()
+        if (isShown && (state != State.STILL || strength > .01f || seeking > .01f || waking > .01f)) postInvalidateOnAnimation()
     }
 
-    private companion object { const val BARS = 76 }
+    private companion object {
+        const val BARS = 76
+        const val GATHER = .9 // seconds from the ends to the middle
+    }
 }
 
 /** What's typed, in the letters of the name it leads to, with the rest of that name ahead of the caret. */

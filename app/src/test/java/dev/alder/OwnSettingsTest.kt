@@ -66,14 +66,24 @@ class OwnSettingsTest {
     }
 
     private inner class Tv(val id: String, val profile: String = "1") {
-        val settings = TestPrefs(); val search = TestPrefs(); val launcher = TestPrefs(); val dates = TestPrefs(); val gemini = TestPrefs()
+        val settings = TestPrefs(); val search = TestPrefs(); val launcher = TestPrefs(); val dates = TestPrefs(); val gemini = TestPrefs(); val sources = TestPrefs()
         private val store = TestPrefs()
         fun signIn() { OwnDatabase.init(store); OwnDatabase.signIn("mine", "me@example.com", "secret", "public") }
         fun signOut() { OwnDatabase.init(store); OwnDatabase.forget("mine") }
         fun sync(): Set<String> {
             OwnDatabase.init(store)
-            return OwnDatabase.syncSettings("mine", OwnSettings.groups(profile, id, settings, search, launcher, dates, gemini))
+            return OwnDatabase.syncSettings("mine", OwnSettings.groups(profile, id, settings, search, launcher, dates, gemini, sources))
         }
+    }
+
+    /** A movie that one TV found a good source for isn't looked for by the other one again. */
+    @Test fun whichMoviesWaitIsKnownOnEveryTv() {
+        val old = Tv("old").apply { sources.edit().putString("tt1", "waiting 2026-12-29T18:00:00.000Z").putString("tt2", "there").apply(); signIn(); sync() }
+        val new = Tv("new").apply { signIn(); sync() }
+        assertEquals(mapOf("tt1" to "waiting 2026-12-29T18:00:00.000Z", "tt2" to "there"), new.sources.all)
+        new.sources.edit().putString("tt1", "good 2026-12-30T18:00:00.000Z 2160").apply()
+        new.sync(); old.sync()
+        assertEquals("good 2026-12-30T18:00:00.000Z 2160", old.sources.all["tt1"])
     }
 
     @Test fun aNewTvGetsWhatTheOtherOneHas() {
@@ -164,7 +174,7 @@ class OwnSettingsTest {
         store.edit().putString("keysOf", "me").apply() // on the same TV, someone else signs in for their own profile
         user = "guest"
         OwnDatabase.signIn("theirs", "guest@example.com", "secret", "public")
-        OwnDatabase.syncSettings("theirs", OwnSettings.groups("2", "a", tv.settings, tv.search, tv.launcher, tv.dates, tv.gemini))
+        OwnDatabase.syncSettings("theirs", OwnSettings.groups("2", "a", tv.settings, tv.search, tv.launcher, tv.dates, tv.gemini, tv.sources))
         assertFalse("users/guest/settings/keys" in documents)
         tv.signOut()
         assertEquals("the key itself stays in use", "g-key", tv.gemini.getString("key", null))

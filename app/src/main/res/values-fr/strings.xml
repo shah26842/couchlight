@@ -101,6 +101,11 @@
     <string name="fresh_yesterday">Sorti hier</string>
     <string name="fresh_since_day">Depuis %1$s</string>
     <string name="fresh_since_date">Depuis le %1$s</string>
+    <string name="ready_in">Enfin en %1$s</string>
+    <string name="ready_says">Disponible en bonne qualité.</string>
+    <string name="ready_today">Depuis aujourd’hui</string>
+    <string name="ready_yesterday">Depuis hier</string>
+    <string name="ready_since">Depuis %1$s</string>
     <string name="fresh_says_season">La saison %1$d est là.</string>
     <string name="fresh_says_one">Un nouvel épisode est là.</string>
     <string name="fresh_says_more">De nouveaux épisodes sont là.</string>
@@ -533,6 +538,7 @@
         <item>« La même ambiance que %1$s »</item>
     </string-array>
     <string name="speak_names">Dites le nom d’un film ou d’une série.</string>
+    <string name="speak_waking">Un instant…</string>
     <string name="speak_listening">J’écoute…</string>
     <string name="speak_finding">Je cherche…</string>
     <string name="speak_press_ok">Appuyez sur OK et parlez</string>
@@ -780,7 +786,9 @@
     <string name="home_button_about">Couchlight a besoin de l\'autorisation Accessibilité d\'Android pour répondre au bouton Accueil et au bouton choisi pour la recherche, et pour voir quand l\'écran d\'accueil de la TV s\'ouvre. Il ne peut pas lire le contenu de l\'écran. Activez Couchlight sur la page qui s\'ouvre.</string>
     <string name="home_button_no_page">Ouvrez Accessibilité dans les réglages de la TV et activez Couchlight.</string>
     <string name="search_button">Un bouton pour la recherche</string>
-    <string name="search_button_hint">Un bouton de la télécommande ouvre la recherche depuis n\'importe quelle application. Appuyez encore pour parler.</string>
+    <string name="search_button_hint">Un bouton de la télécommande ouvre la recherche depuis n\'importe quelle application.</string>
+    <string name="search_button_talks">Le bouton active le micro</string>
+    <string name="search_button_talks_hint">Activé : un appui ouvre la recherche et vous pouvez parler. Désactivé : le premier appui l’ouvre, le second active le micro.</string>
     <string name="search_button_press">Appuyez sur le bouton pour la recherche</string>
     <string name="search_button_press_hint">Par exemple celui du micro ou d\'une application. Les flèches, OK, Retour, Accueil, le volume et les boutons de lecture ne changent pas.</string>
     <string name="search_button_kept">Cette TV garde ce bouton pour elle. Essayez-en un autre.</string>

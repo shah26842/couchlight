@@ -53,10 +53,22 @@ class UpNextTest {
     }
 
     @Test fun itStartsByItselfSoonOnlyOnceTheCreditsRunForSure() {
-        assertEquals(7_000L, UpNext.wait(3 * minute, sure = true))
-        assertEquals("the end comes first", 5_000L, UpNext.wait(5_000L, sure = true))
-        assertEquals("maybe still the story, so until the end", 45_000L, UpNext.wait(45_000L, sure = false))
-        assertEquals("over", 0L, UpNext.wait(-200L, sure = true))
-        assertEquals("over", 0L, UpNext.wait(-200L, sure = false))
+        assertEquals(7_000L, UpNext.rest(0L, 3 * minute, sure = true))
+        assertEquals("the end comes first", null, UpNext.rest(0L, 5_000L, sure = true))
+        assertEquals("maybe still the story, so the end does it", null, UpNext.rest(0L, 45_000L, sure = false))
+    }
+
+    @Test fun itsTimeGoesOnWhereItWas() {
+        assertEquals(3_000L, UpNext.rest(4_000L, 3 * minute, sure = true))
+        assertEquals("over", 0L, UpNext.rest(9_000L, 3 * minute, sure = true))
+        assertEquals(4 / 7f, UpNext.part(4_000L, 3 * minute, 4 * minute, sure = true), .001f)
+        assertEquals(1f, UpNext.part(9_000L, 3 * minute, 4 * minute, sure = true), 0f)
+    }
+
+    @Test fun untilTheEndItsButtonFillsUpWithTheEpisode() {
+        assertEquals(0f, UpNext.part(0L, 40_000L, 40_000L, sure = false), 0f)
+        assertEquals("however long someone waited", .75f, UpNext.part(90_000L, 10_000L, 40_000L, sure = false), .001f)
+        assertEquals("known, but the end is near", .5f, UpNext.part(2_000L, 2_000L, 4_000L, sure = true), .001f)
+        assertEquals("before anything is known", 1f, UpNext.part(0L, 0L, 0L, sure = false), 0f)
     }
 }

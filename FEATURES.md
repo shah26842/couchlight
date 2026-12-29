@@ -42,6 +42,15 @@ The pictures were taken with a made-up library.
 - The three newest are up front. The others stand further along, by the day they came out.
 - An episode that isn't out yet has its date and can't be played before it.
 
+### New movies in good quality
+
+![A movie that has a good source now](docs/screenshots/new-movie.jpg)
+
+- New movies often have only recordings from a cinema at first. Add one to your library, and it comes into Continue Watching once there's a good source, with **Now in 4K** or **Now in HD**.
+- A good source is 8 GB or more, isn't named as a cinema recording and plays on your TV. The size is a good sign, not a proof.
+- Only movies that came out in the last three months and that you haven't started are looked for: once a day, one after the other, and never while something plays. Once there's a good source, the app stops looking.
+- A movie that has a good source when you add it doesn't come up, for it's ready anyway.
+
 ### Hold OK for more
 
 ![The menu of a title in Continue Watching](docs/screenshots/hold-ok.jpg)
@@ -147,7 +156,7 @@ A row of large posters. The one in use opens wide, with its logo, facts and stor
 ![The wall of pictures](docs/screenshots/discover.jpg)
 
 A wall of wide pictures with the titles' logos. The one in use is larger and shows its facts and story, and the others make room.
-Right at the end of a row goes on with the next one, and Left at its start goes back to the one before.
+Right at the end of a row goes on with the next one, and Left at its start goes back to the one before. Back leads from anywhere to the sentence above.
 
 ![The sentence that filters](docs/screenshots/discover-sentence.jpg)
 
@@ -172,7 +181,7 @@ Right at the end of a row goes on with the next one, and Left at its start goes 
 
 ![Search listens](docs/screenshots/search-speak.jpg)
 
-Press OK and talk. It listens on the page itself, or in Google's own window if the TV doesn't allow that. The page greets you with other words and ideas each time.
+Press OK, and talk when it says **Listening…**: it does once the microphone is on, without a tone on Android 13 and later. It listens on the page itself, or in Google's own window if the TV doesn't allow that. The page greets you with other words and ideas each time.
 
 ### Type
 
@@ -226,8 +235,8 @@ Press OK and talk. It listens on the page itself, or in Google's own window if t
 - Playback pauses when the TV goes off or you go to another app, and waits for you.
 - The next episode is offered with its picture at the bottom right when the credits start, if their time is known, or else 20 to 45 seconds before the
   end. OK plays it at once. Without a press, **Next episode** fills up in a color of that picture, and then it starts by itself: after 7 seconds if the credits' time is known,
-  and otherwise when this one is over. That time waits while the controls are up.
-- Press **Hide**, and nothing starts by itself: the player closes at the end.
+  and otherwise when this one is over. That goes on whichever button you're on, and stands still while you pause or have a list open.
+- **Hide** takes the window away, so you can see the credits. The next episode still starts when they're over.
 - With the controls up, that offer and **Skip intro** are buttons above the timeline: Up leads to them, and OK stays with the button you're on.
 - Back closes the controls or an open list. Otherwise it leaves the player.
 - After three episodes without a press on the remote, it asks whether you're still watching.
@@ -278,7 +287,7 @@ Press OK and talk. It listens on the page itself, or in Google's own window if t
 ![The buttons on the remote](docs/screenshots/settings-remote.jpg)
 
 - The TV's Home button can open Couchlight. Hold it for quick settings.
-- A button of your choice can open Search from any app. Press it again to talk. Google TV keeps some buttons for itself, such as the one for Gemini on many remotes.
+- A button of your choice can open Search from any app with the microphone on. **Settings › Remote buttons** can leave that to a second press. Google TV keeps some buttons for itself, such as the one for Gemini on many remotes.
 - Google TV's Watch Next row shows what you're watching.
 - The app updates itself, and checks each update before it installs.
 
@@ -287,7 +296,7 @@ Press OK and talk. It listens on the page itself, or in Google's own window if t
 ![The page with your own database](docs/screenshots/settings-storage.jpg)
 
 - A second copy of your library, likes, dislikes and hidden titles, in a Firebase project of your own. The [README](README.md#optional-your-own-database-firebase) says how to set it up.
-- Your settings and API keys are there too. Sign in on another TV, or after installing the app again, and they come back.
+- Your settings and API keys are there too, and which new movies wait for a good source. Sign in on another TV, or after installing the app again, and they come back.
 - Changes go both ways: a setting you change on one TV is there on the other.
 - **Put back into Stremio** returns what your Stremio account has lost.
 - All of it is stored under the user you sign in with. With the rules from the README, only that user can read it.

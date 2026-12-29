@@ -403,7 +403,7 @@ class MainActivity : Screen() {
 
         override fun place(item: Item): String {
             val code = episodeLabel(item)
-            if (item.fresh != null) return listOfNotNull(code, length(item)).joinToString(DOT)
+            if (item.fresh?.movie == false) return listOfNotNull(code, length(item)).joinToString(DOT)
             if (code != null) return listOfNotNull(code, episode(item)?.title?.takeIf { it.isNotBlank() }).joinToString(DOT)
             return listOfNotNull(metas[item.id]?.year ?: yearOf(item), metas[item.id]?.runtime).joinToString(DOT)
         }
@@ -608,7 +608,7 @@ class MainActivity : Screen() {
         super.onCreate(savedInstanceState)
         profile = Profiles.active(this) ?: return switchProfile()
         Launcher.openHomes += this
-        if (savedInstanceState == null && intent.getBooleanExtra(Launcher.SEARCH, false)) main.post { startActivity(Intent(this, SearchActivity::class.java)) }
+        if (savedInstanceState == null && intent.getBooleanExtra(Launcher.SEARCH, false)) main.post { startActivity(Intent(this, SearchActivity::class.java).putExtra(Launcher.TALK, Settings.searchTalks(this))) }
         main.postDelayed({ if (!isFinishing) whatsNewOnce() }, WHATS_NEW_WAIT)
         // Last launch's first cinema title: start its art and logo now, while the library is still being read.
         getSharedPreferences("home", MODE_PRIVATE).let { prefs ->
@@ -2352,8 +2352,8 @@ class MainActivity : Screen() {
     }
 
     /**
-     * The shows of [list] that something new came out of, by id, without those in [hidden]; and the ones that were hidden and
-     * are not any more. Not for the main thread.
+     * The shows of [list] that something new came out of and the movies that have a good source now, by id, without those in
+     * [hidden]; and the ones that were hidden and are not any more. Not for the main thread.
      */
     private fun newIn(list: List<JSONObject>, key: String, hidden: JSONObject): Pair<Map<String, Fresh>, Set<String>> {
         val notForMe = Library.notForMe(list)
@@ -2367,6 +2367,12 @@ class MainActivity : Screen() {
             if (fresh.hidden(mark, entry)) continue
             if (mark?.has("season") == true) back += id
             new[id] = fresh
+        }
+        val sources = GoodSources.all(GoodSources.store(this, profile.id))
+        for (entry in list) {
+            val id = entry.optString("_id")
+            val fresh = GoodSources.fresh(id, sources[id]) ?: continue
+            if (GoodSources.counts(entry) && id !in notForMe && !fresh.hidden(hidden.optJSONObject(id), entry)) new[id] = fresh
         }
         return new to back
     }
@@ -2436,7 +2442,52 @@ class MainActivity : Screen() {
                 keep(now = false)
             }
             keep(now = true)
-        }, listDetails) { learning = false }
+        }, listDetails) { learning = false; lookForSources() }
+    }
+
+    private var looking = false
+    private val unanswered = java.util.Collections.synchronizedSet(HashSet<String>()) // movies whose sources an add-on didn't give in this session
+
+    /** The new movies of the library that have no good source yet ([GoodSources]): one after the other, never while something plays or another page is open. */
+    private fun lookForSources() {
+        val movies = listTitles().filter(GoodSources::counts)
+        if (looking || !onScreen || movies.isEmpty()) return
+        looking = true
+        val key = profile.authKey
+        val store = GoodSources.store(this, profile.id)
+        val lenders = Profiles.streamLenders(this)
+        val not = Library.notForMe(library)
+        background({
+            // Another TV may have looked today: what the viewer's database says about that comes first.
+            if (OwnDatabase.isOn(key)) runCatching { OwnDatabase.sender.submit {}.get(20, java.util.concurrent.TimeUnit.SECONDS) }
+            val index = LibraryIndex.of(key)
+            val addons = Stremio.savedAddons(key).orEmpty()
+            val tv = Device.of(this)
+            var changed = false
+            for (entry in movies) {
+                if (!onScreen) break
+                val id = entry.optString("_id")
+                val gist = index[id]?.takeIf { it.read > 0 } ?: continue
+                val known = GoodSources.Known.of(store.getString(id, null))
+                if (id in not || id in unanswered || known != null && known.kind != GoodSources.Kind.WAITING) continue
+                if (gist.out == null && GoodSources.age(null, gist.year) == GoodSources.Age.OLD) continue
+                val out = gist.out ?: runCatching { addons.savedMeta("movie", id) ?: addons.meta("movie", id) }.getOrNull()?.released.orEmpty()
+                    .also { LibraryIndex.learn(key, mapOf(id to gist.with(out = it))) }
+                val age = GoodSources.age(out, gist.year)
+                if (age == GoodSources.Age.AHEAD && known == null) { GoodSources.keep(store, id, GoodSources.Known(GoodSources.Kind.WAITING)); changed = true }
+                if (!GoodSources.due(known, age)) continue
+                val asked = runCatching {
+                    val from = StreamsResolver.serving(key, lenders, "movie", id)
+                    if (from.isEmpty()) return@runCatching null
+                    GoodSources.after(known, GoodSources.look(from, id, tv))
+                }.onFailure { unanswered += id }.getOrNull() ?: continue
+                GoodSources.keep(store, id, asked)
+                changed = true
+                if (asked.kind == GoodSources.Kind.GOOD) main.post { if (!isDestroyed) lookForNew?.invoke() }
+                Thread.sleep(SOURCES_REST)
+            }
+            if (changed && OwnDatabase.isOn(key)) OwnDatabase.sender.execute { runCatching { OwnSettings.sync(key) } }
+        }, sourceChecks) { looking = false }
     }
 
     /** The open page's "Some catalogs couldn't load" Try again, while it shows: Right from the menu goes there. */
@@ -2551,7 +2602,7 @@ class MainActivity : Screen() {
         val watched = getString(R.string.action_mark_watched)
         choose(item.name, listOf(getString(R.string.player_info), getString(R.string.action_choose_source),
             if (number?.size == 2) "S${number[0]} E${number[1]}$DOT$watched" else watched,
-            getString(if (item.fresh == null) R.string.action_remove_from_continue else R.string.action_hide_until_season))) { selected ->
+            getString(if (item.fresh?.movie != false) R.string.action_remove_from_continue else R.string.action_hide_until_season))) { selected ->
             if (selected == 0) return@choose openDetails(item)
             if (selected == 1) return@choose play(item, pick = true)
             if (selected == 2) return@choose markWatched(item) { entry, videos ->
@@ -3197,6 +3248,10 @@ class MainActivity : Screen() {
         val listDetails = java.util.concurrent.Executors.newSingleThreadExecutor { work ->
             Thread { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND); work.run() }
         }
+        val sourceChecks = java.util.concurrent.Executors.newSingleThreadExecutor { work ->
+            Thread { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND); work.run() }
+        }
+        const val SOURCES_REST = 2_000L // ms between two movies whose sources are looked for
         const val META_REFRESH_MS = 6 * 60 * 60 * 1000L // 6h: pick up new seasons/episodes for library series
         const val HEADER_H = 76 // dp: the clock's line, above every page
         const val WHATS_NEW_WAIT = 1_500L // ms after Home opens: its first row draws before the pop-up covers it

@@ -305,6 +305,9 @@ class StreamsActivity : Screen() {
                     links[i] = streams.getOrNull()?.links ?: 0
                     answers[i] = streams.getOrNull()?.playable.orEmpty()
                     if (answers.all { it != null }) {
+                        if (type == "movie") Profiles.active(this)?.let { me ->
+                            GoodSources.saw(GoodSources.store(this, me.id), videoId, answers.flatMap { it.orEmpty() }, whole = failures.all { it == null }, tv)
+                        }
                         if (pick || listed) showList() else tryStart()
                     } else if (!pick) {
                         tryStart()

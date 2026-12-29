@@ -101,6 +101,11 @@
     <string name="fresh_yesterday">Uscito ieri</string>
     <string name="fresh_since_day">Da %1$s</string>
     <string name="fresh_since_date">Dal %1$s</string>
+    <string name="ready_in">Ora in %1$s</string>
+    <string name="ready_says">Disponibile in buona qualità.</string>
+    <string name="ready_today">Da oggi</string>
+    <string name="ready_yesterday">Da ieri</string>
+    <string name="ready_since">Da %1$s</string>
     <string name="fresh_says_season">La stagione %1$d è arrivata.</string>
     <string name="fresh_says_one">È uscito un nuovo episodio.</string>
     <string name="fresh_says_more">Sono usciti nuovi episodi.</string>
@@ -533,6 +538,7 @@
         <item>“La stessa atmosfera di %1$s”</item>
     </string-array>
     <string name="speak_names">Di\' il nome di un film o di una serie.</string>
+    <string name="speak_waking">Un attimo…</string>
     <string name="speak_listening">In ascolto…</string>
     <string name="speak_finding">Sto cercando…</string>
     <string name="speak_press_ok">Premi OK e parla</string>
@@ -780,7 +786,9 @@
     <string name="home_button_about">Couchlight ha bisogno dell\'autorizzazione Accessibilità di Android per rispondere al tasto Home e al tasto che scegli per la ricerca, e per vedere quando si apre la schermata Home della TV. Non può leggere ciò che è sullo schermo. Attiva Couchlight nella pagina che si apre.</string>
     <string name="home_button_no_page">Apri Accessibilità nelle impostazioni della TV e attiva Couchlight.</string>
     <string name="search_button">Un tasto per la ricerca</string>
-    <string name="search_button_hint">Un tasto del telecomando apre la ricerca da qualsiasi app. Premilo di nuovo per parlare.</string>
+    <string name="search_button_hint">Un tasto del telecomando apre la ricerca da qualsiasi app.</string>
+    <string name="search_button_talks">Il tasto attiva il microfono</string>
+    <string name="search_button_talks_hint">Attivo: una pressione apre la ricerca e puoi parlare. Disattivo: la prima pressione la apre, la seconda attiva il microfono.</string>
     <string name="search_button_press">Premi il tasto per la ricerca</string>
     <string name="search_button_press_hint">Per esempio quello del microfono o di un\'app. Le frecce, OK, Indietro, Home, il volume e i tasti di riproduzione restano come sono.</string>
     <string name="search_button_kept">Questa TV tiene quel tasto per sé. Provane un altro.</string>

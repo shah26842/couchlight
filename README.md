@@ -25,7 +25,7 @@ After that, Couchlight updates itself: **Settings › About › Updates**.
 
 **[FEATURES.md](FEATURES.md) has everything, page by page, with pictures.** In short:
 
-- **Home** fills the screen with what you're watching. Shows with new episodes come back by themselves, and your apps are one press away.
+- **Home** fills the screen with what you're watching. Shows with new episodes come back by themselves, new movies come up once there's a good source, and your apps are one press away.
 - **A title's page** has its stills, its story and cast, its episodes in color, and more like it.
 - **Discover** is a wall of pictures with a sentence as its filter.
 - **My library** goes from new episodes to what you've watched.

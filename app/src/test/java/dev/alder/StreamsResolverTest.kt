@@ -192,8 +192,10 @@ class StreamsResolverTest {
         val cam = stream("Movie (CAM)")
         assertTrue(cam.cam)
 
-        val nonCam = stream("Movie 1080p BluRay")
-        assertFalse(nonCam.cam)
+        for (name in listOf("Movie.2026.HDCAM.x264", "Movie 2026 1080p HQCAM", "Movie.2026.2160p.HDTS", "Movie.2026.HD-TS", "Movie 2026 HDTC", "Movie.2026.CAMRip", "Movie.2026.CAM-Rip",
+            "Movie.2026.TSRip", "Movie 2026 PreDVD", "Movie.2026.PDVDRip", "Movie.2026.TELESYNC")) assertTrue(name, stream(name).cam)
+        for (name in listOf("Movie 1080p BluRay", "Camp Rock 2008 1080p WEB-DL", "Cam's Movie 2160p".replace("'", ""), "Movie.2026.2160p.WEB-DL.DTS-HD.MA", "Atsuko 1080p", "Movie DVDRip"))
+            assertFalse(name, stream(name).cam)
     }
 
     @Test

@@ -101,6 +101,11 @@
     <string name="fresh_yesterday">Salió ayer</string>
     <string name="fresh_since_day">Desde el %1$s</string>
     <string name="fresh_since_date">Desde el %1$s</string>
+    <string name="ready_in">Ya en %1$s</string>
+    <string name="ready_says">Ya está en buena calidad.</string>
+    <string name="ready_today">Desde hoy</string>
+    <string name="ready_yesterday">Desde ayer</string>
+    <string name="ready_since">Desde el %1$s</string>
     <string name="fresh_says_season">Ya está aquí la temporada %1$d.</string>
     <string name="fresh_says_one">Ya hay un episodio nuevo.</string>
     <string name="fresh_says_more">Ya hay episodios nuevos.</string>
@@ -533,6 +538,7 @@
         <item>«La misma sensación que %1$s»</item>
     </string-array>
     <string name="speak_names">Di el nombre de una película o serie.</string>
+    <string name="speak_waking">Un momento…</string>
     <string name="speak_listening">Escuchando…</string>
     <string name="speak_finding">Buscando…</string>
     <string name="speak_press_ok">Pulsa OK y habla</string>
@@ -780,7 +786,9 @@
     <string name="home_button_about">Couchlight necesita el permiso de Accesibilidad de Android para responder al botón de inicio y al botón que elijas para buscar, y para ver cuándo se abre la pantalla de inicio de la TV. No puede leer lo que hay en pantalla. Activa Couchlight en la página que se abre.</string>
     <string name="home_button_no_page">Abre Accesibilidad en los ajustes de la TV y activa Couchlight.</string>
     <string name="search_button">Un botón para buscar</string>
-    <string name="search_button_hint">Un botón del mando abre la búsqueda desde cualquier aplicación. Púlsalo otra vez para hablar.</string>
+    <string name="search_button_hint">Un botón del mando abre la búsqueda desde cualquier aplicación.</string>
+    <string name="search_button_talks">El botón activa el micrófono</string>
+    <string name="search_button_talks_hint">Activado: con pulsarlo una vez se abre la búsqueda y ya puedes hablar. Desactivado: la primera vez la abre y la segunda activa el micrófono.</string>
     <string name="search_button_press">Pulsa el botón para buscar</string>
     <string name="search_button_press_hint">Por ejemplo, el del micrófono o el de una aplicación. Las flechas, OK, Atrás, Inicio, el volumen y los botones de reproducción siguen igual.</string>
     <string name="search_button_kept">Esta TV se reserva ese botón. Prueba con otro.</string>

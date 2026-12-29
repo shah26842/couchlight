@@ -7,7 +7,10 @@ import java.util.Calendar
 import java.util.Locale
 import java.util.TimeZone
 
-/** What came out of a show after the viewer had watched all of it: where it goes on, and since when that's there. */
+/**
+ * What came out of a show after the viewer had watched all of it: where it goes on, and since when that's there. Or a movie
+ * that has a good source now ([GoodSources]): then it has no season, and [sharp] is the height of its picture.
+ */
 internal data class Fresh(
     val videoId: String, val season: Int, val episode: Int, // the first one to watch
     val opens: Boolean, // a season begins with it
@@ -15,7 +18,10 @@ internal data class Fresh(
     val since: String, // the day of the first one
     val latest: String, // and of the last one
     val upTo: Int, // the season that the last one is in
+    val sharp: Int = 0, // of a movie: 1 if nobody says how sharp
 ) {
+    val movie get() = sharp > 0
+
     fun json(): JSONObject = JSONObject().put("v", videoId).put("s", season).put("e", episode).put("o", opens).put("n", count).put("d", since).put("l", latest).put("u", upTo)
 
     /** Adds to [mark], which is kept of a title hidden from Continue Watching, how long that holds for [entry]. */
@@ -65,10 +71,17 @@ internal fun daysSince(released: String, now: Long = System.currentTimeMillis(),
 
 /** On the ticket. */
 internal fun Context.newOf(fresh: Fresh): String =
-    if (fresh.opens) getString(R.string.fresh_season) else resources.getQuantityString(R.plurals.fresh_episodes, fresh.count, fresh.count)
+    if (fresh.movie) nowIn(fresh) else if (fresh.opens) getString(R.string.fresh_season) else resources.getQuantityString(R.plurals.fresh_episodes, fresh.count, fresh.count)
+
+/** "Now in 4K", if this TV can show it. */
+private fun Context.nowIn(fresh: Fresh): String {
+    val shows = Settings.displayHeight(this).takeIf { it > 0 } ?: Device.of(this).height
+    return getString(R.string.ready_in, if (minOf(fresh.sharp, shows) >= 2160) "4K" else "HD")
+}
 
 /** Below the poster, where there's room for a word or two. */
 internal fun Context.newInShort(fresh: Fresh): String = when {
+    fresh.movie -> nowIn(fresh)
     fresh.opens -> getString(R.string.fresh_season_short)
     fresh.count == 1 -> getString(R.string.fresh_one_short)
     else -> getString(R.string.fresh_more_short, fresh.count)
@@ -76,20 +89,21 @@ internal fun Context.newInShort(fresh: Fresh): String = when {
 
 /** At the top of Home while the remote is on it. */
 internal fun Context.newAloud(fresh: Fresh): String = when {
+    fresh.movie -> getString(R.string.ready_says)
     fresh.opens -> getString(R.string.fresh_says_season, fresh.season)
     fresh.count == 1 -> getString(R.string.fresh_says_one)
     else -> getString(R.string.fresh_says_more)
 }
 
-/** "Out since Wednesday" within the last days, else with the date. */
+/** "Out since Wednesday" within the last days, else with the date. A movie came out before: it's "Since Wednesday". */
 internal fun Context.outSince(fresh: Fresh): String {
     val ago = daysSince(fresh.since) ?: return ""
-    if (ago == 0) return getString(R.string.fresh_today)
-    if (ago == 1) return getString(R.string.fresh_yesterday)
+    if (ago == 0) return getString(if (fresh.movie) R.string.ready_today else R.string.fresh_today)
+    if (ago == 1) return getString(if (fresh.movie) R.string.ready_yesterday else R.string.fresh_yesterday)
     val language = Locale.getDefault()
     val day = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -ago) }
     fun say(pattern: String) = SimpleDateFormat(pattern, language).format(day.time)
-    if (ago < 7) return getString(R.string.fresh_since_day, say("EEEE"))
+    if (ago < 7) return getString(if (fresh.movie) R.string.ready_since else R.string.fresh_since_day, say("EEEE"))
     val thisYear = day.get(Calendar.YEAR) == Calendar.getInstance().get(Calendar.YEAR)
-    return getString(R.string.fresh_since_date, say(android.text.format.DateFormat.getBestDateTimePattern(language, if (thisYear) "dMMMM" else "dMMMy")))
+    return getString(if (fresh.movie) R.string.ready_since else R.string.fresh_since_date, say(android.text.format.DateFormat.getBestDateTimePattern(language, if (thisYear) "dMMMM" else "dMMMy")))
 }

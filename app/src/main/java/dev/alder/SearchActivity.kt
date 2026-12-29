@@ -134,7 +134,7 @@ class SearchActivity : Screen() {
         if (!canListen()) {
             switch.visibility = View.GONE // a TV without speech recognition only types
             open(Mode.TYPE)
-        } else speak(listen = false) // the page comes first: OK starts the microphone
+        } else speak(listen = savedInstanceState == null && intent.getBooleanExtra(Launcher.TALK, false)) // else the page comes first: OK starts the microphone
         // The page comes in like the other tabs: the screen fades in, and its words or its keyboard rise a little.
         if (savedInstanceState == null && Entrance.moves()) Entrance(root, 0).begin {
             for ((i, view) in (if (mode == Mode.SPEAK) listOf(asks) else listOf(line, names, keys)).withIndex()) Entrance.rise(view, look.of(Entrance.TAB), after = 50L * i, fade = false)
@@ -143,7 +143,7 @@ class SearchActivity : Screen() {
 
     override fun finish() { left = true; super.finish() }
 
-    /** The remote's button for Search, while Search is there already: once in front, it starts the microphone. */
+    /** The remote's button for Search, while Search is there already. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (!::menu.isInitialized) return
@@ -222,7 +222,7 @@ class SearchActivity : Screen() {
     private lateinit var status: TextView
     private var voice: Voice? = null
     private var popUpOnly = false // the TV's recogniser didn't work here, and never has: Google's own window, until Search opens again
-    private val listening get() = light.state == VoiceLight.State.LISTENING
+    private val listening get() = light.state == VoiceLight.State.WAKING || light.state == VoiceLight.State.LISTENING
 
     private fun speakPane() = FrameLayout(this).apply {
         wall = PosterWall(look)
@@ -327,9 +327,10 @@ class SearchActivity : Screen() {
     private fun still(words: Int = R.string.speak_press_ok) {
         light.state = VoiceLight.State.STILL
         status.setText(words)
+        status.setTextColor(SearchLook.WARM)
     }
 
-    /** [listen] only on a press of OK, or of the remote's mic button: coming to the page leaves the microphone off. */
+    /** [listen] only on a press of OK, or of the remote's button for Search: coming to the page another way leaves the microphone off. */
     private fun speak(listen: Boolean = true) {
         stopSearch()
         if (mode != Mode.SPEAK || prompt.isEmpty()) freshen() // other words at each visit, the same ones while it's open
@@ -374,10 +375,15 @@ class SearchActivity : Screen() {
 
     private fun listenHere() {
         hear("")
-        light.state = VoiceLight.State.LISTENING
-        status.setText(R.string.speak_listening)
+        wakes()
         val voice = voice ?: Voice(this, object : Voice.Listener {
-            override fun onListening() { if (!store.getBoolean("listensHere", false)) store.edit().putBoolean("listensHere", true).apply() }
+            override fun onReady() { if (!store.getBoolean("listensHere", false)) store.edit().putBoolean("listensHere", true).apply() }
+            override fun onWaking() = wakes()
+            override fun onLive() {
+                light.state = VoiceLight.State.LISTENING
+                status.setText(R.string.speak_listening)
+                status.setTextColor(SearchLook.WARM)
+            }
             override fun onLevel(level: Float) { light.level = level }
             override fun onWords(words: String) = hear(words)
             override fun onSaid(words: String) = said(words)
@@ -389,6 +395,13 @@ class SearchActivity : Screen() {
             }
         }).also { voice = it }
         voice.start()
+    }
+
+    /** OK was seen, and the microphone comes on: it says so only once it does, for what's said before is lost. */
+    private fun wakes() {
+        light.state = VoiceLight.State.WAKING
+        status.setText(R.string.speak_waking)
+        status.setTextColor(SearchLook.SOFT)
     }
 
     private fun listenInPopUp() {

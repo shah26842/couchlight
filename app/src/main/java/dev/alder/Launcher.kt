@@ -45,10 +45,10 @@ internal object Launcher {
         if (key == null && !isOn(c)) HomeService.running?.disableSelf()
     }
 
-    /** Opens Search over whatever is on the TV; pressed again there, it starts the microphone. A profile's PIN is still asked for. */
+    /** Opens Search over whatever is on the TV and starts the microphone, or only does that when it's pressed again there ([Settings.searchTalks]). A profile's PIN is still asked for. */
     fun openSearch(c: Context) {
         val open = openHomes.any { !it.isFinishing }
-        c.startActivity((if (open) Intent(c, SearchActivity::class.java).putExtra(TALK, top is SearchActivity).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        c.startActivity((if (open) Intent(c, SearchActivity::class.java).putExtra(TALK, top is SearchActivity || Settings.searchTalks(c)).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
             else Intent(c, ProfilesActivity::class.java).putExtra(SEARCH, true))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
     }

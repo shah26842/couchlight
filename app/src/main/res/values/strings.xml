@@ -102,6 +102,11 @@
     <string name="fresh_yesterday">Out yesterday</string>
     <string name="fresh_since_day">Out since %1$s</string>
     <string name="fresh_since_date">Out since %1$s</string>
+    <string name="ready_in">Now in %1$s</string>
+    <string name="ready_says">It’s here in good quality.</string>
+    <string name="ready_today">Since today</string>
+    <string name="ready_yesterday">Since yesterday</string>
+    <string name="ready_since">Since %1$s</string>
     <string name="fresh_says_season">Season %1$d is here.</string>
     <string name="fresh_says_one">A new episode is out.</string>
     <string name="fresh_says_more">New episodes are out.</string>
@@ -536,6 +541,7 @@
         <item>“The same feeling as %1$s”</item>
     </string-array>
     <string name="speak_names">Say the name of a movie or show.</string>
+    <string name="speak_waking">One moment…</string>
     <string name="speak_listening">Listening…</string>
     <string name="speak_finding">Finding it…</string>
     <string name="speak_press_ok">Press OK and talk</string>
@@ -778,7 +784,9 @@
     <string name="home_button_about">Couchlight needs Android\'s Accessibility permission to answer the Home button and the button you choose for Search, and to see when the TV\'s own home screen opens. It can\'t read what is on the screen. Turn on Couchlight on the page that opens.</string>
     <string name="home_button_no_page">Open Accessibility in the TV\'s settings and turn on Couchlight there.</string>
     <string name="search_button">A button for Search</string>
-    <string name="search_button_hint">One button on the remote opens Search from any app. Press it again to talk.</string>
+    <string name="search_button_hint">One button on the remote opens Search from any app.</string>
+    <string name="search_button_talks">The button starts the microphone</string>
+    <string name="search_button_talks_hint">On: one press opens Search, and you can talk. Off: the first press opens it, and the second one starts the microphone.</string>
     <string name="search_button_press">Press the button for Search</string>
     <string name="search_button_press_hint">The microphone button or an app\'s button, for example. The arrows, OK, Back, Home, volume and play buttons keep doing what they do.</string>
     <string name="search_button_kept">This TV keeps that button for itself. Try another one.</string>

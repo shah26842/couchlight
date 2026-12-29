@@ -15,7 +15,8 @@ import java.security.MessageDigest
  * is there, and a value of the wrong kind is passed over, so older and newer versions can share a database.
  *
  * The groups are app (the viewer's choices), tv-{id} (the ones about this TV, which come back to it alone), titles (audio
- * and subtitles picked for a title), added (since when a title is in the library) and keys (the viewer's own API keys, which
+ * and subtitles picked for a title), added (since when a title is in the library), sources (which new movies wait for a good
+ * one, [GoodSources]) and keys (the viewer's own API keys, which
  * go to no other place, and never into Stremio). PINs and sign-ins stay on the TV.
  */
 internal object OwnSettings {
@@ -32,7 +33,7 @@ internal object OwnSettings {
         "alwaysList" to Kind.SWITCH, "addonText" to Kind.SWITCH, "sourcesBySize" to Kind.SWITCH, "skipIntros" to Kind.WORDS,
         "maxSizeGb" to Kind.NUMBER, "clearDialogue" to Kind.SWITCH, "pictureFit" to Kind.WORDS, "subPercent" to Kind.NUMBER,
         "subOffset" to Kind.NUMBER, "subColor" to Kind.WORDS, "subBackground" to Kind.SWITCH, "ratings" to Kind.WORDS,
-        "episodeBadges" to Kind.WORDS, "appLanguage" to Kind.WORDS,
+        "episodeBadges" to Kind.WORDS, "appLanguage" to Kind.WORDS, "searchTalks" to Kind.SWITCH,
     )
     private val PROFILES = mapOf(
         "release" to Kind.WORDS, "dub" to Kind.WORDS, "audioLang" to Kind.WORDS, "audioFallback" to Kind.WORDS,
@@ -83,11 +84,11 @@ internal object OwnSettings {
 
     private fun groups(c: Context, id: String): List<Group> {
         val dates = Library.listDates(c, id)
-        return groups(id, tvId(c), prefs(c), prefs(c, "search"), prefs(c, "launcher"), dates, prefs(c, "gemini"))
+        return groups(id, tvId(c), prefs(c), prefs(c, "search"), prefs(c, "launcher"), dates, prefs(c, "gemini"), GoodSources.store(c, id))
     }
 
     internal fun groups(id: String, tv: String, settings: SharedPreferences, search: SharedPreferences, launcher: SharedPreferences,
-                        dates: SharedPreferences, gemini: SharedPreferences): List<Group> {
+                        dates: SharedPreferences, gemini: SharedPreferences, sources: SharedPreferences): List<Group> {
         val mine = "@$id"
         return listOf(
             Group("app", {
@@ -105,6 +106,7 @@ internal object OwnSettings {
                 Place(settings, "title:$name$mine", Kind.WORDS).takeIf { name != CHANGED }
             },
             Group("added", { dates.all.keys }) { name -> Place(dates, name, Kind.WORDS).takeIf { name != CHANGED } },
+            Group("sources", { sources.all.keys }) { name -> Place(sources, name, Kind.WORDS).takeIf { name != CHANGED } },
             Group(KEYS, { listOf("gemini", "mdblist") }) { name ->
                 when (name) {
                     "gemini" -> Place(gemini, "key", Kind.WORDS)

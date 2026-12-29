@@ -302,8 +302,10 @@ class Meta(json: JSONObject) {
     val posterShape = json.text("posterShape")
     val description = json.text("description")
     val year = json.text("releaseInfo")?.trimEnd('–', '-', ' ') // "2026–" (still running) reads as 2026 everywhere
+    /** The day a film came out, as ISO 8601. */
+    val released = json.text("released")
     val runtime = json.text("runtime")?.let(::runtime)
-    val rating = json.text("imdbRating")
+    val rating = ratingIn(json.text("imdbRating"))
     /** "Won 6 Oscars. 177 wins & 299 nominations total", as Cinemeta sends it; [awardsIn] reads the numbers. */
     val awards = json.text("awards")
     /** Content rating (PG-13, TV-MA) when the meta add-on sends one; otherwise IMDb fills it in on the title page. */
@@ -511,7 +513,7 @@ class Stream(
     val bluray = !remux && Regex("blu.?ray|\\bbd.?rip|\\bbr.?rip").containsMatchIn(words)
     val web = Regex("web.?(dl|rip)|\\bweb\\b").containsMatchIn(words)
     /** Filmed in a cinema or a screener: never picked. */
-    val cam = Regex("\\b(cam|camrip|hdcam|ts|hdts|telesync|tc|telecine|scr|screener|dvdscr)\\b").containsMatchIn(words)
+    val cam = Regex("\\b((hd|hq)?cam([ ._-]?rip)?|(hd|hq)?ts([ ._-]?rip)?|(hd)?tc([ ._-]?rip)?|telesync|telecine|(dvd)?scr|screener|pre-?dvd(rip)?|p-?dvd(rip)?)\\b").containsMatchIn(words)
     private val threeD = Regex("\\b3d\\b").containsMatchIn(words)
     private val hardSubs = Regex("\\bhc\\b|hardcoded|hardsub").containsMatchIn(words)
     /** 3D or subtitles burnt into the picture: picked last. */

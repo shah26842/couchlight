@@ -24,9 +24,15 @@ internal object UpNext {
     fun probably(durationMs: Long, lastChapter: Long): Boolean =
         lastChapter in durationMs - minOf(8 * 60_000L, durationMs / 5)..durationMs - LEAST
 
-    /** How long after the offer the next episode starts by itself, with [leftMs] to go: soon if the credits' time is known
-     *  ([sure]), and otherwise only at the end, for this may still be the story. */
-    fun wait(leftMs: Long, sure: Boolean): Long = leftMs.coerceIn(0L, if (sure) WAIT else Long.MAX_VALUE)
+    /**
+     * How long until the next episode starts by itself, [waitedMs] after the offer: soon if the credits' time is known
+     * ([sure]), and otherwise only at the end, for this may still be the story. Null when the end, in [leftMs], is what starts it.
+     */
+    fun rest(waitedMs: Long, leftMs: Long, sure: Boolean): Long? = (WAIT - waitedMs).coerceAtLeast(0).takeIf { sure && it < leftMs }
+
+    /** How much of that time is over, 0 to 1. [offeredMs] is what was left of the episode when the offer came. */
+    fun part(waitedMs: Long, leftMs: Long, offeredMs: Long, sure: Boolean): Float =
+        (if (sure && offeredMs > WAIT) waitedMs / WAIT.toFloat() else 1 - leftMs / offeredMs.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
 
     /** From here on it's offered: when the credits start, or shortly before the end if nobody knows ([creditsAt] is 0). */
     fun at(durationMs: Long, creditsAt: Long): Long = if (creditsAt > 0) creditsAt else durationMs - (durationMs / 60).coerceIn(20_000L, 45_000L)

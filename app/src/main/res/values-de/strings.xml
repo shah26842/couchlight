@@ -99,6 +99,11 @@
     <string name="fresh_yesterday">Seit gestern da</string>
     <string name="fresh_since_day">Seit %1$s da</string>
     <string name="fresh_since_date">Seit %1$s da</string>
+    <string name="ready_in">Jetzt in %1$s</string>
+    <string name="ready_says">Jetzt in guter Qualität da.</string>
+    <string name="ready_today">Seit heute</string>
+    <string name="ready_yesterday">Seit gestern</string>
+    <string name="ready_since">Seit %1$s</string>
     <string name="fresh_says_season">Staffel %1$d ist da.</string>
     <string name="fresh_says_one">Eine neue Folge ist da.</string>
     <string name="fresh_says_more">Neue Folgen sind da.</string>
@@ -526,6 +531,7 @@
         <item>„Das gleiche Gefühl wie bei %1$s“</item>
     </string-array>
     <string name="speak_names">Sag den Namen eines Films oder einer Serie.</string>
+    <string name="speak_waking">Einen Moment…</string>
     <string name="speak_listening">Ich höre zu…</string>
     <string name="speak_finding">Wird gesucht…</string>
     <string name="speak_press_ok">OK drücken und sprechen</string>
@@ -771,7 +777,9 @@
     <string name="home_button_about">Couchlight braucht Androids Bedienungshilfen-Berechtigung, um auf die Home-Taste und deine Taste für die Suche zu reagieren und zu sehen, wann der Startbildschirm des Fernsehers öffnet. Bildschirminhalte kann es nicht lesen. Schalte Couchlight auf der nächsten Seite ein.</string>
     <string name="home_button_no_page">Öffne die Bedienungshilfen in den TV-Einstellungen und schalte Couchlight dort ein.</string>
     <string name="search_button">Eine Taste für die Suche</string>
-    <string name="search_button_hint">Eine Taste der Fernbedienung öffnet die Suche aus jeder App. Drück sie noch einmal, um zu sprechen.</string>
+    <string name="search_button_hint">Eine Taste der Fernbedienung öffnet die Suche aus jeder App.</string>
+    <string name="search_button_talks">Die Taste schaltet das Mikrofon ein</string>
+    <string name="search_button_talks_hint">Ein: Einmal drücken öffnet die Suche, und du kannst sprechen. Aus: Der erste Druck öffnet sie, der zweite schaltet das Mikrofon ein.</string>
     <string name="search_button_press">Drück die Taste für die Suche</string>
     <string name="search_button_press_hint">Zum Beispiel die Mikrofontaste oder die Taste einer App. Pfeile, OK, Zurück, Home, Lautstärke und Wiedergabe bleiben, wie sie sind.</string>
     <string name="search_button_kept">Diese Taste behält der Fernseher für sich. Probier eine andere.</string>

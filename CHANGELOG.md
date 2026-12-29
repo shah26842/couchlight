@@ -16,6 +16,26 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
+## 2.71
+
+### New
+
+- **Know when a new movie is worth watching.** Add a movie that only has cinema recordings to your library. Once a good source is there, it stands in **Continue Watching** with **Now in 4K** or **Now in HD**.
+- **One press, and talk.** Your button for Search now opens it with the microphone on. **Settings › Remote buttons › The button starts the microphone**
+
+### Easier to use
+
+- **Know when to talk.** Press OK in **Search** and it says **One moment…** at once. **Listening…** and the waves come when the microphone is really on, so your first words aren't lost.
+- **No more tone before you talk.** On Android 13 and later, Search listens without a sound.
+- **Back leads to the filters.** In **Discover**, press Back anywhere on the wall to change what it shows. Down brings you back to the same picture, and Back again opens the menu.
+- **Nothing resets the next episode.** **Next episode** keeps filling up, whichever button you're on and also with the controls up.
+- **Hide only hides.** Press **Hide** to see the credits. The next episode still starts when they're over.
+- **A little more picture.** The title's logo and an episode's name are smaller in the player.
+
+### Fixes
+
+- **No rating, no "NA".** A title without an IMDb rating shows nothing in its place.
+
 ## 2.70
 
 ### Fixes

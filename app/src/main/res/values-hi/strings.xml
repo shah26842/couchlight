@@ -99,6 +99,11 @@
     <string name="fresh_yesterday">कल आया</string>
     <string name="fresh_since_day">%1$s से उपलब्ध</string>
     <string name="fresh_since_date">%1$s से उपलब्ध</string>
+    <string name="ready_in">अब %1$s में</string>
+    <string name="ready_says">अब अच्छी क्वालिटी में उपलब्ध।</string>
+    <string name="ready_today">आज से</string>
+    <string name="ready_yesterday">कल से</string>
+    <string name="ready_since">%1$s से</string>
     <string name="fresh_says_season">सीज़न %1$d आ गया है।</string>
     <string name="fresh_says_one">नया एपिसोड आ गया है।</string>
     <string name="fresh_says_more">नए एपिसोड आ गए हैं।</string>
@@ -526,6 +531,7 @@
         <item>“%1$s जैसा ही एहसास”</item>
     </string-array>
     <string name="speak_names">किसी फ़िल्म या शो का नाम बोलें।</string>
+    <string name="speak_waking">एक पल…</string>
     <string name="speak_listening">सुन रहे हैं…</string>
     <string name="speak_finding">ढूँढ रहे हैं…</string>
     <string name="speak_press_ok">OK दबाएँ और बोलें</string>
@@ -771,7 +777,9 @@
     <string name="home_button_about">होम बटन और खोज के लिए आपके चुने बटन पर जवाब देने, और टीवी की अपनी होम स्क्रीन खुलने का पता लगाने के लिए Couchlight को Android की सुलभता अनुमति चाहिए। यह स्क्रीन पर मौजूद चीज़ें नहीं पढ़ सकता। खुलने वाले पेज पर Couchlight चालू करें।</string>
     <string name="home_button_no_page">टीवी की सेटिंग में सुलभता खोलें और वहाँ Couchlight चालू करें।</string>
     <string name="search_button">खोज के लिए बटन</string>
-    <string name="search_button_hint">रिमोट का एक बटन किसी भी ऐप से खोज खोलता है। बोलने के लिए उसे फिर दबाएँ।</string>
+    <string name="search_button_hint">रिमोट का एक बटन किसी भी ऐप से खोज खोलता है।</string>
+    <string name="search_button_talks">बटन माइक्रोफ़ोन चालू करता है</string>
+    <string name="search_button_talks_hint">चालू: एक बार दबाने से खोज खुलती है और आप बोल सकते हैं। बंद: पहली बार दबाने से खोज खुलती है, दूसरी बार से माइक्रोफ़ोन चालू होता है।</string>
     <string name="search_button_press">खोज के लिए बटन दबाएँ</string>
     <string name="search_button_press_hint">जैसे माइक्रोफ़ोन या किसी ऐप का बटन। तीर, OK, वापस, होम, आवाज़ और प्ले के बटन पहले जैसे ही रहेंगे।</string>
     <string name="search_button_kept">यह टीवी वह बटन अपने लिए रखता है। कोई और आज़माएँ।</string>

@@ -688,8 +688,7 @@ class PlayerActivity : Screen() {
 
             override fun onPlaybackStateChanged(state: Int) {
                 if ((state == Player.STATE_READY || state == Player.STATE_ENDED) && isClip()) return skipClip()
-                // At the real end the next episode starts, unless the viewer chose to watch the credits or to stop after
-                // this one, or this is the third episode in a row with no key pressed: then "Still watching?" waits.
+                // At the real end the next episode starts, unless the viewer chose to stop after this one, or this is the third episode in a row with no key pressed: then "Still watching?" waits.
                 if (state == Player.STATE_ENDED) {
                     if (isTrailer) {
                         finish()
@@ -700,7 +699,7 @@ class PlayerActivity : Screen() {
                     if (episodic && !plausibleEpisode(player.duration)) {
                         started = false // retry from the original resume point, not the placeholder's short ending
                         next(Failure.MISSING)
-                    } else if (upcoming == null || upNextDismissed || stopAfter) finish()
+                    } else if (upcoming == null || stopAfter) finish()
                     else goOn()
                 }
                 if (state == Player.STATE_BUFFERING) showLoading(if (started) getString(R.string.player_loading) else startMessage)
@@ -1610,15 +1609,18 @@ class PlayerActivity : Screen() {
     }
 
     /**
-     * The next episode's window, from when the credits start. Its button fills up, and then the next episode starts, unless
-     * the viewer chose Hide. That time only runs while the video plays with the controls down, and starts again after them.
+     * The next episode's window, from when the credits start. Its button fills up, and then the next episode starts. That time
+     * runs whatever the remote does, and starts over only if the viewer goes back to before the credits. It stands still while
+     * the video does, while someone looks for another moment on the timeline, and while a list is open. Hide only takes the
+     * window away: the credits play on, and the next episode starts when they're over.
      */
     private fun offerNext() {
         val reached = player.duration > 0 && player.currentPosition >= (if (endAt > 0) endAt else UpNext.at(player.duration, outroAt))
         if (!reached || upNextDismissed || options.visibility == View.VISIBLE) closeNext()
         else if (!nextOffered && scrubTo < 0 && (shown || player.isPlaying)) showUpNext()
-        val runs = nextOffered && !shown && !paused && player.playWhenReady
+        val runs = nextOffered && !paused && player.playWhenReady && scrubTo < 0 && picked < 0
         if (runs != counting) count(runs)
+        if (!reached) { waited = 0; offeredLeft = 0 }
     }
 
     private fun showUpNext() {
@@ -1628,7 +1630,8 @@ class PlayerActivity : Screen() {
         if (offeringLower) dismissStall()
         hideLoading()
         upNextPanel.removeAllViews()
-        val time = Filling(dp(NEXT_BUTTON_H / 2).toFloat())
+        if (offeredLeft == 0L) offeredLeft = leftToPlay()
+        val time = Filling(dp(NEXT_BUTTON_H / 2).toFloat()) { UpNext.part(waitedFor(), leftToPlay(), offeredLeft, sure = outroAt > 0) }
         nextTime = time
         val playNext = pill(R.string.player_next_episode, R.drawable.ic_play).apply {
             minHeight = dp(NEXT_BUTTON_H)
@@ -1682,16 +1685,20 @@ class PlayerActivity : Screen() {
         if (!shown) playNext.requestFocus()
     }
 
-    /** The time until the next episode starts from its beginning, or stops ([on] is false). Its button fills up with it. */
+    /** The time until the next episode starts goes on, or stands still. Its button fills up with it. */
     private fun count(on: Boolean) {
         main.removeCallbacks(nextTask)
+        waited = waitedFor()
+        countsFrom = android.os.SystemClock.uptimeMillis()
         counting = on
-        if (!on) { nextTime?.stop(); return }
-        val left = ((player.duration - player.currentPosition) / player.playbackParameters.speed).toLong()
-        val time = UpNext.wait(left, sure = outroAt > 0)
-        if (time < left) main.postDelayed(nextTask, time) // otherwise the end itself starts it
-        nextTime?.start(time)
+        nextTime?.runs = on
+        if (on) UpNext.rest(waited, leftToPlay(), sure = outroAt > 0)?.let { main.postDelayed(nextTask, it) }
     }
+
+    /** How long the next episode has been offered, without the time that stood still. */
+    private fun waitedFor() = waited + if (counting) android.os.SystemClock.uptimeMillis() - countsFrom else 0L
+
+    private fun leftToPlay() = ((player.duration - player.currentPosition) / player.playbackParameters.speed).toLong().coerceAtLeast(0)
 
     private val nextTask = Runnable { if (counting && player.playWhenReady && !paused) goOn() }
 
@@ -1717,6 +1724,9 @@ class PlayerActivity : Screen() {
     private var nextTime: Filling? = null
     private var nextOffered = false // its window is there
     private var counting = false // and the time until it starts by itself runs
+    private var countsFrom = 0L // since then
+    private var waited = 0L // and this much of it was over before
+    private var offeredLeft = 0L // what was left of the episode when the offer came
     private var over = false // this episode is finished, also if its credits weren't watched
     private var offeredAt = 0L // since when OK takes the offer
 
@@ -1780,7 +1790,7 @@ class PlayerActivity : Screen() {
     private fun lookOf(video: Video) =
         if (Settings.blurThumbnails(this) && video.id !in Library.watched(item, meta?.videos.orEmpty())) Images.blurred else null
 
-    /** No next episode by itself any more. It's the last of the chapters then. */
+    /** The window goes, and that's all: the next episode still starts at the end. Until then it's the last of the chapters. */
     private fun dismissUpNext() {
         upNextDismissed = true
         closeNext()
@@ -1970,7 +1980,6 @@ class PlayerActivity : Screen() {
             if (hide != null && (event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT || event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT && hide.isFocused)) {
                 if (event.action == KeyEvent.ACTION_DOWN) {
                     (if (event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT) hide else playNextButton)?.requestFocus()
-                    count(true) // from the beginning: someone is choosing
                 }
                 return true
             }
@@ -2341,7 +2350,7 @@ class PlayerActivity : Screen() {
     }
 
     private fun buildControls(): FrameLayout {
-        pauseTitle = text("", 25f, serif = true).onArt().apply {
+        pauseTitle = text("", 22f, serif = true).onArt().apply {
             maxLines = 1; ellipsize = TextUtils.TruncateAt.END
         }
         nameEpisode(if (isTrailer) getString(R.string.action_trailer) else intent.getStringExtra("episode")?.substringAfter("  ·  ", "")?.takeIf { it.isNotBlank() })
@@ -3767,8 +3776,8 @@ class PlayerActivity : Screen() {
         const val OFFER_RAISED = 178
         const val NEXT_STILL_W = 104
         const val BACK_FOR = 5 * 60_000L // ms the chapters keep the place the viewer jumped from
-        const val LOGO_H = 40 // as high as the buttons beside it
-        const val LOGO_MOST = 184 // the widest: a very wide one gets lower, so the thumbs stay clear of Play
+        const val LOGO_H = 34 // a little lower than the buttons beside it
+        const val LOGO_MOST = 156 // the widest: a very wide one gets lower, so the thumbs stay clear of Play
         const val NAME_MOST = 132 // of a name in words, over two lines
         const val NEXT_BUTTON_H = 28
         val ARROWS = setOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT)
@@ -3935,31 +3944,28 @@ internal fun bufferBytesFor(maxHeap: Long): Int? {
     return (maxHeap - 250 * mb).coerceAtMost(200 * mb).takeIf { it > DefaultLoadControl.DEFAULT_VIDEO_BUFFER_SIZE }?.toInt()
 }
 
-/** The [face] of a button that fills up with [color], from its start to its end, while its time passes. */
-private class Filling(private val radius: Float) : Drawable() {
+/** The [face] of a button that's filled with [color] from its start, as far as its time is over ([part], 0 to 1). It moves while that [runs]. */
+private class Filling(private val radius: Float, private val part: () -> Float) : Drawable() {
+    var runs = false
+        set(value) { field = value; invalidateSelf() }
     var color = 0xFFB88E52.toInt() // until the picture's own is known
         set(value) { field = value; invalidateSelf() }
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val again = Runnable { invalidateSelf() }
-    private var from = 0L
-    private var span = 0L
     private var focused = false
     private var face: Drawable? = null
 
     fun wear(face: Drawable, focused: Boolean) { this.face = face; this.focused = focused; invalidateSelf() }
-    fun start(ms: Long) { from = android.os.SystemClock.uptimeMillis(); span = ms; invalidateSelf() }
-    fun stop() { span = 0; invalidateSelf() }
 
     override fun draw(canvas: Canvas) {
         face?.let { it.bounds = bounds; it.draw(canvas) }
-        if (span <= 0) return
-        val part = ((android.os.SystemClock.uptimeMillis() - from) / span.toFloat()).coerceIn(0f, 1f)
+        val part = part()
         paint.color = if (focused) color else color and 0xFFFFFF or (0x99 shl 24) // darker under white words
         val saved = canvas.save()
         canvas.clipRect(bounds.left.toFloat(), bounds.top.toFloat(), bounds.left + bounds.width() * part, bounds.bottom.toFloat())
         canvas.drawRoundRect(bounds.left.toFloat(), bounds.top.toFloat(), bounds.right.toFloat(), bounds.bottom.toFloat(), radius, radius, paint)
         canvas.restoreToCount(saved)
-        if (part < 1) scheduleSelf(again, android.os.SystemClock.uptimeMillis() + 32)
+        if (runs && part < 1) scheduleSelf(again, android.os.SystemClock.uptimeMillis() + 32)
     }
 
     override fun setAlpha(alpha: Int) {}

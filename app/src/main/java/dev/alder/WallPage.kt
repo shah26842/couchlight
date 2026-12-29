@@ -151,8 +151,8 @@ internal class WallPage(look: SearchLook, override val host: WallHost, clock: So
         return true
     }
 
-    /** From further down to the first row; from there Back leads on. */
-    override fun goBack(): Boolean = (at >= COLUMNS).also { if (it) goTo(at % COLUMNS) }
+    // However far down, Back is the short way to the filters. Down from there is the title that the remote was on.
+    override val wordsFirst get() = true
 
     private fun goTo(place: Int) {
         at = place

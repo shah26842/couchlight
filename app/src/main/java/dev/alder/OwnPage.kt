@@ -160,8 +160,8 @@ internal abstract class SayingPage(look: SearchLook, protected open val host: Sa
     /** One step among the titles; false when there's nothing further that way. */
     protected abstract fun go(code: Int): Boolean
 
-    /** Back among the titles; false when they have nothing to go back from. */
-    protected open fun goBack() = false
+    /** Back leads from the titles to the sentence, and from there to the menu. */
+    protected open val wordsFirst get() = false
 
     /** What the sentence says. On a page that has just opened it comes in first, for the titles can take a moment. */
     fun say(words: List<Word>) {
@@ -223,8 +223,8 @@ internal abstract class SayingPage(look: SearchLook, protected open val host: Sa
 
     override fun back(): Boolean {
         if (phrase.form == Phrase.Form.ROLL) { phrase.turn(false); host.turned(back = true); turn(); tell(); return true }
-        if (!wording) return goBack()
-        if (count == 0) return false
+        if (!wording) return wordsFirst.also { if (it) toWords() }
+        if (count == 0 || wordsFirst) return false
         down()
         return true
     }

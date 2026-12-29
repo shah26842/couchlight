@@ -175,6 +175,17 @@ object StreamsResolver {
         }
     }
 
+    /** The add-ons to ask for sources, those that others in the household share too. Blocks. */
+    internal fun serving(key: String, lenders: List<Profile>, type: String, videoId: String): List<Addon> {
+        val own = Stremio.addons(key).filter { it.providesStreams }
+        val lent = lenders.flatMap { lender ->
+            runCatching {
+                (Stremio.savedAddons(lender.authKey) ?: Stremio.addons(lender.authKey)).filter { it.shareable }
+            }.getOrDefault(emptyList())
+        }
+        return mergeStreamAddons(own, lent, type, videoId)
+    }
+
     internal fun resolve(
         context: Context,
         type: String,
@@ -213,15 +224,7 @@ object StreamsResolver {
 
         executor.execute {
             if (canceled) return@execute
-            val res = runCatching {
-                val own = Stremio.addons(key).filter { it.providesStreams }
-                val lent = lenders.flatMap { lender ->
-                    runCatching {
-                        (Stremio.savedAddons(lender.authKey) ?: Stremio.addons(lender.authKey)).filter { it.shareable }
-                    }.getOrDefault(emptyList())
-                }
-                mergeStreamAddons(own, lent, type, videoId)
-            }
+            val res = runCatching { serving(key, lenders, type, videoId) }
 
             val addons = res.getOrNull().orEmpty()
             if (addons.isEmpty()) {

@@ -108,6 +108,11 @@
     <string name="fresh_yesterday">متاحة منذ أمس</string>
     <string name="fresh_since_day">متاحة منذ %1$s</string>
     <string name="fresh_since_date">متاحة منذ %1$s</string>
+    <string name="ready_in">الآن بجودة %1$s</string>
+    <string name="ready_says">متاح الآن بجودة جيدة.</string>
+    <string name="ready_today">منذ اليوم</string>
+    <string name="ready_yesterday">منذ أمس</string>
+    <string name="ready_since">منذ %1$s</string>
     <string name="fresh_says_season">وصل الموسم %1$d.</string>
     <string name="fresh_says_one">صدرت حلقة جديدة.</string>
     <string name="fresh_says_more">صدرت حلقات جديدة.</string>
@@ -555,6 +560,7 @@
         <item>«أجواء مثل %1$s»</item>
     </string-array>
     <string name="speak_names">قل اسم فيلم أو مسلسل.</string>
+    <string name="speak_waking">لحظة…</string>
     <string name="speak_listening">أستمع…</string>
     <string name="speak_finding">جارٍ البحث…</string>
     <string name="speak_press_ok">اضغط OK وتحدّث</string>
@@ -807,7 +813,9 @@
     <string name="home_button_about">يحتاج Couchlight إلى إذن إمكانية الوصول في Android للاستجابة لزر الرئيسية وللزر الذي تختاره للبحث، ومعرفة وقت فتح الشاشة الرئيسية للتلفاز. لا يمكنه قراءة ما يظهر على الشاشة. شغّل Couchlight في الصفحة التي ستفتح.</string>
     <string name="home_button_no_page">افتح إمكانية الوصول في إعدادات التلفاز وشغّل Couchlight هناك.</string>
     <string name="search_button">زر للبحث</string>
-    <string name="search_button_hint">زر واحد في جهاز التحكم يفتح البحث من أي تطبيق. اضغطه مرة أخرى للتحدث.</string>
+    <string name="search_button_hint">زر واحد في جهاز التحكم يفتح البحث من أي تطبيق.</string>
+    <string name="search_button_talks">الزر يشغّل الميكروفون</string>
+    <string name="search_button_talks_hint">عند التشغيل: ضغطة واحدة تفتح البحث ويمكنك التحدث. عند الإيقاف: الضغطة الأولى تفتحه والثانية تشغّل الميكروفون.</string>
     <string name="search_button_press">اضغط الزر المخصص للبحث</string>
     <string name="search_button_press_hint">مثل زر الميكروفون أو زر أحد التطبيقات. تبقى الأسهم وOK والرجوع والرئيسية والصوت والتشغيل كما هي.</string>
     <string name="search_button_kept">يحتفظ هذا التلفاز بذلك الزر لنفسه. جرّب زرًا آخر.</string>

@@ -25,9 +25,15 @@ internal fun parseLetterboxd(json: JSONObject): String? {
     return String.format(Locale.US, "%.1f", stars)
 }
 
+private val outOfTen = Regex("""^(\d{1,2}(?:[.,]\d+)?)(?:\s*/\s*10)?$""")
+
+/** The number in an add-on's rating, "8.1". Null when it only says that there is none: "NA", "N/A", "0" or "-". */
+internal fun ratingIn(text: String?): String? =
+    text?.trim()?.let(outOfTen::find)?.groupValues?.get(1)?.replace(',', '.')?.takeIf { it.toDouble() > 0 && it.toDouble() <= 10 }
+
 /** The ratings to show, in order, for Settings → Ratings ("imdb", "letterboxd", "both"); IMDb stands in for a missing Letterboxd. */
 internal fun shownRatings(pick: String, imdb: String?, letterboxd: String?): List<Pair<String, String>> {
-    val i = imdb?.takeIf { it.isNotBlank() }?.let { "IMDb" to it }
+    val i = ratingIn(imdb)?.let { "IMDb" to it }
     val l = letterboxd?.let { LETTERBOXD to it }
     return when (pick) {
         "letterboxd" -> listOfNotNull(l ?: i)

@@ -101,6 +101,11 @@
     <string name="fresh_yesterday">Saiu ontem</string>
     <string name="fresh_since_day">Desde %1$s</string>
     <string name="fresh_since_date">Desde %1$s</string>
+    <string name="ready_in">Agora em %1$s</string>
+    <string name="ready_says">Já disponível em boa qualidade.</string>
+    <string name="ready_today">Desde hoje</string>
+    <string name="ready_yesterday">Desde ontem</string>
+    <string name="ready_since">Desde %1$s</string>
     <string name="fresh_says_season">A temporada %1$d chegou.</string>
     <string name="fresh_says_one">Saiu um episódio novo.</string>
     <string name="fresh_says_more">Saíram episódios novos.</string>
@@ -533,6 +538,7 @@
         <item>“O mesmo clima que %1$s”</item>
     </string-array>
     <string name="speak_names">Diga o nome de um filme ou série.</string>
+    <string name="speak_waking">Um momento…</string>
     <string name="speak_listening">Ouvindo…</string>
     <string name="speak_finding">Procurando…</string>
     <string name="speak_press_ok">Aperte OK e fale</string>
@@ -780,7 +786,9 @@
     <string name="home_button_about">O Couchlight precisa da permissão de Acessibilidade do Android para responder ao botão Início e ao botão que você escolher para a busca, e para ver quando a tela inicial da TV abre. Ele não consegue ler o que está na tela. Ative o Couchlight na página que se abre.</string>
     <string name="home_button_no_page">Abra Acessibilidade nas configurações da TV e ative o Couchlight.</string>
     <string name="search_button">Um botão para a busca</string>
-    <string name="search_button_hint">Um botão do controle abre a busca em qualquer aplicativo. Aperte de novo para falar.</string>
+    <string name="search_button_hint">Um botão do controle abre a busca em qualquer aplicativo.</string>
+    <string name="search_button_talks">O botão liga o microfone</string>
+    <string name="search_button_talks_hint">Ligado: um toque abre a busca e você já pode falar. Desligado: o primeiro toque abre a busca e o segundo liga o microfone.</string>
     <string name="search_button_press">Aperte o botão para a busca</string>
     <string name="search_button_press_hint">Por exemplo, o do microfone ou o de um aplicativo. As setas, OK, Voltar, Início, volume e reprodução continuam iguais.</string>
     <string name="search_button_kept">Esta TV reserva esse botão. Tente outro.</string>

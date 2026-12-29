@@ -153,6 +153,8 @@ object Settings {
     /** Settings › Video player: null plays in Alder, else the package of the video app each source goes to. */
     fun externalPlayer(c: Context) = prefs(c).getString("videoPlayer", "").orEmpty().ifEmpty { null }
     fun clearDialogue(c: Context) = prefs(c).getBoolean("clearDialogue", false)
+    /** Whether the remote's button for Search starts the microphone too; else that's its second press. */
+    fun searchTalks(c: Context) = prefs(c).getBoolean("searchTalks", true)
     fun setClearDialogue(c: Context, on: Boolean) = prefs(c).edit().putBoolean("clearDialogue", on).apply()
     /** "on", "foreign" (only when audio differs or forced), "off". Migrates old Boolean "subtitles". */
     fun subPref(c: Context): String {
@@ -907,12 +909,16 @@ class SettingsActivity : Screen() {
     /** A button of the viewer's choice on the remote opens Search, through the same service as the Home button. */
     private fun searchButtonRow() {
         lateinit var value: TextView
+        lateinit var talks: View
         fun state() = getString(when {
             Launcher.searchKey(this) == null -> R.string.state_off
             HomeService.running == null -> R.string.home_button_waiting
             else -> R.string.state_on
         })
-        fun show() { value.text = state() + "  ›" }
+        fun show() {
+            value.text = state() + "  ›"
+            talks.visibility = if (Launcher.searchKey(this) == null) View.GONE else View.VISIBLE
+        }
         fun learn() {
             choose(getString(R.string.search_button_press), listOf(getString(R.string.action_cancel)), getString(R.string.search_button_press_hint), shown = {
                 learning = it
@@ -935,6 +941,8 @@ class SettingsActivity : Screen() {
                 if (i == 0) learn() else { Launcher.setSearchKey(this, null); show() }
             }
         }
+        talks = choiceRow(Choice("searchTalks", getString(R.string.search_button_talks), getString(R.string.search_button_talks_hint), listOf(true to on, false to off)))
+        show()
         refresh += {
             show()
             if (keptByTv) toast(R.string.search_button_kept)
