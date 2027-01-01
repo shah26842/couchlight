@@ -449,6 +449,8 @@ class PlayerActivity : Screen() {
     private var settled = 0L // ms this source has played without a stall
     private var readyChapters: Pair<Stream, List<MkvChapter>>? = null // of this episode, read before it started
     private var handsOver = false // the next episode's player starts right after this one
+    private var goesOn = false // another video, or another source of this one, starts right after this one
+    private var unsent = false // played since Stremio last heard of it
     // "Still watching?": episodes before this one that ended with no key pressed (carried in the intent from one
     // episode to the next, and to another source), and the sleep choices: stop when this one ends, or pause at sleepAt.
     private lateinit var stillPanel: FrameLayout
@@ -724,6 +726,7 @@ class PlayerActivity : Screen() {
             }
 
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                if (playWhenReady) Quiet.begin() else if (!goesOn) Quiet.end()
                 icon(playPause, if (playWhenReady) R.drawable.ic_pause else R.drawable.ic_play)
                 buttonLabels[playPause]?.text = getString(if (playWhenReady) R.string.player_pause else R.string.action_play)
                 pausedShade.visibility = if (playWhenReady) View.GONE else View.VISIBLE
@@ -1417,7 +1420,7 @@ class PlayerActivity : Screen() {
 
     private val tickTask = Runnable { tick() }
 
-    // Progress every 10 s, pushed to Stremio every minute (Stremio's own apps push every 3 minutes).
+    // Progress every 10 s, kept on the TV every minute. Stremio hears of it once the video is paused or left ([Quiet]).
     private fun tick() {
         if (sleepAt in 1..System.currentTimeMillis() && stillPanel.visibility != View.VISIBLE) {
             setSleepAt(0)
@@ -1425,7 +1428,13 @@ class PlayerActivity : Screen() {
         }
         record()
         makeNextReady()
-        if (++ticks % 6 == 0) push()
+        if (player.playWhenReady) {
+            unsent = true
+            if (++ticks % 6 == 0) push()
+        } else if (unsent) {
+            unsent = false
+            push()
+        }
         main.postDelayed(tickTask, TICK)
     }
 
@@ -1617,6 +1626,7 @@ class PlayerActivity : Screen() {
     private fun lowerQuality() {
         val height = sources[at].stream.height
         val lower = lowerSourceHeight(height) ?: return
+        goesOn = true
         startActivity(Intent(this, StreamsActivity::class.java).putExtras(intent).apply {
             removeExtra("picked"); removeExtra("pick")
         }.putExtra("maxHeight", lower).putExtra("startOver", false).putExtra("resumeAt", player.currentPosition))
@@ -1843,6 +1853,7 @@ class PlayerActivity : Screen() {
         val after = videos.getOrNull(videos.indexOf(next) + 1)?.takeIf { it.season != 0 }
         val name = intent.getStringExtra("name") ?: ""
         NextReady.stop() // what isn't done by now is done the usual way
+        goesOn = true
         handsOver = authKey?.let { NextReady.of(it, next.id) }?.let { NextReady.queue(this, it, metaId).isNotEmpty() } == true
         startActivity(Intent(this, if (handsOver) PlayerActivity::class.java else StreamsActivity::class.java)
             .putExtra(NextReady.EXTRA, handsOver).putExtra("type", type).putExtra("id", metaId).putExtra("libraryId", libraryId).putExtra("name", name)
@@ -1955,7 +1966,7 @@ class PlayerActivity : Screen() {
             push = ::push,
             stop = { stopped, next -> Library.stopped(stopped, next, finished = over) },
         )
-        if (!committed) return
+        if (!committed || Quiet.on) return
         val key = authKey ?: return
         val generation = WatchNext.currentGeneration()
         // Home button leaves the player in the background: update the launcher's row without returning to Alder.
@@ -1972,12 +1983,8 @@ class PlayerActivity : Screen() {
         val key = authKey ?: return
         val copy = snapshot ?: return
         ProgressSaves.keep(key, copy, provisionalProgress)
-        background({ syncWatchProgress(key) }) { result ->
-            result.getOrNull()?.let { failure ->
-                android.widget.Toast.makeText(this, failureMessage(R.string.progress_saved_on_tv, failure, source = "Stremio", advice = false),
-                    android.widget.Toast.LENGTH_LONG).show()
-            }
-        }
+        if (Quiet.on) return
+        background({ syncWatchProgress(key) }) {} // if it fails, the TV has it and tries again: nothing for the viewer to do
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
@@ -2675,7 +2682,7 @@ class PlayerActivity : Screen() {
         val side = if (edge == Gravity.CENTER_HORIZONTAL) 0 else dp(CELL_SIDE)
         addView(buttonLabels.getValue(control).apply { gravity = Gravity.CENTER_VERTICAL or edge }, FrameLayout.LayoutParams(dp(160), dp(18),
             Gravity.TOP or edge).apply { topMargin = dp(53); marginStart = side; marginEnd = side })
-        layoutParams = LinearLayout.LayoutParams(dp(if (primary) 70 else 62), dp(76))
+        layoutParams = LinearLayout.LayoutParams(dp(if (primary) 70 else CELL_W), dp(76))
     }
 
     private var cues = emptyList<Cue>()
@@ -3724,6 +3731,7 @@ class PlayerActivity : Screen() {
 
     override fun onPause() {
         paused = true
+        if (!goesOn) Quiet.end()
         if (::titleCard.isInitialized) {
             main.removeCallbacks(tickTask)
             main.removeCallbacks(progressTask)
@@ -3796,7 +3804,8 @@ class PlayerActivity : Screen() {
         const val NEXT_STILL_W = 104
         const val BACK_FOR = 5 * 60_000L // ms the chapters keep the place the viewer jumped from
         const val LOGO_H = 34 // a little lower than the buttons beside it
-        const val LOGO_MOST = 156 // the widest: a very wide one gets lower, so the thumbs stay clear of Play
+        const val CELL_W = 62 // a round button with the room around it
+        const val LOGO_MOST = 2 * CELL_W // the widest: as wide as the two thumbs beside it. A wider one gets lower
         const val NAME_MOST = 132 // of a name in words, over two lines
         const val NEXT_BUTTON_H = 28
         val ARROWS = setOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT)

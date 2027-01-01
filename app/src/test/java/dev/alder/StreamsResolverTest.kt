@@ -106,6 +106,15 @@ class StreamsResolverTest {
     }
 
     @Test
+    fun bySizeWaitsForEveryAddonButNotForever() {
+        val some = arrayOf(listOf(stream("quick")), null)
+        assertFalse(StreamsResolver.mayChoose(some, bySize = true, waited = false))
+        assertTrue(StreamsResolver.mayChoose(some, bySize = true, waited = true))
+        assertTrue(StreamsResolver.mayChoose(arrayOf(listOf(stream("quick")), emptyList()), bySize = true, waited = false))
+        assertTrue(StreamsResolver.mayChoose(some, bySize = false, waited = false))
+    }
+
+    @Test
     fun readyStreamsStopsAtNullWhenGapsDisallowed() {
         val s1 = stream("s1")
         val s2 = stream("s2")

@@ -165,6 +165,7 @@ internal object OwnDatabase {
     fun learn(authKey: String, library: List<JSONObject>) {
         if (isOn(authKey)) sender.execute {
             runCatching { sync(authKey, library) }
+            Quiet.rest()
             runCatching { OwnSettings.sync(authKey) }
         }
     }
@@ -173,17 +174,20 @@ internal object OwnDatabase {
     fun save(authKey: String, items: List<JSONObject>) {
         if (!isOn(authKey)) return
         queue(authKey, items)
-        sender.execute { runCatching { send(authKey) } }
+        sender.execute { Quiet.rest(); runCatching { send(authKey) } }
     }
 
     /** Sends everything in [library] that the database doesn't have yet, or has an older version of. Blocks.
      *  With [asked], the viewer wants it now: hearts and thumbs too, whenever they were last read, or [NoLikes]. */
     internal fun sync(authKey: String, library: List<JSONObject>, asked: Boolean = false) {
+        Quiet.rest()
         knowSent(authKey)
         val sent = sent(authKey)
         queue(authKey, library.filter { item -> document(item)?.let { (path, fields) -> modified(fields) > sent.optString(path) } ?: false })
         send(authKey)
+        Quiet.rest()
         val likes = runCatching { syncLikes(authKey, library, asked) }
+        Quiet.rest()
         send(authKey)
         if (asked) likes.onFailure { throw NoLikes(it) }
     }

@@ -48,10 +48,12 @@ class StreamsActivity : Screen() {
     private var audio: String? = null
     private var audioOpened = false // the first list opens on the profile's language (Dubbed releases: My language first)
     private var stopped = false
+    private var startIfReady: (() -> Unit)? = null // what was found while another app was in front
 
     override fun onStart() {
         super.onStart()
         stopped = false
+        startIfReady?.invoke()
     }
 
     override fun onStop() {
@@ -282,10 +284,12 @@ class StreamsActivity : Screen() {
             }
 
             // Keep add-on order when earlier ones answer promptly; after 800 ms, a playable later answer can start. By size,
-            // the first add-on with a source to play starts its largest.
+            // all of them are waited for, slow ones for a few seconds, and then the largest starts.
             val bySize = StreamsResolver.bySize(this, intent.getIntExtra("maxHeight", 0))
+            var waited = false
             fun tryStart(allowGaps: Boolean = false) {
                 if (started || pick || listed || stopped || isFinishing || isDestroyed) return
+                if (!StreamsResolver.mayChoose(answers, bySize, waited)) return
                 val ready = readyStreams(answers, allowGaps || bySize)
                 val best = rank(ready.filter { it.isVideo && it.playableOn(tv) && wanted(it) }, videoId)
                 if (best.isEmpty() && answers.any { it == null }) return
@@ -295,6 +299,8 @@ class StreamsActivity : Screen() {
                 finish()
             }
 
+            if (bySize && !pick) main.postDelayed({ waited = true; tryStart() }, StreamsResolver.SLOW_WAIT)
+            startIfReady = { tryStart() }
             addons.forEachIndexed { i, addon ->
                 background({ addon.streams(type, videoId, allowTorrents = supportsTorrentPlayback) }) { streams ->
                     streams.exceptionOrNull()?.let { e ->
@@ -311,7 +317,7 @@ class StreamsActivity : Screen() {
                         if (pick || listed) showList() else tryStart()
                     } else if (!pick) {
                         tryStart()
-                        if (!started && !waitingForEarlier && readyStreams(answers, true).any { it.isVideo && it.playableOn(tv) && wanted(it) }) {
+                        if (!bySize && !started && !waitingForEarlier && readyStreams(answers, true).any { it.isVideo && it.playableOn(tv) && wanted(it) }) {
                             waitingForEarlier = true
                             main.postDelayed({ tryStart(allowGaps = true) }, 800)
                         }

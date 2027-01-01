@@ -184,11 +184,13 @@ internal object WellKnown {
     }
 
     private fun renew(key: String) {
+        Quiet.rest()
         val found = Tmdb.wellKnown(VOTED, POPULAR).sortedByDescending { it.fame }
         val had = book?.titles.orEmpty().associate { (it.meta.type to it.number) to it.meta.id }
         val done = ArrayList<Title>()
         // Their IMDb numbers never change, so those are asked for only once: a few at a time, the best known titles first.
         for ((i, some) in found.chunked(STEP).withIndex()) {
+            Quiet.rest()
             val unknown = some.filter { (it.type to it.number) !in had }
             val ids = had + unknown.map { it.type to it.number }.zip(Tmdb.imdbIds(unknown.map { (if (it.type == "movie") "movie" else "tv") to it.number }, keep = false, atOnce = 4)).mapNotNull { (k, id) -> id?.let { k to it } }
             if (unknown.isNotEmpty() && unknown.none { (it.type to it.number) in ids }) return // no connection any more; what there is stays

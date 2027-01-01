@@ -748,7 +748,6 @@
     <string name="filmography_empty">No other titles found in your catalogs.</string>
     <string name="trailer_no_app">No app on this TV can play the trailer. Install YouTube to watch it.</string>
     <string name="catalog_incomplete">Some catalogs couldn\'t load</string>
-    <string name="progress_saved_on_tv">Progress saved on this TV. Couchlight will try to sync it again.</string>
     <string name="library_load_failed">Couldn\'t load your Stremio library</string>
     <string name="list_added_on">Added %1$s</string>
     <string name="for_you_movies">Movies for you</string>

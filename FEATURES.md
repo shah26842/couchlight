@@ -207,6 +207,7 @@ Press OK, and talk when it says **Listening…**: it does once the microphone is
 ![The list of sources](docs/screenshots/sources.jpg)
 
 - Play takes the best source that suits this TV and your language. Resume takes the one from last time.
+- Sorted by size, Play waits until every add-on has answered, 5 seconds at most, and then takes the largest file.
 - The list shows the quality, the kind of release, the sound, the size and the average bitrate, and which source is playing.
 - The largest file comes first, within your limit of up to 60 GB, or the best match for the TV.
 - You choose between best picture, balanced, fast start and any release, and set the highest quality, HDR or Dolby Vision, surround sound and dubbed releases.
@@ -220,7 +221,7 @@ Press OK, and talk when it says **Listening…**: it does once the microphone is
 
 - The title breathes on the screen while the video loads.
 - Play is alone in the middle. On the right are audio and subtitles, episodes and sources, with what you use most first.
-- On the left is the title's logo, with Like and Not for me next to it. They say what they're for: this show or this movie.
+- On the left is the title's logo, never wider than Like and Not for me next to it. They say what they're for: this show or this movie.
 - Only the button you're on is light.
 - An episode's name and number are at the top left, the clock and the end time at the top right.
 - Labels above the timeline say the year, the resolution, and the video and audio format.
@@ -232,6 +233,7 @@ Press OK, and talk when it says **Listening…**: it does once the microphone is
   up the offer below.
 - The list of episodes has a check mark on those you've watched, and a play sign at the one that's playing.
 - You can change the source and stay at the same point.
+- Nothing syncs while a video plays. Your progress is kept on the TV every minute, and goes to Stremio and your own database once you pause or leave.
 - Playback pauses when the TV goes off or you go to another app, and waits for you.
 - The next episode is offered with its picture at the bottom right when the credits start, if their time is known, or else 20 to 45 seconds before the
   end. OK plays it at once. Without a press, **Next episode** fills up in a color of that picture, and then it starts by itself: after 3 seconds if the credits' time is known,

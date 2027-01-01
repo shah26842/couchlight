@@ -16,6 +16,15 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
+## 2.73
+
+### Easier to use
+
+- **The biggest file really plays.** With your sources sorted by size, Play now waits for slow add-ons too, 5 seconds at most, and then starts the largest file. **Settings › Streams › Sort sources**
+- **No messages you can't do anything about.** When Stremio can't be reached, your progress is still kept on the TV and synced later, without a word over your video or your library.
+- **Nothing syncs while you watch.** What you've watched is kept on the TV, and goes to Stremio when you pause or leave the video. The connection is all for the picture.
+- **Wide logos keep to their place.** In the player, a title's logo is never wider than the two thumbs beside it.
+
 ## 2.72
 
 ### Easier to use

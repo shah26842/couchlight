@@ -48,6 +48,14 @@ internal object LastSource {
 
 object StreamsResolver {
     const val TRY = 3
+    const val SLOW_WAIT = 5_000L // ms slow add-ons get before the largest file known by then plays
+
+    /**
+     * Whether a source may be chosen from [answers] (null: still asked). By size that's once every add-on answered, for a slow
+     * one often has the largest file, or once they [waited] long enough.
+     */
+    internal fun mayChoose(answers: Array<List<Stream>?>, bySize: Boolean, waited: Boolean): Boolean =
+        !bySize || waited || answers.all { it != null }
 
     fun rank(
         context: Context,
@@ -233,13 +241,14 @@ object StreamsResolver {
             }
 
             val answers = arrayOfNulls<List<Stream>>(addons.size)
+            val waits = bySize && !all // with all, its own longer wait counts
+            var waited = false
 
             fun tryStart(allowGaps: Boolean = false) {
-                if (canceled || started) return
+                if (canceled || started || !mayChoose(answers, waits, waited)) return
                 val pending = answers.any { it == null }
                 val preferredOnly = pending && languages.isNotEmpty()
                 if (preferredOnly && preferredStarted) return
-                // By size, the first add-on with a source to play starts it: no waiting for the ones before it in the list.
                 if (all && pending && !allowGaps) return
                 val ready = readyStreams(answers, allowGaps || bySize)
                 val ranked = rank(context, ready.filter(eligible), videoId, metaId, maxHeight)
@@ -253,8 +262,6 @@ object StreamsResolver {
                 }
                 val best = playbackQueue(ranked, languages, if (all) 10 else TRY)
                 if (best.isEmpty() && pending) return
-                // Nothing the debrid service has ready: a slower add-on may know one that is.
-                if (bySize && pending && !allowGaps && best.first().stream.debrid?.cached == false) return
                 if (best.isEmpty()) {
                     started = true
                     onFallback()
@@ -264,6 +271,7 @@ object StreamsResolver {
                 onReady(best)
             }
 
+            if (waits) mainHandler.postDelayed({ waited = true; tryStart() }, SLOW_WAIT)
             addons.forEachIndexed { i, addon ->
                 executor.execute {
                     if (canceled) return@execute
@@ -278,7 +286,7 @@ object StreamsResolver {
                         } else {
                             tryStart(allowGaps = false)
                             val preferred = languages.firstOrNull()
-                            if (!started && !preferredStarted && !waitingForEarlier && readyStreams(answers, true).any {
+                            if (!waits && !started && !preferredStarted && !waitingForEarlier && readyStreams(answers, true).any {
                                 eligible(it) && (preferred == null || matchesAutomaticLanguage(it, preferred))
                             }) {
                                 waitingForEarlier = true

@@ -743,7 +743,6 @@
     <string name="filmography_failed">Impossibile ottenere i titoli di questa persona</string>
     <string name="trailer_no_app">Nessuna app di questa TV può riprodurre il trailer. Installa YouTube per guardarlo.</string>
     <string name="catalog_incomplete">Impossibile caricare alcuni cataloghi</string>
-    <string name="progress_saved_on_tv">I progressi sono salvati su questo TV. Couchlight proverà a sincronizzarli di nuovo.</string>
     <string name="library_load_failed">Impossibile caricare la tua libreria Stremio</string>
     <string name="filmography_loading">Ricerca titoli…</string>
     <string name="filmography_empty">Nessun altro titolo trovato nei tuoi cataloghi.</string>

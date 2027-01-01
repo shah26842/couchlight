@@ -177,6 +177,7 @@ abstract class Screen : Activity() {
 
     override fun onResume() {
         super.onResume()
+        if (this !is PlayerActivity && this !is StreamsActivity) Quiet.end() // no other video came after all
         if (Settings.uiScale(this) != builtScale) return recreate() // the size changed while this screen was behind
         val release = pendingInstall ?: return
         pendingInstall = null

@@ -568,7 +568,7 @@ class MainActivity : Screen() {
 
     /**
      * That card is where the titles would be when a page below a sentence has none, and beside the clock on the other pages.
-     * With the titles of the last time on the page, a short message is enough: the card would lie over them.
+     * With the titles of the last time on the page it says nothing: the card would lie over them, and there's nothing to do about it.
      */
     private fun placeWarning() {
         val saying = whole as? SayingPage
@@ -577,7 +577,6 @@ class MainActivity : Screen() {
             if (warningHost.hasFocus()) saying.requestFocus()
             warningHost.removeAllViews()
             pageWarning = null
-            toast(R.string.library_load_failed)
         }
         saying?.troubled = pageWarning != null
         val look = SearchLook(this)
@@ -2486,7 +2485,7 @@ class MainActivity : Screen() {
                 if (asked.kind == GoodSources.Kind.GOOD) main.post { if (!isDestroyed) lookForNew?.invoke() }
                 Thread.sleep(SOURCES_REST)
             }
-            if (changed && OwnDatabase.isOn(key)) OwnDatabase.sender.execute { runCatching { OwnSettings.sync(key) } }
+            if (changed && OwnDatabase.isOn(key)) OwnDatabase.sender.execute { Quiet.rest(); runCatching { OwnSettings.sync(key) } }
         }, sourceChecks) { looking = false }
     }
 
