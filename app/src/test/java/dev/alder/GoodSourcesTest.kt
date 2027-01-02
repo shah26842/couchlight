@@ -42,7 +42,8 @@ class GoodSourcesTest {
         assertTrue("it was only waiting to come out", due("waiting"))
         assertFalse("today already, maybe on another TV", due("waiting 2026-12-29T08:00:00.000Z"))
         assertFalse(due("good 2026-12-01T08:00:00.000Z 2160"))
-        assertFalse(due("there"))
+        assertFalse(due("there 2026-12-01T08:00:00.000Z"))
+        assertTrue("said by the first rule", due("there"))
         for (age in listOf(GoodSources.Age.AHEAD, GoodSources.Age.OLD)) { assertFalse(due(null, age)); assertFalse(due("waiting", age)) }
     }
 
@@ -56,12 +57,13 @@ class GoodSourcesTest {
 
     @Test fun whatIsGoodEnough() {
         assertTrue(GoodSources.isGood(stream("Movie.2026.2160p.WEB-DL.HEVC", 18.0), tv))
-        assertTrue(GoodSources.isGood(stream("Movie.2026.1080p.BluRay", 8.1), tv))
+        assertTrue(GoodSources.isGood(stream("Movie.2026.1080p.BluRay", 10.1), tv))
+        assertFalse("was enough once", GoodSources.isGood(stream("Movie.2026.1080p.BluRay", 8.1), tv))
         assertFalse("too small", GoodSources.isGood(stream("Movie.2026.1080p.WEB-DL", 4.2), tv))
         assertFalse("nobody says how large", GoodSources.isGood(stream("Movie.2026.2160p.WEB-DL", 0.0), tv))
         assertFalse("large, but from a cinema", GoodSources.isGood(stream("Movie.2026.2160p.HDTS", 14.0), tv))
         assertFalse("not on this TV", GoodSources.isGood(stream("Movie.2026.2160p.WEB-DL.AV1", 14.0), tv))
-        assertEquals(2160, GoodSources.best(listOf(stream("Movie 1080p BluRay", 9.0), stream("Movie 2160p WEB-DL", 15.0), stream("Movie 2160p CAM", 20.0)), tv))
+        assertEquals(2160, GoodSources.best(listOf(stream("Movie 1080p BluRay", 11.0), stream("Movie 2160p WEB-DL", 15.0), stream("Movie 2160p CAM", 20.0)), tv))
         assertNull(GoodSources.best(listOf(stream("Movie CAM", 2.0)), tv))
     }
 
@@ -71,12 +73,32 @@ class GoodSourcesTest {
         val good = GoodSources.after(waiting, 2160, "2026-12-29T20:00:00.000Z")
         assertEquals("good 2026-12-29T20:00:00.000Z 2160", good.toString())
         assertEquals(Fresh("tt1", 0, 0, false, 1, "2026-12-29T20:00:00.000Z", "2026-12-29T20:00:00.000Z", 0, 2160), GoodSources.fresh("tt1", good))
-        val there = GoodSources.after(null, 2160)
-        assertEquals("it had one when it was added", "there", there.toString())
+        val there = GoodSources.after(null, 2160, "2026-12-29T20:00:00.000Z")
+        assertEquals("it had one when it was added", "there 2026-12-29T20:00:00.000Z", there.toString())
         assertNull(GoodSources.fresh("tt1", there))
         assertNull(GoodSources.fresh("tt1", waiting))
         for (known in listOf(waiting, good, there)) assertEquals(known, GoodSources.Known.of(known.toString()))
         assertNull(GoodSources.Known.of("something else"))
+    }
+
+    @Test fun noSourceIsTrustedBeforeAMovieCanBeHadDigitally() {
+        fun age(out: String, digital: String?) = GoodSources.age(GoodSources.trusted(out, digital) ?: out, "2026", now)
+        assertEquals("in cinemas since eleven days", GoodSources.Age.AHEAD, age("2026-12-18", null))
+        assertEquals("digital next month", GoodSources.Age.AHEAD, age("2026-12-18", "2027-01-20T00:00:00.000Z"))
+        assertEquals(GoodSources.Age.NEW, age("2026-12-18", "2026-12-28T00:00:00.000Z"))
+        assertEquals("long enough ago to trust without a digital day", GoodSources.Age.NEW, age("2026-10-01", null))
+        assertEquals("late to digital, still looked for", GoodSources.Age.NEW, age("2026-08-01", "2026-12-01"))
+        assertTrue(GoodSources.recent("2026-08-01", now))
+        assertFalse(GoodSources.recent("2024-08-01", now))
+        assertNull(GoodSources.trusted("", null))
+    }
+
+    @Test fun theFirstDayAtHomeInAnyCountry() {
+        val dates = JSONObject("""{"results":[
+            {"iso_3166_1":"US","release_dates":[{"type":3,"release_date":"2026-10-01T00:00:00.000Z"},{"type":4,"release_date":"2026-11-20T00:00:00.000Z"}]},
+            {"iso_3166_1":"FR","release_dates":[{"type":5,"release_date":"2026-11-10T00:00:00.000Z"},{"type":1,"release_date":"2026-09-01T00:00:00.000Z"}]}]}""")
+        assertEquals("2026-11-10T00:00:00.000Z", Tmdb.firstAtHome(dates))
+        assertNull(Tmdb.firstAtHome(JSONObject("""{"results":[{"release_dates":[{"type":3,"release_date":"2026-10-01T00:00:00.000Z"}]}]}""")))
     }
 
     @Test fun lookingAtItsSourcesCountsToo() {
@@ -86,8 +108,10 @@ class GoodSourcesTest {
         store.edit().putString("tt1", "waiting 2026-12-01T20:00:00.000Z").apply()
         GoodSources.saw(store, "tt1", emptyList(), whole = false, tv)
         assertEquals("an add-on didn't answer", "waiting 2026-12-01T20:00:00.000Z", store.all["tt1"])
-        GoodSources.saw(store, "tt1", listOf(stream("Movie 1080p", 9.0)), whole = false, tv)
-        assertEquals(GoodSources.Kind.GOOD, GoodSources.all(store).getValue("tt1").kind)
+        GoodSources.saw(store, "tt1", listOf(stream("Movie 2160p", 12.0)), whole = true, tv)
+        assertEquals("the daily look decides", "waiting 2026-12-01T20:00:00.000Z", store.all["tt1"])
+        GoodSources.saw(store, "tt1", listOf(stream("Movie 1080p", 4.0)), whole = true, tv)
+        assertFalse("looked at today", GoodSources.open(GoodSources.Known.of(store.getString("tt1", null))))
     }
 
     @Test fun itStandsWithTheNewEpisodes() {

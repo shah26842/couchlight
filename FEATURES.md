@@ -47,8 +47,8 @@ The pictures were taken with a made-up library.
 ![A movie that has a good source now](docs/screenshots/new-movie.jpg)
 
 - New movies often have only recordings from a cinema at first. Add one to your library, and it comes into Continue Watching once there's a good source, with **Now in 4K** or **Now in HD**.
-- A good source is 8 GB or more, isn't named as a cinema recording and plays on your TV. The size is a good sign, not a proof.
-- Only movies that came out in the last three months and that you haven't started are looked for: once a day, one after the other, and never while something plays. Once there's a good source, the app stops looking.
+- A good source is 10 GB or more, isn't named as a cinema recording and plays on your TV, and counts only once the movie can be had digitally (TMDB says when, or else 75 days after the cinema).
+- Only movies that you haven't started are looked for, in the three months after they can be had digitally: once a day, one after the other, and never while something plays. Once there's a good source, the app stops looking.
 - A movie that has a good source when you add it doesn't come up, for it's ready anyway.
 
 ### Hold OK for more

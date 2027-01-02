@@ -18,6 +18,26 @@ object Tmdb {
     private val similarCache = ConcurrentHashMap<String, List<Meta>>()
     private val languagesCache = ConcurrentHashMap<String, List<Pair<String, String>>>()
 
+    /**
+     * The first day a film could be had digitally, on disc or on TV, anywhere; null if TMDB lists none yet.
+     * Throws if TMDB didn't answer. Blocks.
+     */
+    fun digital(imdbId: String): String? {
+        if (!imdbId.startsWith("tt")) return null
+        val found = JSONObject(Http.get("$BASE/find/$imdbId?api_key=$KEY&external_source=imdb_id"))
+        val id = found.optJSONArray("movie_results")?.optJSONObject(0)?.optInt("id")?.takeIf { it > 0 } ?: return null
+        return firstAtHome(JSONObject(Http.get("$BASE/movie/$id/release_dates?api_key=$KEY")))
+    }
+
+    /** TMDB's release types 4, 5 and 6 are digital, disc and TV; the ones below are cinemas and premieres. */
+    internal fun firstAtHome(answer: JSONObject): String? {
+        val countries = answer.optJSONArray("results") ?: return null
+        return (0 until countries.length()).flatMap { i ->
+            val dates = countries.optJSONObject(i)?.optJSONArray("release_dates") ?: JSONArray()
+            (0 until dates.length()).mapNotNull { dates.optJSONObject(it) }
+        }.filter { it.optInt("type") >= 4 }.map { it.optString("release_date") }.filter { it.length >= 10 }.minOrNull()
+    }
+
     fun cast(imdbId: String, type: String): List<CastMember> {
         if (!imdbId.startsWith("tt")) return emptyList()
         memoryCache[imdbId]?.let { return it }
