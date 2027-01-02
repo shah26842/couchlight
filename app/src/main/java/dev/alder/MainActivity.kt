@@ -2468,12 +2468,15 @@ class MainActivity : Screen() {
                 val id = entry.optString("_id")
                 val gist = index[id]?.takeIf { it.read > 0 } ?: continue
                 val known = GoodSources.Known.of(store.getString(id, null))
-                if (id in not || id in unanswered || known != null && known.kind != GoodSources.Kind.WAITING) continue
+                if (id in not || id in unanswered || !GoodSources.open(known)) continue
                 if (gist.out == null && GoodSources.age(null, gist.year) == GoodSources.Age.OLD) continue
                 val out = gist.out ?: runCatching { addons.savedMeta("movie", id) ?: addons.meta("movie", id) }.getOrNull()?.released.orEmpty()
                     .also { LibraryIndex.learn(key, mapOf(id to gist.with(out = it))) }
-                val age = GoodSources.age(out, gist.year)
-                if (age == GoodSources.Age.AHEAD && known == null) { GoodSources.keep(store, id, GoodSources.Known(GoodSources.Kind.WAITING)); changed = true }
+                // Out in the cinema isn't out to own: what's found before that is taken for a fake or a cinema recording.
+                val digital = if (GoodSources.age(out, gist.year) == GoodSources.Age.OLD && !GoodSources.recent(out)) continue
+                    else runCatching { Tmdb.digital(id) }.getOrNull()
+                val age = GoodSources.age(GoodSources.trusted(out, digital) ?: out, gist.year)
+                if (age == GoodSources.Age.AHEAD) { GoodSources.keep(store, id, GoodSources.Known(GoodSources.Kind.WAITING, Library.now())); changed = true }
                 if (!GoodSources.due(known, age)) continue
                 val asked = runCatching {
                     val from = StreamsResolver.serving(key, lenders, "movie", id)

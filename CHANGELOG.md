@@ -16,6 +16,13 @@ Write each entry the way you would advertise it to a viewer on the sofa:
 Put changes that are not released under `## Unreleased`. Before each release, read all of `## Unreleased` again and rewrite
 each entry that does not follow these rules. Then rename that heading to the version number.
 
+## 2.74
+
+### Fixes
+
+- **No more "there" for a fake.** A new movie's source is only trusted once the movie can be had digitally, and it has to be 10 GB or more. **Continue Watching** then tells you.
+- **New movies are waited for properly.** A slow add-on no longer keeps a movie off the waiting list.
+
 ## 2.73
 
 ### Easier to use
